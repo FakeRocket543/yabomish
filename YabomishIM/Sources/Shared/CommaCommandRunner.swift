@@ -61,10 +61,12 @@ enum CommaCommandRunner {
     }
 
     /// type=="preset" 的指令集（供 ,,PR 使用）。dict key 即為快捷碼。
+    /// 空字串 name 視同未填——回落 key（GUI 允許名稱欄留空）。
     static var presets: [(key: String, name: String, prompt: String)] {
         commands.compactMap { k, c in
             guard c.type == "preset", let p = c.prompt else { return nil }
-            return (key: k, name: c.name ?? k, prompt: p)
+            let n = (c.name?.isEmpty == false) ? c.name! : k
+            return (key: k, name: n, prompt: p)
         }.sorted { $0.key < $1.key }
     }
 

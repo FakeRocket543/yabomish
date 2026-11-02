@@ -35,6 +35,7 @@ struct AITab: View {
     }
     @State private var catalog: [Provider] = []
     @State private var catalogError: String? = nil
+    @State private var suppressProviderWrite = false  // 回選程式化改值時跳過一次 onChange
     @State private var providerID: String = "custom"   // "custom" = 手填
     @State private var presetRows: [PresetRow] = []
     @State private var presetDirty = false
@@ -94,6 +95,7 @@ struct AITab: View {
                         }
                     }
                     .onChange(of: providerID) { _, id in
+                        guard !suppressProviderWrite else { return }
                         guard let p = catalog.first(where: { $0.id == id }) else { return }
                         if let api = p.api { store.aiBaseURL = api }
                         if let first = p.modelIDs.first {
@@ -166,7 +168,10 @@ struct AITab: View {
                 // 就把 picker 回選到那家（使用者不用再手動挑）。
                 if providerID == "custom",
                    let hit = catalog.first(where: { $0.api == store.aiBaseURL }) {
+                    // 回選是程式化改值——抑住 onChange，不蓋掉使用者已存的 aiModel
+                    suppressProviderWrite = true
                     providerID = hit.id
+                    suppressProviderWrite = false
                 }
             }
         }.resume()
@@ -176,7 +181,7 @@ struct AITab: View {
 
     private var presetSection: some View {
         SettingsSection(title: "Preset（,,IG、,,FY 這種自訂碼）",
-                        footnote: "preset key 本身就是指令（,,IG、,,IG補打）；,,PR 開選單瀏覽。{clip}=剪貼簿、{input}=碼後字。命名避開內建指令（zh/p/v/ai…）否則被內建吃掉。") {
+                        footnote: "preset key 本身就是指令（,,IG、,,IG補打）；,,PR 開選單瀏覽。{clip}=剪貼簿、{input}=碼後字。key 以 pr/ai 開頭會被 ,,PR／,,AI 吃掉（,,直打不可達）；另避開內建精確碼（zh/p/v/c/to/pys…）。") {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach($presetRows) { $row in
                     VStack(alignment: .leading, spacing: 4) {
