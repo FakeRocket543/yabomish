@@ -131,7 +131,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,XI` | 顯示當前語境 |
 | `,,XRS` | 重置語境（= ,,XDF） |
 | `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處（後端於設定→AI 選：本機指令預設 `fm`/API 端點/已存端點/本機 agent；首進分頁有偵測精靈） |
-| `,,IG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,IG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」 |
+| `,,IG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,IG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（同樣自動還原） |
