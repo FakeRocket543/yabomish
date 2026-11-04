@@ -163,11 +163,13 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 - `,,PR` 開浮動選單瀏覽全部 preset（↑↓ 移動、1-9/0 直選、Enter 確認、Esc 取消）；`,,PR〈碼〉` 亦可前綴啟用，打不存在的碼會 toast 後自動開選單。
 - 樣板 `{clip}` = 送出當下的剪貼簿全文、`{input}` = 補打內容。選中後進 `,,AI` 浮動窗，可再編輯才送出。
 - 比對為**最長前綴**且**內建指令優先**：preset key 以 `ai`/`pr`/`p`/`v`/`c`/`to`/`zh`/`pys` 等內建碼開頭會被吃掉，命名請避開；key 建議全小寫（比對時輸入會轉小寫）。
-- **每個 preset 可以綁專屬 AI 來源**（設定 → AI → 一鍵指令，每列「AI 來源」下拉）：跟隨預設／Apple Intelligence（內建）／本機服務（Ollama `:11434`、LM Studio `:1234`，自動偵測）／雲端（跟隨 API 連線設定）。commands.json 對應欄位為 `"ai": { "mode", "command", "baseURL", "model", "apiKey" }`，缺的欄位回落全域設定。
-- 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 code／fy／ig／th 四組內建範本。
+- **每個 preset 可以綁專屬 AI 來源**（設定 → AI → 一鍵指令，每列「AI 來源」下拉）：跟隨預設／Apple Intelligence（內建）／本機服務（Ollama `:11434`、LM Studio `:1234`，自動偵測）／雲端（跟隨 API 連線設定）／已存端點／pi agent（本機）。commands.json 對應欄位為 `"ai": { "mode", "command", "baseURL", "model", "apiKey", "endpoint", "keyAccount", "url", "extra" }`，缺的欄位回落全域設定。
+- 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 10 組內建範本：fy／en／jp 三語互譯、wd 找詞釋義、zw 文言→白話、gw 公文書體、sm 三行摘要、ig／th 社群、code 看程式碼。
 - **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型／API key），存進 `ai-endpoints.json`；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。
 - **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不落檔；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」——那個對話是系統的信任證明。
 - **風險提醒**：`,,AI`／一鍵指令送出的 prompt 與 `{clip}` 剪貼簿內容會經過 AI 服務商伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字建議綁 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。文字場景建議平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
+- **進階參數（extra）**：API 連線的「進階參數」欄與 preset/endpoint 的 `"extra"` dict 會原樣灌進 chat.completions body——各家 effort/reasoning/thinking 欄位自行對應（OpenAI `"reasoning_effort"`、Anthropic `"thinking"`）；`model`／`messages` 保留鍵不給覆寫。
+- **設定包**：AI 分頁底部可「匯出／匯入設定包」——commands.json＋ai-endpoints.json＋AI 連線存一個 JSON 備份；API key 在鑰匙圈不隨檔走，匯入後到各端點補 key 即可。
 
 `,,AI` 本身也可單獨用：
 
