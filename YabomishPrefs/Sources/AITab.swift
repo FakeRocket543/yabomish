@@ -285,7 +285,7 @@ struct AITab: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("將使用 /usr/bin/fm respond")
                         .font(Typo.caption).foregroundStyle(.secondary)
-                    HStack { Spacer(); nextButton }
+                    HStack { Button("上一步") { wizardStep = .choose }; Spacer(); nextButton }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
@@ -361,9 +361,8 @@ struct AITab: View {
             store.aiMode = "http"
             store.aiBaseURL = chosen?.baseURL ?? store.aiBaseURL
             store.aiModel = localModel
-            store.aiAPIKey = ""
-        case .cloud:
-            store.aiMode = "http"
+            // aiAPIKey 刻意不動：本機服務收到 Bearer 無害，清掉反而
+            // 讓使用者哪天切回雲端時失去已存的 key。
         default:
             break
         }
@@ -438,8 +437,13 @@ struct AITab: View {
     }
 
     private func runCLITest(_ command: String, completion: @escaping (String, Bool) -> Void) {
+        // 與 IM 的 runAICLI 同形：{clip} 以空串代換（測試不動剪貼簿）、
+        // 模板沒寫 {prompt} 時 prompt 追加為最後一欄——否則
+        // `/usr/bin/fm respond` 這類模板沒輸入會卡 30s 逾時誤判失敗。
         let filled = command.replacingOccurrences(of: "{prompt}", with: "請只回覆：OK")
+                            .replacingOccurrences(of: "{clip}", with: "")
         var parts = filled.split(separator: " ").map(String.init)
+        if !command.contains("{prompt}") { parts.append("請只回覆：OK") }
         guard !parts.isEmpty else { completion("指令空白", false); return }
         let exe = parts.removeFirst()
         let p = Process()
@@ -479,22 +483,24 @@ struct AITab: View {
     }
 
     private func runHTTPTest(completion: @escaping (String, Bool) -> Void) {
-        guard let url = URL(string: store.aiBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/chat/completions") else {
-            completion("Base URL 無效：\(store.aiBaseURL)", false)
-            return
-        }
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 30
+        // 與 IM 的 runAIHTTP 同形：URLComponents 接路徑、model 空不送、不帶 max_tokens——
+        // 照抄才能「測過 = 實機可用」；之前送空 model + max_tokens 會誤判本機服務失敗。
+        let baseURL = store.aiBaseURL.trimmingCharacters(in: .whitespaces)
+        guard let base = URL(string: baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))),
+              var comp = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        else { completion("Base URL 無效：\(store.aiBaseURL)", false); return }
+        comp.path = base.path + "/chat/completions"
+        guard let url = comp.url else { completion("Base URL 無效：\(store.aiBaseURL)", false); return }
+        var req = URLRequest(url: url, timeoutInterval: 60)
         req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         if !store.aiAPIKey.isEmpty {
             req.setValue("Bearer \(store.aiAPIKey)", forHTTPHeaderField: "Authorization")
         }
-        let body: [String: Any] = [
-            "model": store.aiModel,
+        var body: [String: Any] = [
             "messages": [["role": "user", "content": "請只回覆：OK"]],
-            "max_tokens": 10,
         ]
+        if !store.aiModel.isEmpty { body["model"] = store.aiModel }
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         URLSession.shared.dataTask(with: req) { data, resp, error in
             DispatchQueue.main.async {
@@ -683,6 +689,12 @@ struct AITab: View {
                                 Text(o.title).tag("local:\(o.port)")
                             }
                             Text("雲端（跟隨 API 連線設定）").tag("cloud")
+                            // 存著 local:N 但該埠目前沒偵測到 → 補一列顯示，否則 picker 空白
+                            if row.aiTarget.hasPrefix("local:"),
+                               !detectedLocals.contains(where: { "local:\($0.port)" == row.aiTarget }) {
+                                Text("本機服務（\(row.aiTarget.dropFirst("local:".count)) 埠，目前未偵測到）")
+                                    .tag(row.aiTarget)
+                            }
                             if row.aiRaw != nil {
                                 Text("自訂（保留原設定）").tag("custom-keep")
                             }
@@ -694,6 +706,7 @@ struct AITab: View {
                     .onChange(of: row.prompt) { presetDirty = true }
                     .onChange(of: row.key) { presetDirty = true }
                     .onChange(of: row.name) { presetDirty = true }
+                    .onChange(of: row.aiTarget) { presetDirty = true }
                     if row.id != presetRows.last?.id { Divider() }
                 }
                 HStack {
@@ -739,15 +752,25 @@ struct AITab: View {
         presetDirty = false
     }
 
-    /// ai dict → picker tag；無法辨識的組合回 custom-keep（儲存時原樣寫回）
+    /// ai dict → picker tag；無法辨識的組合回 custom-keep（儲存時原樣寫回）。
+    /// 判斷要嚴——只比對「完全等於我們自己會寫出的形狀」，附帶 model/apiKey/
+    /// 自訂 command 的條目一律 custom-keep，避免儲存時吃掉使用者欄位。
     private static func resolveAITarget(_ ai: [String: Any]?) -> String {
         guard let ai else { return "" }
         let mode = ai["mode"] as? String ?? ""
         let base = ai["baseURL"] as? String ?? ""
-        if mode == "cli" { return "builtin" }
-        if base.contains("127.0.0.1:11434") { return "local:11434" }
-        if base.contains("127.0.0.1:1234") { return "local:1234" }
-        if mode == "http", base.isEmpty { return "cloud" }
+        let clean = ai["model"] == nil && ai["apiKey"] == nil
+            && ai.keys.allSatisfy { ["mode", "command", "baseURL"].contains($0) }
+        if mode == "cli", clean {
+            let cmd = ai["command"] as? String
+            if cmd == nil || cmd == "/usr/bin/fm respond {prompt}" { return "builtin" }
+            return "custom-keep"
+        }
+        if mode == "http", clean, ai["command"] == nil {
+            if base.contains("127.0.0.1:11434") { return "local:11434" }
+            if base.contains("127.0.0.1:1234") { return "local:1234" }
+            if base.isEmpty { return "cloud" }
+        }
         return "custom-keep"
     }
 
