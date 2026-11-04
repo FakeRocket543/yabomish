@@ -275,15 +275,10 @@ struct ContentView: View {
         #endif
     }
 
-    /// MINIMAL 版頁數較少：selection 越界時夾回合法範圍。
-    /// maxTag 對齊兩種 build 的實際最大 tag（full=AI 12、min=關於 8）——
-    /// 之前寫死 11/8，AI（full 12）經 View 選單/-page 切換會被誤夾回輸入頁。
+    /// selection 越界時夾回合法範圍。maxTag 直接從 navItems 推導——
+    /// 寫死數字遲早與 tag 列表脫節（full AI=12、min AI=9，曾雙雙被夾回 0）。
     private func clampSelection() {
-        #if MINIMAL
-        let maxTag = 8
-        #else
-        let maxTag = 12
-        #endif
+        let maxTag = navItems.map(\.tag).max() ?? 0
         if (selection ?? 0) > maxTag { selection = 0 }
     }
 }

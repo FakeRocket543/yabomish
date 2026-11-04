@@ -25,6 +25,10 @@ struct AITab: View {
     @State private var detectedLocals: [(port: Int, title: String)] = []
     @State private var chosen: AIOption?
     @State private var localModel = ""
+    /// 雲端步驟的本地緩衝——直接綁 store 的話「跳過精靈」也會半套寫進全域。
+    @State private var wizBaseURL = ""
+    @State private var wizModel = ""
+    @State private var wizAPIKey = ""
     @State private var testing = false
     @State private var testOutput = ""
     @State private var testOK: Bool? = nil
@@ -277,6 +281,10 @@ struct AITab: View {
             localModel = opt.models.contains(store.aiModel) ? store.aiModel
                         : (opt.models.first ?? "")
         case .cloud:
+            // 進步驟前把現有設定拷進緩衝——之後全部走 wiz*，applyChoice 才落盤
+            wizBaseURL = store.aiBaseURL
+            wizModel = store.aiModel
+            wizAPIKey = store.aiAPIKey
             if providerID == "custom", store.aiBaseURL.hasPrefix("http://127.0.0.1"),
                let hit = catalog.first(where: { $0.id != "custom" }) {
                 providerID = hit.id  // 從本機轉雲端時給個起點
@@ -325,6 +333,8 @@ struct AITab: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
         case .cloud:
+            // ⚠️ 精靈步驟全部綁本地 @State——直接綁 store 的話
+            // 「跳過，直接手動設定」也會把半套設定寫進全域。
             SettingsSection(footnote: "選服務商會自動帶入網址與預設模型；API key 到服務商後台複製。") {
                 VStack(alignment: .leading, spacing: 8) {
                     Picker("服務商", selection: $providerID) {
@@ -334,14 +344,14 @@ struct AITab: View {
                     .onChange(of: providerID) { _, id in
                         guard !suppressProviderWrite else { return }
                         guard let p = catalog.first(where: { $0.id == id }) else { return }
-                        if let api = p.api { store.aiBaseURL = api }
-                        if let first = p.modelIDs.first { store.aiModel = first }
+                        if let api = p.api { wizBaseURL = api }
+                        if let first = p.modelIDs.first { wizModel = first }
                     }
                     if providerID == "custom" {
-                        TextField("Base URL（http://…）", text: $store.aiBaseURL)
+                        TextField("Base URL（http://…）", text: $wizBaseURL)
                             .textFieldStyle(.roundedBorder)
                     }
-                    SecureField("API key（必填）", text: $store.aiAPIKey)
+                    SecureField("API key（必填）", text: $wizAPIKey)
                         .textFieldStyle(.roundedBorder)
                     if let p = catalog.first(where: { $0.id == providerID }),
                        let doc = p.doc, let url = URL(string: doc) {
@@ -351,7 +361,7 @@ struct AITab: View {
                     HStack {
                         Button("上一步") { wizardStep = .choose }
                         Spacer()
-                        nextButton.disabled(providerID != "custom" && store.aiAPIKey.isEmpty)
+                        nextButton.disabled(providerID != "custom" && wizAPIKey.isEmpty)
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -377,6 +387,11 @@ struct AITab: View {
             store.aiModel = localModel
             // aiAPIKey 刻意不動：本機服務收到 Bearer 無害，清掉反而
             // 讓使用者哪天切回雲端時失去已存的 key。
+        case .cloud:
+            store.aiMode = "http"
+            store.aiBaseURL = wizBaseURL
+            store.aiModel = wizModel
+            store.aiAPIKey = wizAPIKey
         default:
             break
         }
