@@ -54,7 +54,7 @@ struct AITab: View {
             SettingsSection(title: "AI 來源",
                             footnote: "輸入法裡打 ,,AI 開提問窗、,,PR 開 preset 選單，兩者都送到這裡設定的 AI；切換即時生效。") {
                 SegmentedRow("模式", selection: $store.aiMode,
-                             options: [("cli", "本機指令"), ("http", "線上 API")])
+                             options: [("cli", "本機指令"), ("http", "API 端點")])
             }
 
             if store.aiMode == "cli" { cliSection } else { httpSection }
@@ -116,13 +116,13 @@ struct AITab: View {
             }
 
             SettingsSection(title: "API 連線",
-                            footnote: "從服務商後台複製 API key 貼上；Base URL 與模型通常選服務商後會自動帶入。") {
+                            footnote: "Base URL 填服務提供的網址（本機自架通常 http://127.0.0.1:11434/v1，雲端服務商選上欄後自動帶入）；API key 到服務商後台複製貼上——接本機服務（ollama 等）可留空。") {
                 VStack(spacing: 8) {
                     labeledField("Base URL（API 網址）", text: $store.aiBaseURL,
                                  placeholder: "http://127.0.0.1:11434/v1")
                     labeledField("模型名稱", text: $store.aiModel,
                                  placeholder: modelPlaceholder)
-                    SecureField("API key（存本機 plist，遮蔽顯示）", text: $store.aiAPIKey)
+                    SecureField("API key（雲端必填，本機可留空；存本機 plist）", text: $store.aiAPIKey)
                         .textFieldStyle(.roundedBorder)
                         .padding(.horizontal, 12)
                 }
@@ -132,7 +132,7 @@ struct AITab: View {
     }
 
     private var providerFootnote: String {
-        "相容 OpenAI Chat Completions 格式的端點都能用——雲端服務商，或自己架的 ollama、LM Studio、`fm serve` 這類本機服務。選服務商會自動帶入網址與模型；找不到就選「自訂」手填。"
+        "連接 AI 對話服務的網址與帳號。雲端服務商（OpenAI、Anthropic 等）選下面「服務商」自動帶入；自己架的 ollama、LM Studio、`fm serve` 選「自訂」手填網址。"
     }
 
     private var modelPlaceholder: String {
@@ -140,7 +140,7 @@ struct AITab: View {
            !p.modelIDs.isEmpty {
             return "例：\(p.modelIDs.prefix(3).joined(separator: "、"))"
         }
-        return "模型名（部分端點可留空）"
+        return "例：llama3、gpt-4o（看服務支援的型號）"
     }
 
     private func labeledField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
