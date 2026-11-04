@@ -90,16 +90,30 @@ struct AITab: View {
         var apiKey = ""
     }
 
-    /// 內建範本：使用者刪光一鍵指令後可「匯入預設範本」救回
+    /// 內建範本（技能包）：「匯入預設範本」按 key 去重補齊——
+    /// 已存在的不覆寫。key 避開內建碼（pr/ai/p/v/c/to/zh/pys…）。
     private let defaultPresets: [PresetRow] = [
-        PresetRow(key: "code", name: "看程式碼",
-                  prompt: "解釋這段程式碼做什麼、有沒有問題：\n{clip}\n{input}"),
+        // 翻譯／查詢（最常用）
         PresetRow(key: "fy", name: "英翻中",
                   prompt: "把以下英文翻譯成繁體中文：\n{clip}"),
-        PresetRow(key: "ig", name: "IG 貼文",
-                  prompt: "把以下內容改寫成繁中 IG 貼文（口語、emoji）：\n{clip}\n要求：{input}"),
+        PresetRow(key: "en", name: "中翻英",
+                  prompt: "把以下中文翻譯成自然英文：\n{clip}"),
+        PresetRow(key: "jp", name: "日翻中",
+                  prompt: "把以下日文翻譯成繁體中文：\n{clip}"),
+        PresetRow(key: "wd", name: "找詞釋義",
+                  prompt: "解釋以下詞語或成語的意思與用法（繁中，簡短）：\n{input}\n{clip}"),
+        // 寫作改寫
+        PresetRow(key: "zw", name: "文言→白話",
+                  prompt: "把以下文言文改寫成現代繁體中文白話，保留原意：\n{clip}"),
+        PresetRow(key: "gw", name: "公文書體",
+                  prompt: "把以下內容改寫成正式公文用語（主旨／說明／辦法三段式）：\n{clip}\n補充：{input}"),
+        PresetRow(key: "sm", name: "三行摘要",
+                  prompt: "把以下內容濃縮成三行重點（繁中）：\n{clip}"),
+        // 社群／工程
         PresetRow(key: "th", name: "Threads 短文",
                   prompt: "把以下內容改寫成 Threads 短文（一句重點 + tag）：\n{clip}"),
+        PresetRow(key: "code", name: "看程式碼",
+                  prompt: "解釋這段程式碼做什麼、有沒有問題：\n{clip}\n{input}"),
     ]
 
     private var wizardVisible: Bool { !store.aiSetupDone || wizardActive }
@@ -116,6 +130,7 @@ struct AITab: View {
             }
             SectionDivider()
             presetSection
+            backupSection
         }
         .onAppear {
             loadPresets(); loadEndpoints(); fetchCatalog()
@@ -722,6 +737,7 @@ struct AITab: View {
                                 Text(o.title).tag("local:\(o.port)")
                             }
                             Text("雲端（跟隨 API 連線設定）").tag("cloud")
+                            Text("pi agent（本機）").tag("agent")
                             // 存著 local:N 但該埠目前沒偵測到 → 補一列顯示，否則 picker 空白
                             if row.aiTarget.hasPrefix("local:"),
                                !detectedLocals.contains(where: { "local:\($0.port)" == row.aiTarget }) {
@@ -817,6 +833,8 @@ struct AITab: View {
             if base.contains("127.0.0.1:1234") { return "local:1234" }
             if base.isEmpty { return "cloud" }
         }
+        if mode == "agent",
+           ai.keys.allSatisfy({ ["mode", "url"].contains($0) }) { return "agent" }
         return "custom-keep"
     }
 
@@ -846,6 +864,9 @@ struct AITab: View {
                 }
                 if row.aiTarget.hasPrefix("ep:") {
                     entry["ai"] = ["endpoint": String(row.aiTarget.dropFirst("ep:".count))]
+                }
+                if row.aiTarget == "agent" {
+                    entry["ai"] = ["mode": "agent"]   // url 缺省走 127.0.0.1:8765/ask
                 }
             }
             dict[row.key] = entry
@@ -956,5 +977,84 @@ struct AITab: View {
         endpointDirty = false
         endpointStatus = "已儲存 — IM 端自動重讀"
         store.postChange()
+    }
+
+    // MARK: - 設定包（不含 key——key 在鑰匙圈不落檔）
+
+    @State private var backupStatus = ""
+
+    private var backupSection: some View {
+        SettingsSection(title: "設定包",
+                        footnote: "匯出 commands.json＋ai-endpoints.json＋AI 連線設定成一個 JSON 備份；API key 在鑰匙圈、不隨檔走——匯入後到各端點補 key 即可。") {
+            HStack {
+                Button("匯出設定包…") { exportBundle() }
+                Button("匯入設定包…") { importBundle() }
+                Spacer()
+                Text(backupStatus).font(Typo.caption).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+        }
+    }
+
+    private func exportBundle() {
+        var commands: Any = [:]
+        var endpoints: Any = [:]
+        if let d = FileManager.default.contents(atPath: commandsPath),
+           let o = try? JSONSerialization.jsonObject(with: d) { commands = o }
+        if let d = FileManager.default.contents(atPath: endpointsPath),
+           let o = try? JSONSerialization.jsonObject(with: d) { endpoints = o }
+        let bundle: [String: Any] = [
+            "version": 1,
+            "exportedAt": ISO8601DateFormatter().string(from: Date()),
+            "commands": commands,
+            "endpoints": endpoints,
+            "settings": [
+                "aiMode": store.aiMode, "aiCommand": store.aiCommand,
+                "aiBaseURL": store.aiBaseURL, "aiModel": store.aiModel,
+                "aiAPIMode": store.aiAPIMode,
+            ],
+        ]
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: bundle, options: [.prettyPrinted, .sortedKeys]) else {
+            backupStatus = "匯出失敗"; return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "yabomish-ai-bundle.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+            backupStatus = "已匯出（不含 key）"
+        } catch { backupStatus = "寫檔失敗" }
+    }
+
+    private func importBundle() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url,
+              let data = try? Data(contentsOf: url),
+              let bundle = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { backupStatus = "匯入取消或檔案無效"; return }
+        if let commands = bundle["commands"],
+           let d = try? JSONSerialization.data(withJSONObject: commands,
+                                               options: [.prettyPrinted, .sortedKeys]) {
+            try? d.write(to: URL(fileURLWithPath: commandsPath), options: .atomic)
+        }
+        if let endpoints = bundle["endpoints"],
+           let d = try? JSONSerialization.data(withJSONObject: endpoints,
+                                               options: [.prettyPrinted, .sortedKeys]) {
+            try? d.write(to: URL(fileURLWithPath: endpointsPath), options: .atomic)
+        }
+        if let s = bundle["settings"] as? [String: Any] {
+            if let v = s["aiMode"] as? String { store.aiMode = v }
+            if let v = s["aiCommand"] as? String { store.aiCommand = v }
+            if let v = s["aiBaseURL"] as? String { store.aiBaseURL = v }
+            if let v = s["aiModel"] as? String { store.aiModel = v }
+            if let v = s["aiAPIMode"] as? String { store.aiAPIMode = v }
+        }
+        loadPresets(); loadEndpoints()
+        store.postChange()
+        backupStatus = "已匯入（key 請到各端點重填）"
     }
 }

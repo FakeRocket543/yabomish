@@ -27,7 +27,7 @@ enum CommaCommandRunner {
 
     struct PresetAI: Decodable, Equatable {
         /// 覆寫 AI 來源：缺的欄位回落全域 YabomishPrefs 對應值。
-        /// mode "cli" 用 command；"http" 用 baseURL/model/apiKey。
+        /// mode "cli" 用 command；"http" 用 baseURL/model/apiKey；"agent" 用 url。
         let mode: String?
         let command: String?
         let baseURL: String?
@@ -38,6 +38,9 @@ enum CommaCommandRunner {
         let endpoint: String?
         /// 此 preset 專屬的 Keychain account（AIKeychain）——API key 不落檔。
         let keyAccount: String?
+        /// mode "agent"：本機 agent 端點（loopback 限定，經 hermesEndpoint 閘門），
+        /// 預設 http://127.0.0.1:8765/ask。
+        let url: String?
     }
 
     /// ai-endpoints.json 單一命名端點：
@@ -195,6 +198,33 @@ enum CommaCommandRunner {
                 deliver(Self._hermesReplyText(body))
             }
         }.resume()
+    }
+
+    /// preset `"ai": {"mode":"agent"}` 走同一條 loopback 橋：POST {"text": payload}
+    /// 到 url（預設 127.0.0.1:8765/ask），等回覆文字。與 requestLLM 的同步
+    /// 呼叫點銜接（背景佇列 + semaphore），逾時 60s。
+    /// 回傳 "AGENT_BAD_ENDPOINT" 哨兵=端點不合法；nil=網路失敗/無回應。
+    static func agentReply(payload: String, url: String?) -> String? {
+        guard let endpoint = Self.hermesEndpoint(url) else {
+            return "AGENT_BAD_ENDPOINT"
+        }
+        var req = URLRequest(url: endpoint, timeoutInterval: 60)
+        req.httpMethod = "POST"
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": payload])
+        let sem = DispatchSemaphore(value: 0)
+        var result: String? = nil
+        URLSession.shared.dataTask(with: req) { data, response, error in
+            defer { sem.signal() }
+            guard error == nil,
+                  let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let data, let body = String(data: data, encoding: .utf8),
+                  !body.isEmpty
+            else { return }
+            result = Self._hermesReplyText(body)
+        }.resume()
+        _ = sem.wait(timeout: .now() + 60)
+        return result
     }
     /// Hermes endpoints are loopback-only. commands.json is a sync-sourced
     /// file; without this gate a tampered entry could exfiltrate the payload

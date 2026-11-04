@@ -1341,7 +1341,8 @@ extension YabomishInputController: InputEngineDelegate {
             model: ai.model ?? ep.model,
             apiKey: ai.apiKey,
             endpoint: ai.endpoint,
-            keyAccount: ai.keyAccount ?? ep.keyAccount
+            keyAccount: ai.keyAccount ?? ep.keyAccount,
+            url: ai.url
         )
     }
 
@@ -1351,8 +1352,23 @@ extension YabomishInputController: InputEngineDelegate {
                               ai: CommaCommandRunner.PresetAI?) -> FMResult {
         let effective = effectiveAI(ai)
         let mode = effective?.mode ?? YabomishPrefs.aiMode
+        if mode == "agent" { return runAIAgent(prompt: prompt, ai: effective) }
         if mode == "http" { return runAIHTTP(prompt: prompt, ai: effective) }
         return runAICLI(prompt: prompt, clip: clip, ai: effective)
+    }
+
+    /// preset ai.mode "agent"：送到本機 agent（loopback 限定），回覆當成 LLM 結果。
+    /// url 由 preset 覆寫；clip 不送（agent 端點不吃模板，剪貼簿已在 prompt 層代換）。
+    private static func runAIAgent(prompt: String,
+                                   ai: CommaCommandRunner.PresetAI?) -> FMResult {
+        switch CommaCommandRunner.agentReply(payload: prompt, url: ai?.url) {
+        case "AGENT_BAD_ENDPOINT":
+            return .failure("agent 端點僅允許本機位址（127.0.0.1 / localhost / ::1）")
+        case .some(let reply):
+            return .success(reply)
+        case .none:
+            return .failure("agent 無回應（確認本機服務在跑：127.0.0.1:8765/ask）")
+        }
     }
 
     /// POST OpenAI Chat Completions：{base_url}/chat/completions，
