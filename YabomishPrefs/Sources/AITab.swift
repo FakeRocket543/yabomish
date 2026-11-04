@@ -606,7 +606,7 @@ struct AITab: View {
     }
 
     private var httpSection: some View {
-        SettingsSection(title: "API 連線",
+        SettingsSection(title: "預設 API 連線",
                         footnote: providerFootnote) {
             VStack(spacing: 8) {
                 labeledField("Base URL（API 網址）", text: $store.aiBaseURL,
@@ -618,6 +618,20 @@ struct AITab: View {
                 SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
                     .textFieldStyle(.roundedBorder)
                     .padding(.horizontal, 12)
+                // 全域設定一鍵複製成命名端點——provider 概念收斂後的橋
+                Button("存為端點…") {
+                    var name = "default"
+                    var n = 1
+                    while endpointRows.contains(where: { $0.name == name }) {
+                        n += 1; name = "default\(n)"
+                    }
+                    endpointRows.append(EndpointRow(name: name,
+                        baseURL: store.aiBaseURL, model: store.aiModel,
+                        apiKey: store.aiAPIKey))
+                    endpointDirty = true
+                }
+                .buttonStyle(.link).font(Typo.caption)
+                .padding(.horizontal, 12)
             }
             .padding(.vertical, 8)
         }
@@ -625,7 +639,7 @@ struct AITab: View {
 
     private var providerFootnote: String {
         """
-        Base URL 填服務提供的網址（本機自架通常 http://127.0.0.1:11434/v1，雲端可從下方「已存端點 → 從服務商目錄新增」再「套用為連線」）；API key 到服務商後台複製——接本機服務可留空。
+        Base URL 填服務提供的網址（本機自架通常 http://127.0.0.1:11434/v1，雲端可從下方「已存端點 → 從服務商目錄新增」再「套用為連線」；這組是 ,,AI 與「跟隨預設」一鍵指令用的預設連線）。API key 到服務商後台複製——接本機服務可留空。
         ⚠️ 風險提醒：本輸入法送出的 prompt／{clip} 剪貼簿內容會經過對方伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字請用 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。
         建議：文字場景挑平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
         """
