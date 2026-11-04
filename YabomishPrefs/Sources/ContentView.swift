@@ -6,16 +6,13 @@ extension Notification.Name {
 }
 
 /// 側邊欄導覽項目（full/min 兩種 build 各一份）。
-/// 搜尋欄底層：glass=true 且 macOS 26+ → Liquid Glass；否則純色底。
+/// 搜尋欄底層：固定純色底——曾用 Liquid Glass，macOS 27 渲染成半透明
+/// mask 蓋住清單列（且與 ContextBar 的內容區 glass 疊成兩層毛玻璃）。
+/// visualEffects 的 glass 只留給內容區，不碰導覽欄。
 private struct SearchSurface: ViewModifier {
-    let glass: Bool
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *), glass {
-            content.glassEffect(.regular, in: .rect(cornerRadius: 7))
-        } else {
-            content.background(RoundedRectangle(cornerRadius: 7)
-                .fill(Color(nsColor: .controlBackgroundColor)))
-        }
+        content.background(RoundedRectangle(cornerRadius: 7)
+            .fill(Color(nsColor: .controlBackgroundColor)))
     }
 }
 
@@ -181,7 +178,7 @@ struct ContentView: View {
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .modifier(SearchSurface(glass: store.visualEffects == "full"))
+                .modifier(SearchSurface())
                 .padding(.horizontal, 10).padding(.vertical, 8)
                 Divider()
                 List(selection: $selection) {

@@ -606,58 +606,26 @@ struct AITab: View {
     }
 
     private var httpSection: some View {
-        Group {
-            SettingsSection(title: "API 服務",
-                            footnote: providerFootnote) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Picker("服務商", selection: $providerID) {
-                        Text("自訂").tag("custom")
-                        ForEach(catalog) { p in
-                            Text(p.name).tag(p.id)
-                        }
-                    }
-                    .onChange(of: providerID) { _, id in
-                        guard !suppressProviderWrite else { return }
-                        guard let p = catalog.first(where: { $0.id == id }) else { return }
-                        if let api = p.api { store.aiBaseURL = api }
-                        if let first = p.modelIDs.first {
-                            store.aiModel = first
-                        }
-                    }
-                    if let p = catalog.first(where: { $0.id == providerID }),
-                       let doc = p.doc, let url = URL(string: doc) {
-                        Link("取得 API key（服務商官網）", destination: url)
-                            .font(Typo.caption).padding(.horizontal, 12)
-                    }
-                    if let err = catalogError {
-                        Text("catalog 下載失敗：\(err)").font(Typo.caption).foregroundStyle(Typo.warning)
-                            .padding(.horizontal, 12)
-                    }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
+        SettingsSection(title: "API 連線",
+                        footnote: providerFootnote) {
+            VStack(spacing: 8) {
+                labeledField("Base URL（API 網址）", text: $store.aiBaseURL,
+                             placeholder: "http://127.0.0.1:11434/v1")
+                labeledField("模型名稱", text: $store.aiModel,
+                             placeholder: modelPlaceholder)
+                labeledField("進階參數（JSON，各家 effort/reasoning）", text: $store.aiExtra,
+                             placeholder: #"{"reasoning_effort":"low"}"#)
+                SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 12)
             }
-
-            SettingsSection(title: "API 連線",
-                            footnote: "Base URL 填服務提供的網址（本機自架通常 http://127.0.0.1:11434/v1，雲端服務商選上欄後自動帶入）；API key 到服務商後台複製貼上——接本機服務（ollama 等）可留空。") {
-                VStack(spacing: 8) {
-                    labeledField("Base URL（API 網址）", text: $store.aiBaseURL,
-                                 placeholder: "http://127.0.0.1:11434/v1")
-                    labeledField("模型名稱", text: $store.aiModel,
-                                 placeholder: modelPlaceholder)
-                    labeledField("進階參數（JSON，各家 effort/reasoning）", text: $store.aiExtra,
-                                 placeholder: #"{"reasoning_effort":"low"}"#)
-                    SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
-                        .textFieldStyle(.roundedBorder)
-                        .padding(.horizontal, 12)
-                }
-                .padding(.vertical, 8)
-            }
+            .padding(.vertical, 8)
         }
     }
 
     private var providerFootnote: String {
         """
-        連接 AI 對話服務的網址與帳號。雲端服務商（OpenAI、Anthropic 等）選下面「服務商」自動帶入；自己架的 ollama、LM Studio、`fm serve` 選「自訂」手填網址。
+        Base URL 填服務提供的網址（本機自架通常 http://127.0.0.1:11434/v1，雲端可從下方「已存端點 → 從服務商目錄新增」再「套用為連線」）；API key 到服務商後台複製——接本機服務可留空。
         ⚠️ 風險提醒：本輸入法送出的 prompt／{clip} 剪貼簿內容會經過對方伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字請用 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。
         建議：文字場景挑平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
         """
@@ -893,6 +861,18 @@ struct AITab: View {
                         HStack(spacing: 8) {
                             TextField("名稱（如 openai-mini）", text: $row.name)
                                 .textFieldStyle(.roundedBorder).frame(width: 170)
+                            // 套用為連線＝原子搬移 URL+model+key：
+                            // store setter 寫空字串會同時刪鑰匙圈＋清 plist——
+                            // 端點無 key 就把 default 清掉，不然 sameTarget 命中後
+                            // 會把上一家的雲端 key 發給這個端點。
+                            Button("套用為連線") {
+                                store.aiMode = "http"
+                                store.aiBaseURL = row.baseURL
+                                store.aiModel = row.model
+                                store.aiAPIKey = row.apiKey
+                            }
+                            .buttonStyle(.link).font(Typo.caption)
+                            .disabled(row.baseURL.isEmpty)
                             Button(role: .destructive) {
                                 if !row.name.isEmpty { AIKeychain.delete(account: "endpoint/\(row.name)") }
                                 endpointRows.removeAll { $0.id == row.id }
@@ -919,6 +899,26 @@ struct AITab: View {
                     Button {
                         endpointRows.append(EndpointRow()); endpointDirty = true
                     } label: { Label("新增端點", systemImage: "plus") }
+                    // 服務商目錄搬到端點層——選一個直接長出一列（帶 baseURL/首個模型）
+                    Menu {
+                        ForEach(catalog) { p in
+                            Button(p.name) {
+                                endpointRows.append(EndpointRow(
+                                    name: p.id,
+                                    baseURL: p.api ?? "",
+                                    model: p.modelIDs.first ?? ""))
+                                endpointDirty = true
+                            }
+                        }
+                    } label: {
+                        Text(catalog.isEmpty ? "目錄載入中…" : "從服務商目錄新增…")
+                            .font(Typo.caption)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .disabled(catalog.isEmpty)
+                    if let err = catalogError {
+                        Text("目錄下載失敗：\(err)").font(Typo.caption).foregroundStyle(Typo.warning)
+                    }
                     Spacer()
                     Text(endpointStatus).font(Typo.caption).foregroundStyle(.secondary)
                     Button("儲存") { saveEndpoints() }.disabled(!endpointDirty)
