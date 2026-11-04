@@ -60,11 +60,6 @@ final class CandidatePanel: NSPanel {
         return TextStyle.color(YabomishPrefs.toastTextColor, fallback: .labelColor)
     }
 
-    private static let fullWidthDigitMap: [Character: String] = [
-        "0": "０", "1": "１", "2": "２", "3": "３", "4": "４",
-        "5": "５", "6": "６", "7": "７", "8": "８", "9": "９"
-    ]
-
     private var cachedFixedFont: NSFont?
     private var cachedHC: Bool?
     private var cachedStyleSig: String?
@@ -456,7 +451,7 @@ final class CandidatePanel: NSPanel {
     private var pageStart: Int { ((highlightIndex ?? 0) / pageSize) * pageSize }
 
     private func keyLabel(_ c: Character) -> String {
-        Self.fullWidthDigitMap[c] ?? String(c)
+        String(c)
     }
 
     private func rebuildCurrentMode() {
