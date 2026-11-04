@@ -34,6 +34,7 @@ struct YabomishPrefs {
         var aiBaseURL = "http://127.0.0.1:11434/v1"
         var aiModel = ""
         var aiAPIMode = "chat_completions"    // chat_completions（OpenAI 相容）；anthropic/responses 未實作
+        var aiExtra = ""                      // 進階 body 參數 JSON（{"reasoning_effort":"low"} 等，preset.extra 覆寫）
         var aiAPIKey = ""                     // 存 suite plist（本機帳號檔案），GUI 遮蔽顯示
         var fontSize: CGFloat = 16.0
         var fixedFontSize: CGFloat = 18.0
@@ -105,6 +106,7 @@ struct YabomishPrefs {
         s.aiBaseURL = defaults.string(forKey: "aiBaseURL") ?? "http://127.0.0.1:11434/v1"
         s.aiModel = defaults.string(forKey: "aiModel") ?? ""
         s.aiAPIMode = defaults.string(forKey: "aiAPIMode") ?? "chat_completions"
+        s.aiExtra = defaults.string(forKey: "aiExtra") ?? ""
         s.aiAPIKey = defaults.string(forKey: "aiAPIKey") ?? ""
         s.fontSize = CGFloat(defaults.object(forKey: "fontSize") as? Double ?? 16.0)
         s.fixedFontSize = CGFloat(defaults.object(forKey: "fixedFontSize") as? Double ?? 18.0)
@@ -318,6 +320,10 @@ struct YabomishPrefs {
     static var aiAPIMode: String {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.aiAPIMode }
         set { defaults.set(newValue, forKey: "aiAPIMode"); refreshSnapshot() }
+    }
+    static var aiExtra: String {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.aiExtra }
+        set { defaults.set(newValue, forKey: "aiExtra"); refreshSnapshot() }
     }
     /// API key 存 suite plist 明文（與其他 pref 同等級的本機檔案保護）；
     /// 要更高隔離可日後搬 Keychain——launchd 行程兩者都讀得到。

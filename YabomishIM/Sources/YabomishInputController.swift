@@ -1342,7 +1342,8 @@ extension YabomishInputController: InputEngineDelegate {
             apiKey: ai.apiKey,
             endpoint: ai.endpoint,
             keyAccount: ai.keyAccount ?? ep.keyAccount,
-            url: ai.url
+            url: ai.url,
+            extra: ai.extra ?? ep.extra
         )
     }
 
@@ -1398,6 +1399,18 @@ extension YabomishInputController: InputEngineDelegate {
         ]
         let model = ai?.model ?? YabomishPrefs.aiModel
         if !model.isEmpty { body["model"] = model }
+        // 進階參數：preset.extra（經 effectiveAI 合併 endpoint）> 全域 aiExtra。
+        // 保留鍵 model/messages 不許覆寫——extra 只補 effort/reasoning/thinking 之類。
+        var extras: [String: CommaCommandRunner.JSONValue] = [:]
+        if !YabomishPrefs.aiExtra.isEmpty,
+           let d = YabomishPrefs.aiExtra.data(using: .utf8),
+           let g = try? JSONDecoder().decode([String: CommaCommandRunner.JSONValue].self, from: d) {
+            extras = g
+        }
+        if let p = ai?.extra { for (k, v) in p { extras[k] = v } }
+        for (k, v) in extras where k != "model" && k != "messages" {
+            body[k] = v.foundation
+        }
         guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
             return .failure("request body 編碼失敗")
         }

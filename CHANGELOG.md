@@ -9,6 +9,7 @@
 - **已存端點管理**：AI 分頁新增「已存端點」——名稱／Base URL／模型／API key 存 `ai-endpoints.json`；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（`"ai": {"endpoint": "名稱"}`），改網址／模型時所有引用自動更新
 - **API key 存系統鑰匙圈**：頂層 API 連線與各端點的 key 寫 macOS Keychain（`AIKeychain`，service `com.yabomish.aikey.<suite>` 依資料目錄隔離 dev/stable），不落檔；plist 舊值自動遷移，commands.json 支援 `"keyAccount"` 參照（仍相容明文 `apiKey`）；IM 首次讀取由系統彈「總是允許」對話
 - **雲端風險提醒**：API 服務區與文件註明——prompt／{clip} 會經過服務商伺服器，中國端點有記錄與監管風險；建議敏感內容綁 Apple Intelligence／本機端點，雲端挑平價模型並設每月上限與 key 到期日
+- **進階 body 參數（extra passthrough）**：API 連線新增「進階參數」欄（JSON 字串），preset `ai` 欄也可寫 `"extra"`／endpoint 也可寫——原樣灌進 chat.completions body，各家 effort/reasoning/thinking 自行對應；`model`/`messages` 保留鍵不給覆寫。preset.extra > endpoint.extra > 全域 aiExtra
 
 ### 修正
 - **外框是「內框」**：`strokeWidth` 負值描邊畫在字形輪廓中央（內側吃掉填色、字變肥）——新 `OutlinedLabel`（Shared/）兩段式繪製：先空心描邊（寬 ×2 補回外側半邊）再純填色蓋掉內側；候選窗 labels／fixedLabel／模式提示 HUD／設定預覽全數改用；手動 `draw(in:)` 不換 `attributedStringValue`，避免重繪風暴；hc 陰影（`label.shadow`）在填色 pass 以 CGContext 補

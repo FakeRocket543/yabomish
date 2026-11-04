@@ -644,6 +644,8 @@ struct AITab: View {
                                  placeholder: "http://127.0.0.1:11434/v1")
                     labeledField("模型名稱", text: $store.aiModel,
                                  placeholder: modelPlaceholder)
+                    labeledField("進階參數（JSON，各家 effort/reasoning）", text: $store.aiExtra,
+                                 placeholder: #"{"reasoning_effort":"low"}"#)
                     SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
                         .textFieldStyle(.roundedBorder)
                         .padding(.horizontal, 12)

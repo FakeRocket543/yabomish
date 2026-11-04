@@ -41,6 +41,63 @@ enum CommaCommandRunner {
         /// mode "agent"：本機 agent 端點（loopback 限定，經 hermesEndpoint 閘門），
         /// 預設 http://127.0.0.1:8765/ask。
         let url: String?
+        /// HTTP body 進階參數（各家 effort/reasoning/thinking 等）——原樣灌進
+        /// chat.completions body，"model"/"messages" 保留鍵會被忽略。
+        /// preset.extra > endpoint.extra > 全域 aiExtra。
+        let extra: [String: JSONValue]?
+
+        enum CodingKeys: String, CodingKey {
+            case mode, command, baseURL, model, apiKey, endpoint, keyAccount, url, extra
+        }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            mode = try c.decodeIfPresent(String.self, forKey: .mode)
+            command = try c.decodeIfPresent(String.self, forKey: .command)
+            baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL)
+            model = try c.decodeIfPresent(String.self, forKey: .model)
+            apiKey = try c.decodeIfPresent(String.self, forKey: .apiKey)
+            endpoint = try c.decodeIfPresent(String.self, forKey: .endpoint)
+            keyAccount = try c.decodeIfPresent(String.self, forKey: .keyAccount)
+            url = try c.decodeIfPresent(String.self, forKey: .url)
+            extra = try c.decodeIfPresent([String: JSONValue].self, forKey: .extra)
+        }
+        /// memberwise init（effectiveAI 合併用；Decodable init 已存在才需顯式補）
+        init(mode: String?, command: String?, baseURL: String?, model: String?,
+             apiKey: String?, endpoint: String?, keyAccount: String?, url: String?,
+             extra: [String: JSONValue]?) {
+            self.mode = mode; self.command = command; self.baseURL = baseURL
+            self.model = model; self.apiKey = apiKey; self.endpoint = endpoint
+            self.keyAccount = keyAccount; self.url = url; self.extra = extra
+        }
+    }
+
+    /// 通用 JSON 值（extra 參數用）：bool/int/double/string/array/object/null。
+    /// Foundation JSONDecoder 下 Bool 先解、再 Double——true 不會變 1.0。
+    enum JSONValue: Decodable, Equatable {
+        case bool(Bool), double(Double), string(String)
+        case array([JSONValue]), object([String: JSONValue]), null
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if let v = try? c.decode(Bool.self) { self = .bool(v); return }
+            if let v = try? c.decode(Double.self) { self = .double(v); return }
+            if let v = try? c.decode(String.self) { self = .string(v); return }
+            if let v = try? c.decode([JSONValue].self) { self = .array(v); return }
+            if let v = try? c.decode([String: JSONValue].self) { self = .object(v); return }
+            if c.decodeNil() { self = .null; return }
+            throw DecodingError.typeMismatch(JSONValue.self, .init(
+                codingPath: decoder.codingPath, debugDescription: "unsupported JSON"))
+        }
+        /// 轉回 Foundation 值供 JSONSerialization 組 body。
+        var foundation: Any {
+            switch self {
+            case .bool(let v): return v
+            case .double(let v): return v
+            case .string(let v): return v
+            case .array(let v): return v.map { $0.foundation }
+            case .object(let v): return v.mapValues { $0.foundation }
+            case .null: return NSNull()
+            }
+        }
     }
 
     /// ai-endpoints.json 單一命名端點：
@@ -51,6 +108,8 @@ enum CommaCommandRunner {
         let baseURL: String?
         let model: String?
         let keyAccount: String?
+        /// 此端點的進階 body 參數（preset.extra 覆寫）。
+        let extra: [String: JSONValue]?
     }
 
     struct Command: Decodable {

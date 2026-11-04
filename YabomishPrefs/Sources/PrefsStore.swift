@@ -173,6 +173,12 @@ import Foundation
         get { access(keyPath: \.aiAPIMode); return ud.string(forKey: "aiAPIMode") ?? "chat_completions" }
         set { withMutation(keyPath: \.aiAPIMode) { ud.set(newValue, forKey: "aiAPIMode") }; postChange() }
     }
+    /// 進階 body 參數（JSON 字串）：{"reasoning_effort":"low"} 之類，
+    /// preset 的 extra 會覆寫同名鍵；model/messages 保留鍵不給寫。
+    var aiExtra: String {
+        get { access(keyPath: \.aiExtra); return ud.string(forKey: "aiExtra") ?? "" }
+        set { withMutation(keyPath: \.aiExtra) { ud.set(newValue, forKey: "aiExtra") }; postChange() }
+    }
     /// 全域 API key：存 macOS Keychain（service `com.yabomish.aikey.<suite>`、account "default"）。
     /// 本 app 是 owner；IM 首次讀取時系統彈「總是允許」對話——
     /// 系統對話本身是給使用者的信任證明。
