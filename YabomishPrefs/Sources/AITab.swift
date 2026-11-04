@@ -51,13 +51,13 @@ struct AITab: View {
     var body: some View {
         SettingsPage {
             // ── 模式 ──
-            SettingsSection(title: "AI 來源", footnote: ",,AI 浮動窗與 preset 走同一個來源；切換即時生效。") {
+            SettingsSection(title: "AI 來源",
+                            footnote: "輸入法裡打 ,,AI 開提問窗、,,PR 開 preset 選單，兩者都送到這裡設定的 AI；切換即時生效。") {
                 SegmentedRow("模式", selection: $store.aiMode,
-                             options: [("cli", "CLI 指令"), ("http", "HTTP Provider")])
+                             options: [("cli", "本機指令"), ("http", "線上 API")])
             }
 
             if store.aiMode == "cli" { cliSection } else { httpSection }
-
             // ── Preset ──
             SectionDivider()
             presetSection
@@ -68,12 +68,12 @@ struct AITab: View {
     // MARK: - CLI section
 
     private var cliSection: some View {
-        SettingsSection(title: "CLI 指令樣板",
-                        footnote: "argv 以空白切：第一欄可執行檔；{prompt} 整欄替換、{clip} 代剪貼簿；沒寫 {prompt} 會自動加在最後一欄。") {
+        SettingsSection(title: "AI 指令",
+                        footnote: "輸入法把整個字串依空白拆開執行：第一段是程式路徑，後面是參數。{prompt} 會被你的提問取代；{clip} 代剪貼簿內容。沒寫 {prompt} 就自動接在最後。") {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("argv 樣板", text: $store.aiCommand)
+                TextField("指令", text: $store.aiCommand)
                     .textFieldStyle(.roundedBorder)
-                Text("預設 /usr/bin/fm respond {prompt}（macOS 27+ Apple Intelligence）。\n例：/usr/local/bin/ollama run llama3 {prompt}、/usr/local/bin/claude -p {prompt}")
+                Text("內建（免 key、離線可用）：/usr/bin/fm respond {prompt}\n自己架好的話可以換，例如：/usr/local/bin/ollama run llama3 {prompt}")
                     .font(Typo.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
             }
@@ -85,10 +85,10 @@ struct AITab: View {
 
     private var httpSection: some View {
         Group {
-            SettingsSection(title: "Provider",
+            SettingsSection(title: "API 服務",
                             footnote: providerFootnote) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Picker("Provider", selection: $providerID) {
+                    Picker("服務商", selection: $providerID) {
                         Text("自訂").tag("custom")
                         ForEach(catalog) { p in
                             Text(p.name).tag(p.id)
@@ -104,7 +104,7 @@ struct AITab: View {
                     }
                     if let p = catalog.first(where: { $0.id == providerID }),
                        let doc = p.doc, let url = URL(string: doc) {
-                        Link("Provider 文件 / 申請 API key", destination: url)
+                        Link("取得 API key（服務商官網）", destination: url)
                             .font(Typo.caption).padding(.horizontal, 12)
                     }
                     if let err = catalogError {
@@ -115,11 +115,12 @@ struct AITab: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
 
-            SettingsSection(title: "連線") {
+            SettingsSection(title: "API 連線",
+                            footnote: "從服務商後台複製 API key 貼上；Base URL 與模型通常選服務商後會自動帶入。") {
                 VStack(spacing: 8) {
-                    labeledField("Base URL", text: $store.aiBaseURL,
+                    labeledField("Base URL（API 網址）", text: $store.aiBaseURL,
                                  placeholder: "http://127.0.0.1:11434/v1")
-                    labeledField("Model", text: $store.aiModel,
+                    labeledField("模型名稱", text: $store.aiModel,
                                  placeholder: modelPlaceholder)
                     SecureField("API key（存本機 plist，遮蔽顯示）", text: $store.aiAPIKey)
                         .textFieldStyle(.roundedBorder)
@@ -131,7 +132,7 @@ struct AITab: View {
     }
 
     private var providerFootnote: String {
-        "聊天模型端點（OpenAI Chat Completions 相容）。本機 ollama/lmstudio/`fm serve` 都是這個形狀；填 base_url 即可。"
+        "相容 OpenAI Chat Completions 格式的端點都能用——雲端服務商，或自己架的 ollama、LM Studio、`fm serve` 這類本機服務。選服務商會自動帶入網址與模型；找不到就選「自訂」手填。"
     }
 
     private var modelPlaceholder: String {
@@ -180,22 +181,31 @@ struct AITab: View {
     // MARK: - Preset section
 
     private var presetSection: some View {
-        SettingsSection(title: "Preset（,,IG、,,FY 這種自訂碼）",
-                        footnote: "preset key 本身就是指令（,,IG、,,IG補打）；,,PR 開選單瀏覽。{clip}=剪貼簿、{input}=碼後字。key 以 pr/ai 開頭會被 ,,PR／,,AI 吃掉（,,直打不可達）；另避開內建精確碼（zh/p/v/c/to/pys…）。") {
+        SettingsSection(title: "Preset 自訂指令",
+                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部 preset 讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼不要用 pr/ai 開頭（會被 ,,PR／,,AI 佔用），也別撞內建碼（zh/p/v/c/to/pys…）。") {
             VStack(alignment: .leading, spacing: 8) {
+                if !presetRows.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("觸發碼").font(Typo.caption).foregroundStyle(.secondary)
+                            .frame(width: 90, alignment: .leading)
+                        Text("顯示名稱").font(Typo.caption).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 12)
+                }
                 ForEach($presetRows) { $row in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
-                            TextField("碼（如 ig）", text: $row.key)
+                            TextField("ig", text: $row.key)
                                 .textFieldStyle(.roundedBorder).frame(width: 90)
-                            TextField("名稱", text: $row.name)
+                            TextField("IG 貼文", text: $row.name)
                                 .textFieldStyle(.roundedBorder)
                             Button(role: .destructive) {
                                 presetRows.removeAll { $0.id == row.id }; presetDirty = true
                             } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.plain)
                         }
-                        TextField("prompt 樣板（{clip}/{input}）", text: $row.prompt, axis: .vertical)
+                        TextField("提示內容：要求 AI 做什麼，{clip}/{input} 會被代換", text: $row.prompt, axis: .vertical)
                             .textFieldStyle(.roundedBorder)
                             .lineLimit(3)
                     }
