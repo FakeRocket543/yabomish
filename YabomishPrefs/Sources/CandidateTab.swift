@@ -121,30 +121,46 @@ struct CandidateTab: View {
         }
     }
 
-    // MARK: - Previews
-
     private var cursorPreview: some View {
-        let font = Font(CandidateFontStyle.nsFont(style: store.toastFontStyle,
-                                                 size: CGFloat(store.fontSize),
-                                                 bold: store.highContrast))
-        let fg = CandidateFontStyle.color(store.toastTextColor)
-        let strokeColor = CandidateFontStyle.color(store.toastStrokeColor)
-        let strokePx = store.toastStroke ? CGFloat(store.toastStrokeWidth) : 0
-        return Group {
+        Group {
             if store.cursorHorizontal {
                 HStack(spacing: 8) {
-                    previewCell("1蝦", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: true)
-                    previewCell("2米", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: false)
-                    previewCell("3蟹", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: false)
+                    CandidatePreviewCell(text: "1蝦", selected: true,
+                        fontSize: store.fontSize, highContrast: store.highContrast,
+                        fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                        strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                        strokeWidth: store.toastStrokeWidth)
+                    CandidatePreviewCell(text: "2米", selected: false,
+                        fontSize: store.fontSize, highContrast: store.highContrast,
+                        fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                        strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                        strokeWidth: store.toastStrokeWidth)
+                    CandidatePreviewCell(text: "3蟹", selected: false,
+                        fontSize: store.fontSize, highContrast: store.highContrast,
+                        fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                        strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                        strokeWidth: store.toastStrokeWidth)
                 }
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: 8).fill(.ultraThinMaterial))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Typo.accent.opacity(0.7), lineWidth: 1.5))
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    previewCell("1蝦", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: true)
-                    previewCell("2米", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: false)
-                    previewCell("3蟹", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: false)
+                    CandidatePreviewCell(text: "1蝦", selected: true,
+                        fontSize: store.fontSize, highContrast: store.highContrast,
+                        fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                        strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                        strokeWidth: store.toastStrokeWidth)
+                    CandidatePreviewCell(text: "2米", selected: false,
+                        fontSize: store.fontSize, highContrast: store.highContrast,
+                        fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                        strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                        strokeWidth: store.toastStrokeWidth)
+                    CandidatePreviewCell(text: "3蟹", selected: false,
+                        fontSize: store.fontSize, highContrast: store.highContrast,
+                        fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                        strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                        strokeWidth: store.toastStrokeWidth)
                 }
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: 8).fill(.ultraThinMaterial))
@@ -153,45 +169,25 @@ struct CandidateTab: View {
         }
     }
 
-    @ViewBuilder
-    private func previewCell(_ text: String, font: Font, fg: Color, stroke: Color, strokePx: CGFloat, selected: Bool) -> some View {
-        Text(text)
-            .font(font)
-            .foregroundStyle(selected ? Color.white : fg)
-            .background(selected ? RoundedRectangle(cornerRadius: 4).fill(Typo.accent.opacity(0.85)) : nil)
-            .modifier(StrokeOutline(color: stroke, width: strokePx, enabled: !selected))
-    }
-
-    private struct StrokeOutline: ViewModifier {
-        let color: Color
-        let width: CGFloat
-        let enabled: Bool
-        func body(content: Content) -> some View {
-            if enabled && width > 0 {
-                content
-                    .shadow(color: color, radius: 0, x: -width, y: 0)
-                    .shadow(color: color, radius: 0, x: width, y: 0)
-                    .shadow(color: color, radius: 0, x: 0, y: -width)
-                    .shadow(color: color, radius: 0, x: 0, y: width)
-            } else {
-                content
-            }
-        }
-    }
-
     private var fixedPreview: some View {
-        let font = Font(CandidateFontStyle.nsFont(style: store.toastFontStyle,
-                                                 size: CGFloat(store.fixedFontSize),
-                                                 bold: store.highContrast))
-        let fg = CandidateFontStyle.color(store.toastTextColor)
-        let strokeColor = CandidateFontStyle.color(store.toastStrokeColor)
-        let strokePx = store.toastStroke ? CGFloat(store.toastStrokeWidth) : 0
-        return ZStack {
+        ZStack {
             CheckerPreview()
             HStack(spacing: 12) {
-                previewCell("1蝦", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: true)
-                previewCell("2米", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: false)
-                previewCell("3蟹", font: font, fg: fg, stroke: strokeColor, strokePx: strokePx, selected: false)
+                CandidatePreviewCell(text: "1蝦", selected: true,
+                    fontSize: store.fixedFontSize, highContrast: store.highContrast,
+                    fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                    strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                    strokeWidth: store.toastStrokeWidth)
+                CandidatePreviewCell(text: "2米", selected: false,
+                    fontSize: store.fixedFontSize, highContrast: store.highContrast,
+                    fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                    strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                    strokeWidth: store.toastStrokeWidth)
+                CandidatePreviewCell(text: "3蟹", selected: false,
+                    fontSize: store.fixedFontSize, highContrast: store.highContrast,
+                    fontStyle: store.toastFontStyle, textColorHex: store.toastTextColor,
+                    strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
+                    strokeWidth: store.toastStrokeWidth)
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(
@@ -224,12 +220,11 @@ private struct CheckerPreview: View {
     var body: some View {
         Canvas { ctx, size in
             let s: CGFloat = 8
-            for row in 0..<Int(size.height / s) + 1 {
-                for col in 0..<Int(size.width / s) + 1 {
-                    if (row + col) % 2 == 0 {
-                        ctx.fill(Path(CGRect(x: CGFloat(col) * s, y: CGFloat(row) * s, width: s, height: s)),
-                                 with: .color(.primary.opacity(0.08)))
-                    }
+            for y in stride(from: CGFloat(0), to: size.height, by: s) {
+                for x in stride(from: CGFloat(0), to: size.width, by: s) {
+                    let dark = (Int(x / s) + Int(y / s)) % 2 == 0
+                    ctx.fill(Path(CGRect(x: x, y: y, width: s, height: s)),
+                             with: .color(dark ? Color.gray.opacity(0.25) : Color.clear))
                 }
             }
         }
