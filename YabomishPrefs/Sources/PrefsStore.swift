@@ -98,6 +98,8 @@ import Foundation
         get { access(keyPath: \.toastTextColor); return ud.string(forKey: "toastTextColor") ?? "#FFFFFF" }
         set { withMutation(keyPath: \.toastTextColor) { ud.set(newValue, forKey: "toastTextColor") }; postChange() }
     }
+    /// 使用者是否明確設過字色（nil = 未設，候選窗預覽回落 .labelColor 深淺自適應）
+    var hasToastTextColor: Bool { ud.object(forKey: "toastTextColor") != nil }
     var toastStroke: Bool {
         get { access(keyPath: \.toastStroke); return ud.object(forKey: "toastStroke") as? Bool ?? false }
         set { withMutation(keyPath: \.toastStroke) { ud.set(newValue, forKey: "toastStroke") }; postChange() }

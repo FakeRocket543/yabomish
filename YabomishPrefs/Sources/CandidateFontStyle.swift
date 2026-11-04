@@ -1,7 +1,6 @@
 import AppKit
-import SwiftUI
 
-/// 候選字體／字色／描邊的 SwiftUI 預覽輔助——與 IM 端 TextStyle 對應，
+/// 候選字體／字色的 AppKit 預覽輔助——與 IM 端 TextStyle 對應，
 /// 讓設定程式內預覽與實際候選窗一致。
 enum CandidateFontStyle {
     static func nsFont(style: String, size: CGFloat, bold: Bool) -> NSFont {
@@ -33,9 +32,5 @@ enum CandidateFontStyle {
               let bold = NSFont(descriptor: base.fontDescriptor.withSymbolicTraits(.bold),
                                 size: size) else { return base }
         return bold
-    }
-
-    static func color(_ hex: String, fallback: Color = .white) -> Color {
-        Color(hex: hex, fallback: fallback)
     }
 }

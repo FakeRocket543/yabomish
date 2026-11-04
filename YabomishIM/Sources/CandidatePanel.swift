@@ -148,6 +148,7 @@ final class CandidatePanel: NSPanel {
             guard self.isVisible, !self.candidates.isEmpty else { return }
             self.applySurface(fixed: self.isFixedMode)
             self.rebuildCurrentMode()
+            self.updateThumbHintDot()
         }
 
         // 容器＋背景層疊構：內容（stackView/fixedLabel）直接釘在 contentView，

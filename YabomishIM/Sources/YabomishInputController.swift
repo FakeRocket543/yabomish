@@ -520,6 +520,14 @@ extension YabomishInputController {
         init(_ v: CandidatePanel.ThumbSide) { self.v = v }
     }
 
+    /// 依 keyCode 更新最後一碼手別：左手區 → .right（右手拇指）、
+    /// 右手區 → .left（左手拇指）；其餘實體鍵（標點）→ nil。
+    /// CIN/注音/拼音共用；聲調鍵、數字選字等不經過此處，保留前一次手別。
+    private func updateLastKeyHand(_ keyCode: UInt16) {
+        lastKeyHand = leftHandKeyCodes.contains(keyCode) ? .right
+                    : rightHandKeyCodes.contains(keyCode) ? .left : nil
+    }
+
     func handleWithNewEngine(_ event: NSEvent, client: NSObjectProtocol & IMKTextInput) -> Bool {
         engineClient = client
 
@@ -702,8 +710,7 @@ extension YabomishInputController {
 
         // Letter/punctuation keys
         if let ch = keyCodeToChar[keyCode] {
-            lastKeyHand = leftHandKeyCodes.contains(keyCode) ? .right
-                        : rightHandKeyCodes.contains(keyCode) ? .left : nil
+            updateLastKeyHand(keyCode)
             engine.handleLetter(String(ch))
             return true
         }
@@ -1053,6 +1060,7 @@ extension YabomishInputController {
 
         // Zhuyin symbol
         if let zy = keyCodeToZhuyin[keyCode] {
+            updateLastKeyHand(keyCode)
             engine.handleZhuyinSymbol(zy)
             return true
         }
@@ -1098,6 +1106,7 @@ extension YabomishInputController {
 
         // Letter keys
         if let ch = keyCodeToChar[keyCode], ch.isLetter {
+            updateLastKeyHand(keyCode)
             engine.handlePinyinLetter(String(ch))
             return true
         }
