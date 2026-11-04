@@ -177,6 +177,11 @@ import Foundation
         get { access(keyPath: \.aiAPIKey); return ud.string(forKey: "aiAPIKey") ?? "" }
         set { withMutation(keyPath: \.aiAPIKey) { ud.set(newValue, forKey: "aiAPIKey") }; postChange() }
     }
+    /// AI 設定精靈是否完成過（prefs-app 本地狀態，IM 不讀）
+    var aiSetupDone: Bool {
+        get { access(keyPath: \.aiSetupDone); return ud.object(forKey: "aiSetupDone") as? Bool ?? false }
+        set { withMutation(keyPath: \.aiSetupDone) { ud.set(newValue, forKey: "aiSetupDone") } }
+    }
 
     // MARK: - Toggles
 

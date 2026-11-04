@@ -1,6 +1,17 @@
 # Changelog
 
+## [Unreleased]
 
+### 新增
+- **AI 設定精靈**：首次進 AI 分頁自動偵測可用 AI（Apple Intelligence 內建 fm／本機 ollama `:11434`、LM Studio `:1234`／雲端服務商），選卡片→最少欄位→送一句實測；完成後可「重新執行設定精靈」，也可跳過直接手動設定
+- **一鍵指令綁專屬 AI 來源**：每列可選 跟隨預設／Apple Intelligence／偵測到的本機服務／雲端；commands.json 新增 `"ai": {mode, command, baseURL, model, apiKey}`，缺欄位回落全域設定（`CommaCommandRunner.PresetAI` → `requestLLM` → `runAIHTTP`/`runAICLI` 全鏈路）
+- **匯入預設範本**：一鍵指令刪光後可一鍵救回 code／fy／ig／th 四組內建範本
+
+### 修正
+- **外框是「內框」**：`strokeWidth` 負值描邊畫在字形輪廓中央（內側吃掉填色、字變肥）——新 `OutlinedLabel`（Shared/）兩段式繪製：先空心描邊（寬 ×2 補回外側半邊）再純填色蓋掉內側；候選窗 labels／fixedLabel／模式提示 HUD／設定預覽全數改用；手動 `draw(in:)` 不換 `attributedStringValue`，避免重繪風暴；hc 陰影（`label.shadow`）在填色 pass 以 CGContext 補
+- **AI 分頁白話化**：模式改「本機指令／API 端點」，argv 術語改口語，preset 改名「一鍵指令」並加欄標，Base URL／API key 說明改「雲端必填、本機可留空」
+- **候選字數字標改半形**：`keyLabel` 移除全形映射（`１` 的 ink 置中在 em 格，視覺上比 ２３ 靠右）；Prefs 預覽字串同步半形
+- **偵測 race**：精靈偵測原 DispatchGroup + 背景_queue append 同一陣列——改 async/await（`async let` 兩埠並行、0.7s 逾時、MainActor 組裝）；`ollama` 無模型時 subtitle 退化不塞空字串進 `aiModel`；採用本機服務時 suppress `providerID` 改 "custom"，避免之後 onChange 蓋掉
 
 ## [0.4.11] — 2026-10-31
 

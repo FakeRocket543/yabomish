@@ -1242,26 +1242,26 @@ extension YabomishInputController: InputEngineDelegate {
     /// `,,AI` 裸指令：開獨立浮動輸入窗（nonactivating，client 焦點不動），
     /// 可打中文/空白/任意輸入法內容；Enter 送出 → engineDidRequestLLM。
     /// prefill 為 preset 樣板展開結果；{clip} 在這裡代換成剪貼簿全文。
-    func engineDidOpenLLMPrompt(prefill: String) {
+    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {
         let clip = ClipboardProcessor.plainText() ?? ""
         let hadPlaceholder = prefill.contains("{clip}")
         let filled = prefill.replacingOccurrences(of: "{clip}", with: clip)
         LLMPromptPanel.shared.show(prefill: filled) { [weak self] prompt in
             // 已代換 {clip} 的 prompt 把剪貼簿當「已嵌入」傳下去：
             // runAIHTTP 不附加、runAICLI 的模板 {clip} 用同一份快照。
-            self?.requestLLM(prompt, embeddedClip: hadPlaceholder ? clip : nil)
+            self?.requestLLM(prompt, embeddedClip: hadPlaceholder ? clip : nil, ai: ai)
         }
     }
 
     /// `,,PR` 裸指令：開 preset 選擇器；選中後把樣板送進 LLM 輸入窗讓使用者修改。
-    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String)]) {
+    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {
         guard !items.isEmpty else {
             DebugLog.log("engineDidOpenPresetPicker: empty")
             engineDidShowToast("無 preset — AI 分頁（設定程式）新增 type:preset 條目")
             return
         }
-        PresetPickerPanel.shared.show(items: items) { [weak self] prompt in
-            self?.engineDidOpenLLMPrompt(prefill: prompt)
+        PresetPickerPanel.shared.show(items: items) { [weak self] prompt, ai in
+            self?.engineDidOpenLLMPrompt(prefill: prompt, ai: ai)
         }
     }
 
@@ -1278,7 +1278,7 @@ extension YabomishInputController: InputEngineDelegate {
 
     /// `,,AI<prompt>`（protocol 入口）：無樣板 → 剪貼簿只供 CLI 的 {clip} 佔位符。
     func engineDidRequestLLM(_ prompt: String) {
-        requestLLM(prompt, embeddedClip: nil)
+        requestLLM(prompt, embeddedClip: nil, ai: nil)
     }
 
     /// 非同步呼叫 aiCommand 或 HTTP provider。完成時若當初觸發的 client
@@ -1288,7 +1288,7 @@ extension YabomishInputController: InputEngineDelegate {
     /// prompt —— 傳入那份快照，CLI 模板的 {clip} 續用同一份；nil = 裸 ,,AI。
     /// ⚠️ HTTP 一律不自動附加剪貼簿——{clip} 佔位符是唯一的剪貼簿入口，
     /// 避免裸 ,,AI 把剪貼簿全文送上第三方 API。
-    private func requestLLM(_ prompt: String, embeddedClip: String?) {
+    private func requestLLM(_ prompt: String, embeddedClip: String?, ai: CommaCommandRunner.PresetAI?) {
         llmGeneration += 1
         let gen = llmGeneration
         let client = engineClient   // weak 參考先取強引用快照
@@ -1297,7 +1297,7 @@ extension YabomishInputController: InputEngineDelegate {
 
         let clip = embeddedClip ?? (ClipboardProcessor.plainText() ?? "")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Self.runFM(prompt: prompt, clip: clip)
+            let result = Self.runFM(prompt: prompt, clip: clip, ai: ai)
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 let stale = self.llmGeneration != gen
@@ -1329,9 +1329,11 @@ extension YabomishInputController: InputEngineDelegate {
 
     /// 依 aiMode 分流：cli = spawn aiCommand（可帶 {clip} 剪貼簿 argv）；
     /// http = POST aiBaseURL（只送 prompt——剪貼簿經 {clip} 佔位符已內嵌）。
-    private static func runFM(prompt: String, clip: String) -> FMResult {
-        if YabomishPrefs.aiMode == "http" { return runAIHTTP(prompt: prompt) }
-        return runAICLI(prompt: prompt, clip: clip)
+    private static func runFM(prompt: String, clip: String,
+                              ai: CommaCommandRunner.PresetAI?) -> FMResult {
+        let mode = ai?.mode ?? YabomishPrefs.aiMode
+        if mode == "http" { return runAIHTTP(prompt: prompt, ai: ai) }
+        return runAICLI(prompt: prompt, clip: clip, ai: ai)
     }
 
     /// POST OpenAI Chat Completions：{base_url}/chat/completions，
@@ -1340,13 +1342,14 @@ extension YabomishInputController: InputEngineDelegate {
     /// codex_responses/anthropic_messages 第二期。
     /// ⚠️ 剪貼簿絕不進 HTTP body：{clip} 只由 prompt 層的佔位符代換，
     /// 使用者在浮動窗親眼看過才送。
-    private static func runAIHTTP(prompt: String) -> FMResult {
+    private static func runAIHTTP(prompt: String, ai: CommaCommandRunner.PresetAI?) -> FMResult {
         // api_mode 目前只實作 chat_completions；其他 mode 寫死送錯 shape 會
         // 靜默 4xx——先回「尚未支援」比 debug HTTP dump 友善。
         guard YabomishPrefs.aiAPIMode == "chat_completions" else {
             return .failure("api_mode=\(YabomishPrefs.aiAPIMode) 尚未支援——目前只有 chat_completions")
         }
-        guard let base = URL(string: YabomishPrefs.aiBaseURL
+        let baseURL = ai?.baseURL ?? YabomishPrefs.aiBaseURL
+        guard let base = URL(string: baseURL
                                    .trimmingCharacters(in: .whitespaces)
                                    .trimmingCharacters(in: CharacterSet(charactersIn: "/"))),
               var comp = URLComponents(url: base, resolvingAgainstBaseURL: false)
@@ -1358,7 +1361,8 @@ extension YabomishInputController: InputEngineDelegate {
         var body: [String: Any] = [
             "messages": [["role": "user", "content": content]],
         ]
-        if !YabomishPrefs.aiModel.isEmpty { body["model"] = YabomishPrefs.aiModel }
+        let model = ai?.model ?? YabomishPrefs.aiModel
+        if !model.isEmpty { body["model"] = model }
         guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
             return .failure("request body 編碼失敗")
         }
@@ -1366,8 +1370,9 @@ extension YabomishInputController: InputEngineDelegate {
         var req = URLRequest(url: url, timeoutInterval: 60)
         req.httpMethod = "POST"
         req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        if !YabomishPrefs.aiAPIKey.isEmpty {
-            req.setValue("Bearer \(YabomishPrefs.aiAPIKey)", forHTTPHeaderField: "Authorization")
+        let apiKey = ai?.apiKey ?? YabomishPrefs.aiAPIKey
+        if !apiKey.isEmpty {
+            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }
         req.httpBody = bodyData
 
@@ -1401,8 +1406,9 @@ extension YabomishInputController: InputEngineDelegate {
     /// NSPasteboard 在背景執行緒讀不保證安全）。沒寫 {prompt} 時 prompt 追加為最後一欄。
     /// args 內不支援引號跳脫（MVP）。
     /// ⚠️ 注意：{prompt}/{clip} 內容會進 argv — ps auxww 看得到，不適合放機密。
-    private static func runAICLI(prompt: String, clip: String) -> FMResult {
-        let tmpl = YabomishPrefs.aiCommand.trimmingCharacters(in: .whitespaces)
+    private static func runAICLI(prompt: String, clip: String,
+                                  ai: CommaCommandRunner.PresetAI?) -> FMResult {
+        let tmpl = (ai?.command ?? YabomishPrefs.aiCommand).trimmingCharacters(in: .whitespaces)
         var argv = tmpl.split(separator: " ").map {
             $0.replacingOccurrences(of: "{prompt}", with: prompt)
               .replacingOccurrences(of: "{clip}", with: clip)

@@ -13,3 +13,10 @@ Badge glyphs (A / β) in icon_en.tiff, icon_dev.tiff are generated at build
 time by tools/make_icons.swift — original artwork, no third-party assets.
 
 Vector source files for these assets live in assets/.
+
+AI provider catalog
+-------------------
+Provider list / base URLs / model names are fetched at runtime from
+https://models.dev/api.json (models.dev, MIT License). No catalog data is
+bundled with the app; the "pi" and "hermes" projects are referenced as the
+catalog origin, not as code dependencies.

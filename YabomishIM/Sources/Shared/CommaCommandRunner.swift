@@ -25,6 +25,16 @@ import Foundation
 ///              樣板 {clip}=當下剪貼簿、{input}=碼後殘餘字；進浮動窗可再編輯
 enum CommaCommandRunner {
 
+    struct PresetAI: Decodable, Equatable {
+        /// 覆寫 AI 來源：缺的欄位回落全域 YabomishPrefs 對應值。
+        /// mode "cli" 用 command；"http" 用 baseURL/model/apiKey。
+        let mode: String?
+        let command: String?
+        let baseURL: String?
+        let model: String?
+        let apiKey: String?
+    }
+
     struct Command: Decodable {
         let type: String
         let app: String?
@@ -37,6 +47,8 @@ enum CommaCommandRunner {
         /// 樣板支援 {clip}（送當時的剪貼簿全文）與 {input}（使用者補打的內容）。
         let name: String?
         let prompt: String?
+        /// preset 型別專用：此指令專屬的 AI 來源（缺欄位回落全域設定）。
+        let ai: PresetAI?
     }
     private(set) static var commands: [String: Command] = [:]
 
@@ -62,11 +74,11 @@ enum CommaCommandRunner {
 
     /// type=="preset" 的指令集（供 ,,PR 使用）。dict key 即為快捷碼。
     /// 空字串 name 視同未填——回落 key（GUI 允許名稱欄留空）。
-    static var presets: [(key: String, name: String, prompt: String)] {
+    static var presets: [(key: String, name: String, prompt: String, ai: PresetAI?)] {
         commands.compactMap { k, c in
             guard c.type == "preset", let p = c.prompt else { return nil }
             let n = (c.name?.isEmpty == false) ? c.name! : k
-            return (key: k, name: n, prompt: p)
+            return (key: k, name: n, prompt: p, ai: c.ai)
         }.sorted { $0.key < $1.key }
     }
 

@@ -24,6 +24,11 @@
 	<false/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2025–2026 FakeRocket. Released under the MIT License.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

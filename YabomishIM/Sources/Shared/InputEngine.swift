@@ -19,17 +19,18 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidRequestLLM(_ prompt: String)
     /// `,,AI` 裸指令：請平台開獨立 prompt 輸入窗（inline 組字只能收 ASCII，
     /// 中文 prompt 需要真正的 text field）。`prefill` 為預填內容（preset 樣板；
-    /// 平台端負責 {clip} 剪貼簿取代）。預設 no-op。
-    func engineDidOpenLLMPrompt(prefill: String)
+    /// 平台端負責 {clip} 剪貼簿取代）。`ai` 為該 preset 的 AI 來源覆寫（可 nil）。
+    /// 預設 no-op。
+    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?)
     /// `,,PR` 裸指令：請平台開 preset 選擇器（非互動預設 no-op）。
-    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String)])
+    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)])
     /// `,,P`：請平台開自己的偏好設定 app（stable↔dev 由平台依 bundle ID 判斷）。
     func engineDidOpenPrefs()
 }
 extension InputEngineDelegate {
     func engineDidRequestLLM(_ prompt: String) {}
-    func engineDidOpenLLMPrompt(prefill: String) {}
-    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String)]) {}
+    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
+    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
     func engineDidOpenPrefs() {}
 }
 
@@ -589,7 +590,7 @@ final class InputEngine {
                       let template = hit.command.prompt {
                 let filled = template.replacingOccurrences(of: "{input}",
                                                          with: hit.rest.trimmingCharacters(in: .whitespaces))
-                delegate?.engineDidOpenLLMPrompt(prefill: filled)
+                delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: hit.command.ai)
             } else {
                 // 未知碼 → 開選單當 fallback（比吐一行錯誤有用——清單本身就是答案）
                 delegate?.engineDidShowToast("無此 preset：\(sub)")
@@ -606,7 +607,7 @@ final class InputEngine {
                 // 這裡不重複——會兩連閃。
                 delegate?.engineDidRequestLLM(inline)
             } else {
-                delegate?.engineDidOpenLLMPrompt(prefill: "")
+                delegate?.engineDidOpenLLMPrompt(prefill: "", ai: nil)
             }
             return
         }
@@ -776,7 +777,7 @@ final class InputEngine {
            let template = hit.command.prompt {
             let filled = template.replacingOccurrences(
                 of: "{input}", with: hit.rest.trimmingCharacters(in: .whitespaces))
-            delegate?.engineDidOpenLLMPrompt(prefill: filled)
+            delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: hit.command.ai)
             return
         }
         // 指令存在但殘缺（open 無 app / shell 無 run / 未知型別）→ 報錯，

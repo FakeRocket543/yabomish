@@ -12,11 +12,12 @@ final class PresetPickerPanel: NSPanel {
         let key: String
         let name: String
         let prompt: String
+        let ai: CommaCommandRunner.PresetAI?
     }
 
     private var items: [Item] = []
     private var selected = 0
-    private var onPick: ((String) -> Void)?
+    private var onPick: ((String, CommaCommandRunner.PresetAI?) -> Void)?
     private var rowLabels: [NSTextField] = []
     private let stackView = NSStackView()
 
@@ -57,9 +58,9 @@ final class PresetPickerPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     /// 每列顯示 `[n] 名稱 — 樣板首行`，樣板首行讓使用者不看說明也知道選了什麼。
-    func show(items: [(key: String, name: String, prompt: String)],
-              onPick: @escaping (String) -> Void) {
-        self.items = items.map { Item(key: $0.key, name: $0.name, prompt: $0.prompt) }
+    func show(items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)],
+              onPick: @escaping (String, CommaCommandRunner.PresetAI?) -> Void) {
+        self.items = items.map { Item(key: $0.key, name: $0.name, prompt: $0.prompt, ai: $0.ai) }
         self.onPick = onPick
         self.selected = 0
         rebuildRows()
@@ -93,9 +94,10 @@ final class PresetPickerPanel: NSPanel {
     private func pick(_ i: Int) {
         guard items.indices.contains(i) else { return }
         let prompt = items[i].prompt
+        let ai = items[i].ai
         let cb = onPick          // 先留住 callback——dismiss() 會清 nil
         dismiss()
-        cb?(prompt)
+        cb?(prompt, ai)
     }
 
     func dismiss() {
