@@ -89,7 +89,7 @@ final class CandidatePanel: NSPanel {
     // MARK: - Cursor-mode views
 
     private let stackView = NSStackView()
-    private var labels: [NSTextField] = []
+    private var labels: [OutlinedLabel] = []
     private var pageIndicator: NSTextField!
 
     private var stackConstraints: [NSLayoutConstraint] = []
@@ -100,7 +100,7 @@ final class CandidatePanel: NSPanel {
 
     // MARK: - Fixed-mode views
 
-    private let fixedLabel = NSTextField(labelWithString: "")
+    private let fixedLabel = OutlinedLabel(labelWithString: "")
     private var dragOffset: NSPoint = .zero
     private var composingText = ""
     var targetScreen: NSScreen?
@@ -174,7 +174,7 @@ final class CandidatePanel: NSPanel {
 
 
         for _ in 0..<pageSize {
-            let label = NSTextField(labelWithString: "")
+            let label = OutlinedLabel(labelWithString: "")
             label.font = Self.cachedMonoFont(size: YabomishPrefs.fontSize)
             label.isBordered = false
             label.isEditable = false

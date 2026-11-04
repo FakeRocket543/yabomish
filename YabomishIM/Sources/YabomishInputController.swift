@@ -194,17 +194,18 @@ class YabomishInputController: IMKInputController {
     private func showToast(_ text: String, style: ToastStyle, duration: Double, slot: ToastSlot) {
         Self.toastPanel(for: slot)?.orderOut(nil)
         guard let screen = NSScreen.main else { return }
-        let label = NSTextField(labelWithString: text)
+        let label = OutlinedLabel(labelWithString: text)
         label.font = style.font
         let fill = Self.hexColor(YabomishPrefs.toastTextColor, fallback: .white)
         if YabomishPrefs.toastStroke {
-            // 字幕式描邊：strokeWidth 負值＝填色＋外框並存
+            // 字幕式 outer 描邊：strokeWidth 傳正值（OutlinedLabel 兩段式，
+            // 內部 ×2 補回外側半邊），px→% 走 TextStyle.strokePercent
             label.attributedStringValue = NSAttributedString(string: text, attributes: [
                 .font: style.font,
                 .foregroundColor: fill,
                 .strokeColor: Self.hexColor(YabomishPrefs.toastStrokeColor, fallback: .black),
-                .strokeWidth: TextStyle.strokePercent(px: YabomishPrefs.toastStrokeWidth,
-                                                      fontSize: style.font.pointSize),
+                .strokeWidth: -TextStyle.strokePercent(px: YabomishPrefs.toastStrokeWidth,
+                                                       fontSize: style.font.pointSize),
             ])
         } else {
             label.textColor = fill

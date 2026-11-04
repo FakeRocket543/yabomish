@@ -30,7 +30,7 @@ struct CandidatePreviewCell: NSViewRepresentable {
     }()
 
     func makeNSView(context: Context) -> NSTextField {
-        let f = NSTextField(labelWithString: text)
+        let f = OutlinedLabel(labelWithString: text)
         f.isBezeled = false
         f.isEditable = false
         f.isSelectable = false
@@ -83,7 +83,7 @@ struct CandidatePreviewCell: NSViewRepresentable {
             ]
             if hc && isFixed { attrs[.shadow] = Self.hcShadow }
             if strokeOn {
-                // 字幕式描邊（負 strokeWidth＝填色＋外框並存），同 HUD 手法
+                // outer 描邊：OutlinedLabel 兩段式（置中描邊只有外側一半可見，內部 ×2）
                 attrs[.strokeColor] = CandidateFontStyle.nsColor(strokeColorHex, fallback: .black)
                 attrs[.strokeWidth] = strokePercent(px: strokeWidth, fontSize: size)
             }

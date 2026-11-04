@@ -184,8 +184,8 @@ build_prefs() {
         "${PLUGIN_FLAGS[@]}" \
         -o "$PREFS_APP/Contents/MacOS/YabomishPrefs" \
         "$PREFS_DIR"/Sources/*.swift \
-        "$IM_SRC/Shared/UserEnglishDict.swift"
-
+        "$IM_SRC/Shared/UserEnglishDict.swift" \
+        "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     ok "YabomishPrefs.app"
 }
