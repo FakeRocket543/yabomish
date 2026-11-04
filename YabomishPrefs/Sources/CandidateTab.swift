@@ -125,19 +125,19 @@ struct CandidateTab: View {
         Group {
             if store.cursorHorizontal {
                 HStack(spacing: 8) {
-                    CandidatePreviewCell(text: "１蝦", selected: true,
+                    CandidatePreviewCell(text: "1蝦", selected: true,
                         fontSize: store.fontSize, highContrast: store.highContrast,
                         fontStyle: store.toastFontStyle,
                         textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
                         strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
                         strokeWidth: store.toastStrokeWidth)
-                    CandidatePreviewCell(text: "２米", selected: false,
+                    CandidatePreviewCell(text: "2米", selected: false,
                         fontSize: store.fontSize, highContrast: store.highContrast,
                         fontStyle: store.toastFontStyle,
                         textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
                         strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
                         strokeWidth: store.toastStrokeWidth)
-                    CandidatePreviewCell(text: "３蟹", selected: false,
+                    CandidatePreviewCell(text: "3蟹", selected: false,
                         fontSize: store.fontSize, highContrast: store.highContrast,
                         fontStyle: store.toastFontStyle,
                         textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
@@ -149,19 +149,19 @@ struct CandidateTab: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Typo.accent.opacity(0.7), lineWidth: 1.5))
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    CandidatePreviewCell(text: "１蝦", selected: true,
+                    CandidatePreviewCell(text: "1蝦", selected: true,
                         fontSize: store.fontSize, highContrast: store.highContrast,
                         fontStyle: store.toastFontStyle,
                         textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
                         strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
                         strokeWidth: store.toastStrokeWidth)
-                    CandidatePreviewCell(text: "２米", selected: false,
+                    CandidatePreviewCell(text: "2米", selected: false,
                         fontSize: store.fontSize, highContrast: store.highContrast,
                         fontStyle: store.toastFontStyle,
                         textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
                         strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
                         strokeWidth: store.toastStrokeWidth)
-                    CandidatePreviewCell(text: "３蟹", selected: false,
+                    CandidatePreviewCell(text: "3蟹", selected: false,
                         fontSize: store.fontSize, highContrast: store.highContrast,
                         fontStyle: store.toastFontStyle,
                         textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
@@ -179,19 +179,19 @@ struct CandidateTab: View {
         ZStack {
             CheckerPreview()
             HStack(spacing: 12) {
-                CandidatePreviewCell(text: "１蝦", selected: true,
+                CandidatePreviewCell(text: "1蝦", selected: true,
                     fontSize: store.fixedFontSize, highContrast: store.highContrast,
                     fontStyle: store.toastFontStyle,
                     textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
                     strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
                     strokeWidth: store.toastStrokeWidth, isFixed: true)
-                CandidatePreviewCell(text: "２米", selected: false,
+                CandidatePreviewCell(text: "2米", selected: false,
                     fontSize: store.fixedFontSize, highContrast: store.highContrast,
                     fontStyle: store.toastFontStyle,
                     textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
                     strokeOn: store.toastStroke, strokeColorHex: store.toastStrokeColor,
                     strokeWidth: store.toastStrokeWidth, isFixed: true)
-                CandidatePreviewCell(text: "３蟹", selected: false,
+                CandidatePreviewCell(text: "3蟹", selected: false,
                     fontSize: store.fixedFontSize, highContrast: store.highContrast,
                     fontStyle: store.toastFontStyle,
                     textColorIsSet: store.hasToastTextColor, textColorHex: store.toastTextColor,
