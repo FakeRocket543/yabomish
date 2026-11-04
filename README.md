@@ -130,8 +130,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,XS` | 儲存當前語境 |
 | `,,XI` | 顯示當前語境 |
 | `,,XRS` | 重置語境（= ,,XDF） |
-| `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處(設定->快捷碼可換 CLI) |
-| `,,IG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,IG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打 |
+| `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處（後端於設定→AI 選：本機指令預設 `fm`/API 端點/已存端點/本機 agent；首進分頁有偵測精靈） |
+| `,,IG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,IG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（同樣自動還原） |
@@ -215,9 +215,10 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 |:---:|:---:|:---:|
 | ![快捷碼](docs/images/prefs-shortcuts.webp) | ![候選窗](docs/images/prefs-candidate.webp) | ![介面](docs/images/prefs-appearance.webp) |
 
-| 關於 |
-|:---:|
-| ![關於](docs/images/prefs-about.webp) |
+
+| AI | 關於 |
+|:---:|:---:|
+| ![AI](docs/images/prefs-ai.webp) | ![關於](docs/images/prefs-about.webp) |
 
 首次開啟有四頁引導（匯入字表 → 登出再登入 → 加入輸入方式 → 常用快捷鍵）。
 
