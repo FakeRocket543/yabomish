@@ -68,9 +68,22 @@ struct AITab: View {
         var key = ""
         var name = ""
         var prompt = ""
-        /// ""=跟隨預設；builtin；local:<port>；cloud；custom-keep（無法辨識的原 ai dict）
+        /// ""=跟隨預設；builtin；local:<port>；cloud；ep:<名稱>（已存端點）；custom-keep（無法辨識的原 ai dict）
         var aiTarget = ""
         var aiRaw: [String: Any]? = nil
+    }
+
+    // MARK: 端點管理（ai-endpoints.json；preset 以名稱參照）
+    @State private var endpointRows: [EndpointRow] = []
+    @State private var endpointDirty = false
+    @State private var endpointStatus = ""
+    private struct EndpointRow: Identifiable {
+        var id = UUID()
+        var name = ""
+        var baseURL = ""
+        var model = ""
+        /// 輸入框的值：存檔時寫進 Keychain（account endpoint/<名稱>），JSON 只存參照。
+        var apiKey = ""
     }
 
     /// 內建範本：使用者刪光一鍵指令後可「匯入預設範本」救回
@@ -95,12 +108,13 @@ struct AITab: View {
             } else {
                 aiSourceSection
                 if store.aiMode == "cli" { cliSection } else { httpSection }
+                endpointSection
             }
             SectionDivider()
             presetSection
         }
         .onAppear {
-            loadPresets(); fetchCatalog()
+            loadPresets(); loadEndpoints(); fetchCatalog()
             if options.isEmpty && probing { detect() }
         }
     }
@@ -600,7 +614,7 @@ struct AITab: View {
                                  placeholder: "http://127.0.0.1:11434/v1")
                     labeledField("模型名稱", text: $store.aiModel,
                                  placeholder: modelPlaceholder)
-                    SecureField("API key（雲端必填，本機可留空；存本機 plist）", text: $store.aiAPIKey)
+                    SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
                         .textFieldStyle(.roundedBorder)
                         .padding(.horizontal, 12)
                 }
@@ -610,7 +624,11 @@ struct AITab: View {
     }
 
     private var providerFootnote: String {
-        "連接 AI 對話服務的網址與帳號。雲端服務商（OpenAI、Anthropic 等）選下面「服務商」自動帶入；自己架的 ollama、LM Studio、`fm serve` 選「自訂」手填網址。"
+        """
+        連接 AI 對話服務的網址與帳號。雲端服務商（OpenAI、Anthropic 等）選下面「服務商」自動帶入；自己架的 ollama、LM Studio、`fm serve` 選「自訂」手填網址。
+        ⚠️ 風險提醒：本輸入法送出的 prompt／{clip} 剪貼簿內容會經過對方伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字請用 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。
+        建議：文字場景挑平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
+        """
     }
 
     private var modelPlaceholder: String {
@@ -618,7 +636,7 @@ struct AITab: View {
            !p.modelIDs.isEmpty {
             return "例：\(p.modelIDs.prefix(3).joined(separator: "、"))"
         }
-        return "例：llama3、gpt-4o（看服務支援的型號）"
+        return "例：qwen3、gpt-5-mini（看服務支援的型號）"
     }
 
     private func labeledField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
@@ -656,7 +674,7 @@ struct AITab: View {
 
     private var presetSection: some View {
         SettingsSection(title: "一鍵指令",
-                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部一鍵指令讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼不要用 pr/ai 開頭（會被 ,,PR／,,AI 佔用），也別撞內建碼（zh/p/v/c/to/pys…）。每列可指定專屬 AI 來源（跟隨預設／內建／本機服務／雲端）。") {
+                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部一鍵指令讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼不要用 pr/ai 開頭（會被 ,,PR／,,AI 佔用），也別撞內建碼（zh/p/v/c/to/pys…）。每列可指定專屬 AI 來源（跟隨預設／內建／本機服務／雲端／已存端點）——敏感內容建議綁 Apple Intelligence 或本機端點。") {
             VStack(alignment: .leading, spacing: 8) {
                 if !presetRows.isEmpty {
                     HStack(spacing: 8) {
@@ -693,6 +711,15 @@ struct AITab: View {
                             if row.aiTarget.hasPrefix("local:"),
                                !detectedLocals.contains(where: { "local:\($0.port)" == row.aiTarget }) {
                                 Text("本機服務（\(row.aiTarget.dropFirst("local:".count)) 埠，目前未偵測到）")
+                                    .tag(row.aiTarget)
+                            }
+                            ForEach(endpointRows.filter { !$0.name.isEmpty }, id: \.name) { e in
+                                Text("端點：\(e.name)").tag("ep:\(e.name)")
+                            }
+                            // 存著 ep:名稱 但端點已刪 → 補一列顯示，否則 picker 空白
+                            if row.aiTarget.hasPrefix("ep:"),
+                               !endpointRows.contains(where: { "ep:\($0.name)" == row.aiTarget }) {
+                                Text("端點：\(row.aiTarget.dropFirst("ep:".count))（已刪除）")
                                     .tag(row.aiTarget)
                             }
                             if row.aiRaw != nil {
@@ -757,6 +784,10 @@ struct AITab: View {
     /// 自訂 command 的條目一律 custom-keep，避免儲存時吃掉使用者欄位。
     private static func resolveAITarget(_ ai: [String: Any]?) -> String {
         guard let ai else { return "" }
+        if let ep = ai["endpoint"] as? String, !ep.isEmpty {
+            // 端點參照只容許單獨存在；混搭覆寫欄位回 custom-keep 保原值
+            return ai.count == 1 ? "ep:\(ep)" : "custom-keep"
+        }
         let mode = ai["mode"] as? String ?? ""
         let base = ai["baseURL"] as? String ?? ""
         let clean = ai["model"] == nil && ai["apiKey"] == nil
@@ -798,6 +829,9 @@ struct AITab: View {
                     let port = row.aiTarget.dropFirst("local:".count)
                     entry["ai"] = ["mode": "http", "baseURL": "http://127.0.0.1:\(port)/v1"]
                 }
+                if row.aiTarget.hasPrefix("ep:") {
+                    entry["ai"] = ["endpoint": String(row.aiTarget.dropFirst("ep:".count))]
+                }
             }
             dict[row.key] = entry
         }
@@ -807,6 +841,105 @@ struct AITab: View {
         else { presetStatus = "寫入失敗"; return }
         presetDirty = false
         presetStatus = "已儲存 — IM 端自動重讀"
+        store.postChange()
+    }
+
+    // MARK: - 端點管理
+
+    private var endpointSection: some View {
+        SettingsSection(title: "已存端點",
+                        footnote: "儲存常用 API 端點：名稱可在下方「一鍵指令」的 AI 來源直接用名稱參照——改網址／模型時所有引用自動更新，不必逐列改。API key 存系統鑰匙圈（不落檔）。頂層 API 連線的 key 同樣存鑰匙圈。") {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach($endpointRows) { $row in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            TextField("名稱（如 openai-mini）", text: $row.name)
+                                .textFieldStyle(.roundedBorder).frame(width: 170)
+                            Button(role: .destructive) {
+                                if !row.name.isEmpty { AIKeychain.delete(account: "endpoint/\(row.name)") }
+                                endpointRows.removeAll { $0.id == row.id }
+                                endpointDirty = true
+                            } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.plain)
+                        }
+                        TextField("Base URL", text: $row.baseURL)
+                            .textFieldStyle(.roundedBorder)
+                        HStack(spacing: 8) {
+                            TextField("模型", text: $row.model)
+                                .textFieldStyle(.roundedBorder)
+                            SecureField("API key（存鑰匙圈）", text: $row.apiKey)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                    }
+                    .onChange(of: row.name) { endpointDirty = true }
+                    .onChange(of: row.baseURL) { endpointDirty = true }
+                    .onChange(of: row.model) { endpointDirty = true }
+                    .onChange(of: row.apiKey) { endpointDirty = true }
+                    if row.id != endpointRows.last?.id { Divider() }
+                }
+                HStack {
+                    Button {
+                        endpointRows.append(EndpointRow()); endpointDirty = true
+                    } label: { Label("新增端點", systemImage: "plus") }
+                    Spacer()
+                    Text(endpointStatus).font(Typo.caption).foregroundStyle(.secondary)
+                    Button("儲存") { saveEndpoints() }.disabled(!endpointDirty)
+                }
+                .padding(.horizontal, 12).padding(.bottom, 8)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private var endpointsPath: String {
+        NSHomeDirectory() + "/Library/Application Support/\(store.dataDirName)/ai-endpoints.json"
+    }
+
+    private func loadEndpoints() {
+        guard let data = FileManager.default.contents(atPath: endpointsPath),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]]
+        else { endpointRows = []; return }
+        endpointRows = dict.map { k, v in
+            EndpointRow(name: k,
+                        baseURL: v["baseURL"] as? String ?? "",
+                        model: v["model"] as? String ?? "",
+                        apiKey: AIKeychain.read(account: "endpoint/\(k)") ?? "")
+        }.sorted { $0.name < $1.name }
+        endpointDirty = false
+    }
+
+    /// 寫 ai-endpoints.json：API key 寫 Keychain（account endpoint/<名稱>）、
+    /// JSON 只放 keyAccount 參照。key 留空＝沿用鑰匙圈舊值不清除。
+    private func saveEndpoints() {
+        // 既有名稱若刪列也要清鑰匙圈
+        var old: Set<String> = []
+        if let data = FileManager.default.contents(atPath: endpointsPath),
+           let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            old = Set(dict.keys)
+        }
+        let live = Set(endpointRows.map(\.name).filter { !$0.isEmpty })
+        for gone in old.subtracting(live) {
+            AIKeychain.delete(account: "endpoint/\(gone)")
+        }
+        var dict: [String: Any] = [:]
+        for row in endpointRows where !row.name.isEmpty && !row.baseURL.isEmpty {
+            var entry: [String: Any] = ["baseURL": row.baseURL]
+            if !row.model.isEmpty { entry["model"] = row.model }
+            if !row.apiKey.isEmpty {
+                if AIKeychain.write(row.apiKey, account: "endpoint/\(row.name)") {
+                    entry["keyAccount"] = "endpoint/\(row.name)"
+                }
+            } else if AIKeychain.read(account: "endpoint/\(row.name)") != nil {
+                entry["keyAccount"] = "endpoint/\(row.name)"   // 沿用舊 key
+            }
+            dict[row.name] = entry
+        }
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: dict, options: [.prettyPrinted, .sortedKeys]),
+            (try? data.write(to: URL(fileURLWithPath: endpointsPath), options: .atomic)) != nil
+        else { endpointStatus = "寫入失敗"; return }
+        endpointDirty = false
+        endpointStatus = "已儲存 — IM 端自動重讀"
         store.postChange()
     }
 }

@@ -173,9 +173,32 @@ import Foundation
         get { access(keyPath: \.aiAPIMode); return ud.string(forKey: "aiAPIMode") ?? "chat_completions" }
         set { withMutation(keyPath: \.aiAPIMode) { ud.set(newValue, forKey: "aiAPIMode") }; postChange() }
     }
+    /// 全域 API key：存 macOS Keychain（service `com.yabomish.aikey.<suite>`、account "default"）。
+    /// 本 app 是 owner；IM 首次讀取時系統彈「總是允許」對話——
+    /// 系統對話本身是給使用者的信任證明。
+    /// 舊版存在 plist 的 aiAPIKey：讀取時自動遷移進 Keychain 並清掉明文。
     var aiAPIKey: String {
-        get { access(keyPath: \.aiAPIKey); return ud.string(forKey: "aiAPIKey") ?? "" }
-        set { withMutation(keyPath: \.aiAPIKey) { ud.set(newValue, forKey: "aiAPIKey") }; postChange() }
+        get {
+            access(keyPath: \.aiAPIKey)
+            if let k = AIKeychain.read(account: "default"), !k.isEmpty { return k }
+            // 一次性遷移：plist 殘值搬進 Keychain 後移除明文
+            if let legacy = ud.string(forKey: "aiAPIKey"), !legacy.isEmpty {
+                if AIKeychain.write(legacy, account: "default") {
+                    ud.removeObject(forKey: "aiAPIKey")
+                    return legacy
+                }
+                return legacy   // Keychain 寫入失敗仍先用舊值，下輪再試
+            }
+            return ""
+        }
+        set {
+            if AIKeychain.write(newValue, account: "default") {
+                ud.removeObject(forKey: "aiAPIKey")   // 不留明文
+            } else {
+                ud.set(newValue, forKey: "aiAPIKey")  // Keychain 不可用時退回 plist
+            }
+            withMutation(keyPath: \.aiAPIKey) {}; postChange()
+        }
     }
     /// AI 設定精靈是否完成過（prefs-app 本地狀態，IM 不讀）
     var aiSetupDone: Bool {

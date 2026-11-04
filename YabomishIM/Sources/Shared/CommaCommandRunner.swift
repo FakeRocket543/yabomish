@@ -33,6 +33,21 @@ enum CommaCommandRunner {
         let baseURL: String?
         let model: String?
         let apiKey: String?
+        /// 命名端點（ai-endpoints.json key）：preset 缺的欄位由該端點補
+        /// （runFM 端 effectiveAI 合併）。
+        let endpoint: String?
+        /// 此 preset 專屬的 Keychain account（AIKeychain）——API key 不落檔。
+        let keyAccount: String?
+    }
+
+    /// ai-endpoints.json 單一命名端點：
+    /// `{ "<name>": {"baseURL":…, "model":…, "keyAccount":…} }`。
+    /// 無 mode/command——cli 端點不支援；keyAccount 指向 Keychain，
+    /// API key 本身永不出現在這個檔案裡。
+    struct AIEndpoint: Decodable, Equatable {
+        let baseURL: String?
+        let model: String?
+        let keyAccount: String?
     }
 
     struct Command: Decodable {
@@ -51,18 +66,34 @@ enum CommaCommandRunner {
         let ai: PresetAI?
     }
     private(set) static var commands: [String: Command] = [:]
+    /// 命名 AI 端點（PresetAI.endpoint 指向這裡的 key）。
+    private(set) static var endpoints: [String: AIEndpoint] = [:]
 
     static var configPath: String {
         AppConstants.sharedDir + "/commands.json"
     }
+    static var endpointsPath: String {
+        AppConstants.sharedDir + "/ai-endpoints.json"
+    }
     static func reload() { reload(path: configPath) }
 
     /// Load commands from an explicit path (tests / sync import).
+    /// endpoints 一併重讀：取與 path 同目錄的 ai-endpoints.json；
+    /// 檔案不存在或 decode 失敗 → endpoints 清空。
     static func reload(path: String) {
-        guard let data = FileManager.default.contents(atPath: path),
-              let dict = try? JSONDecoder().decode([String: Command].self, from: data)
-        else { commands = [:]; return }
-        commands = dict
+        if let data = FileManager.default.contents(atPath: path),
+           let dict = try? JSONDecoder().decode([String: Command].self, from: data) {
+            commands = dict
+        } else {
+            commands = [:]
+        }
+        let epPath = (path as NSString).deletingLastPathComponent + "/ai-endpoints.json"
+        if let data = FileManager.default.contents(atPath: epPath),
+           let dict = try? JSONDecoder().decode([String: AIEndpoint].self, from: data) {
+            endpoints = dict
+        } else {
+            endpoints = [:]
+        }
     }
 
     /// 純文字展開（跨平台）：``,,auau`` → 展開文字。無需處理程序、沙盒內零風險。

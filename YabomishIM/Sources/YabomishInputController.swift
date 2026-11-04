@@ -1327,13 +1327,32 @@ extension YabomishInputController: InputEngineDelegate {
 
     private enum FMResult { case success(String), failure(String) }
 
+    /// PresetAI.endpoint → ai-endpoints.json 命名端點合併：逐欄位
+    /// preset 有值優先，否則用端點欄位；合併後各呼叫端仍有全域 fallback。
+    /// 端點查不到 → 維持原 ai。AIEndpoint 無 mode/command——cli 端點
+    /// 不支援，分流與 command 樣板僅吃 preset / 全域設定。
+    private static func effectiveAI(_ ai: CommaCommandRunner.PresetAI?) -> CommaCommandRunner.PresetAI? {
+        guard let ai, let name = ai.endpoint,
+              let ep = CommaCommandRunner.endpoints[name] else { return ai }
+        return CommaCommandRunner.PresetAI(
+            mode: ai.mode,
+            command: ai.command,
+            baseURL: ai.baseURL ?? ep.baseURL,
+            model: ai.model ?? ep.model,
+            apiKey: ai.apiKey,
+            endpoint: ai.endpoint,
+            keyAccount: ai.keyAccount ?? ep.keyAccount
+        )
+    }
+
     /// 依 aiMode 分流：cli = spawn aiCommand（可帶 {clip} 剪貼簿 argv）；
     /// http = POST aiBaseURL（只送 prompt——剪貼簿經 {clip} 佔位符已內嵌）。
     private static func runFM(prompt: String, clip: String,
                               ai: CommaCommandRunner.PresetAI?) -> FMResult {
-        let mode = ai?.mode ?? YabomishPrefs.aiMode
-        if mode == "http" { return runAIHTTP(prompt: prompt, ai: ai) }
-        return runAICLI(prompt: prompt, clip: clip, ai: ai)
+        let effective = effectiveAI(ai)
+        let mode = effective?.mode ?? YabomishPrefs.aiMode
+        if mode == "http" { return runAIHTTP(prompt: prompt, ai: effective) }
+        return runAICLI(prompt: prompt, clip: clip, ai: effective)
     }
 
     /// POST OpenAI Chat Completions：{base_url}/chat/completions，
@@ -1370,8 +1389,24 @@ extension YabomishInputController: InputEngineDelegate {
         var req = URLRequest(url: url, timeoutInterval: 60)
         req.httpMethod = "POST"
         req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        let apiKey = ai?.apiKey ?? YabomishPrefs.aiAPIKey
-        if !apiKey.isEmpty {
+        // API key 解析順序：preset 明寫 → 合併後 keyAccount 指定的
+        // Keychain 項目 → "default" account → 舊版 plist 殘值（aiAPIKey）。
+        // 機密正規來源是 Keychain（AIKeychain），plist 僅殘值相容。
+        // ⚠️ 全域 key（default/plist）只在目標網址等於全域 API 連線時才用——
+        // endpoint/自訂 baseURL 綁到別的伺服器時，帶全域 key 等於把金鑰
+        // 洩給第三方端點（正是「已存端點」要避免的事故）。
+        let norm: (String) -> String = {
+            $0.trimmingCharacters(in: .whitespaces)
+              .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+              .lowercased()
+        }
+        let sameTarget = norm(baseURL) == norm(YabomishPrefs.aiBaseURL)
+        let presetKey = ai?.apiKey.flatMap { $0.isEmpty ? nil : $0 }
+        let accountKey = ai?.keyAccount.flatMap { AIKeychain.read(account: $0) }
+        let apiKey = presetKey ?? accountKey
+            ?? (sameTarget ? AIKeychain.read(account: "default") : nil)
+            ?? (sameTarget ? YabomishPrefs.aiAPIKey : nil)
+        if let apiKey, !apiKey.isEmpty {
             req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }
         req.httpBody = bodyData
@@ -1408,6 +1443,9 @@ extension YabomishInputController: InputEngineDelegate {
     /// ⚠️ 注意：{prompt}/{clip} 內容會進 argv — ps auxww 看得到，不適合放機密。
     private static func runAICLI(prompt: String, clip: String,
                                   ai: CommaCommandRunner.PresetAI?) -> FMResult {
+        // command 樣板：preset.command 優先，否則全域 aiCommand。
+        // 端點合併已在 runFM 的 effectiveAI 完成；AIEndpoint 無 command 欄
+        // ——cli 端點不支援，不會從 ai-endpoints.json 補樣板。
         let tmpl = (ai?.command ?? YabomishPrefs.aiCommand).trimmingCharacters(in: .whitespaces)
         var argv = tmpl.split(separator: " ").map {
             $0.replacingOccurrences(of: "{prompt}", with: prompt)
