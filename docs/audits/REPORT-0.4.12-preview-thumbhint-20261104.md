@@ -52,5 +52,5 @@ pad 6→10 量測：dot 內緣對角 ≈14.1pt，完全脫離 6/8pt cornerRadius
 
 - `YABOMISH_DEV=1 ./yabomish.sh build min` + `build full`：✅ IM + Prefs 皆編過
 - `./yabomish.sh test`：138 passed, 0 failed
-- 行為 harness（真實 updateNSView 實例化）：8 場景 0 偏差
-- Prefs app 實機啟動：`-prefsSuite` dev suite 參數啟動成功（`YabomishPrefs.app/Contents/MacOS/YabomishPrefs`）
+- 行為 harness（`swiftc` 編譯真實 `CandidatePreviewCell`/`CandidateFontStyle`/`TextStyle`/`ColorHex`，經 `NSHostingView` 實例化後抓 `NSTextField` 屬性，vs `rebuildLabels`/`rebuildFixedLabel` 移植版逐屬性比對）：8 場景 0 偏差，/tmp/preview_harness 腳本+二進位可重跑
+- Prefs app 實機：`-prefsSuite com.yabomishim.inputmethod.YabomishIMDev` 啟動 14:50 build（PID 37610）；AI 頁實畫截圖確認新標籤渲染（API 連線/Preset 欄標）
