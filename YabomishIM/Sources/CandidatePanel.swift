@@ -371,7 +371,7 @@ final class CandidatePanel: NSPanel {
         dot.alphaValue = YabomishPrefs.spaceThumbHintOpacity
         dot.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(dot)
-        let pad: CGFloat = 6
+        let pad: CGFloat = 10
         NSLayoutConstraint.activate([
             dot.widthAnchor.constraint(equalToConstant: d),
             dot.heightAnchor.constraint(equalToConstant: d),
