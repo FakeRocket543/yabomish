@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 新增
+- **語料清單版本推進**：`corpus_manifest.json` 0.3.65 → **0.4.10**——lite（11 檔）/full（47 檔）語料包上傳至 v0.4.10 Release（新增資產），原始碼安裝與首次打字下載改抓新版語料；離線打字、查碼、繁簡轉換不受影響
+- **nano 版 DMG**（`./tools/release.sh nano` → `Yabomish-<版號>-nano.dmg`）：極簡二進位（`-DMINIMAL`，無聯想、無詞庫、無 AI）＋無偏好設定程式——只裝一個輸入法，約 2MB、無語料無網路下載，打字／查碼／繁簡轉換全離線。以「Yabomish nano」獨立輸入法身分（`YabomishNano.app`，bundle ID `…YabomishIMNano`）安裝，與 stable 並存互不干擾（資料目錄 `YabomishNano` 各自獨立）；圖示為描線版 logo（`assets/logo-shrimp-outline*.svg` → `icon_nano.tiff/.icns`，menubar 走 template 遮罩深淺色自動適配）。原始碼安裝對應 `./yabomish.sh build nano`／`YABOMISH_NANO=1 ./yabomish.sh install`
 - **AI 設定精靈**：首次進 AI 分頁自動偵測可用 AI（Apple Intelligence 內建 fm／本機 ollama `:11434`、LM Studio `:1234`／雲端服務商），選卡片→最少欄位→送一句實測；完成後可「重新執行設定精靈」，也可跳過直接手動設定
 - **一鍵指令綁專屬 AI 來源**：每列可選 跟隨預設／Apple Intelligence／偵測到的本機服務／雲端；commands.json 新增 `"ai": {mode, command, baseURL, model, apiKey}`，缺欄位回落全域設定（`CommaCommandRunner.PresetAI` → `requestLLM` → `runAIHTTP`/`runAICLI` 全鏈路）
 - **匯入預設範本**：一鍵指令刪光後可一鍵救回 code／fy／ig／th 四組內建範本

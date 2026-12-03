@@ -19,6 +19,12 @@ IM_APP="$IM_BUILD/YabomishIM.app"
 PREFS_DIR="$ROOT/YabomishPrefs"
 PREFS_APP="$PREFS_DIR/YabomishPrefs.app"
 INSTALLER_APP="$ROOT/build/安裝 Yabomish.app"
+# nano 產品線：極簡二進位（-DMINIMAL）＋無偏好設定程式，獨立身分與 stable 並存，
+# 描線版圖示、無語料無下載；DMG 為唯一散佈物。
+NANO_APP_NAME="YabomishNano"
+NANO_BID="com.yabomishim.inputmethod.YabomishIMNano"
+NANO_DISPLAY="Yabomish nano"
+NANO_INSTALLER_ID="com.yabomishim.inputmethod.YabomishInstallerNano"
 
 ok()   { printf "\033[32m[OK] %s\033[0m\n" "$1"; }
 info() { printf "\033[36m[>] %s\033[0m\n" "$1"; }
@@ -57,7 +63,7 @@ swiftc_universal() {
 }
 
 # Modes: dl（網路版，預設：完整程式碼、不含語料，首次啟動自 GitHub Releases 下載）
-#        lite（內含基礎語料）／full（全打包）／min（極簡，無聯想）
+#        lite（內含基礎語料）／full（全打包）／min（極簡，無聯想）／nano（極簡＋獨立身分，無偏好設定）
 build_im() {
     local mode="${1:-dl}"
     info "Building YabomishIM ($mode)..."
@@ -80,10 +86,35 @@ build_im() {
     # mode 名稱本地化（輸入法選單名稱走 InfoPlist.loctable，非 .lproj）
     [ -f "$ROOT/YabomishIM/Resources/InfoPlist.loctable" ] && cp "$ROOT/YabomishIM/Resources/InfoPlist.loctable" "$IM_APP/Contents/Resources/"
 
+    # nano：獨立身分（與 stable 並存）、描線版圖示、template 遮罩。版號同 stable。
+    if [ "$mode" = "nano" ]; then
+        local PLIST="$IM_APP/Contents/Info.plist"
+        sed -i '' "s/com.yabomishim.inputmethod.YabomishIM/$NANO_BID/g" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleName $NANO_APP_NAME" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $NANO_DISPLAY" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $NANO_APP_NAME" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Set :tsInputMethodIconFileKey icon_nano.tiff" "$PLIST"
+        for k in tsInputModeIconFileKey tsInputModeMenuIconFileKey tsInputModePaletteIconFileKey; do
+            /usr/libexec/PlistBuddy -c "Set :ComponentInputModeDict:tsInputModeListKey:$NANO_BID:$k icon_nano.tiff" "$PLIST"
+        done
+        /usr/libexec/PlistBuddy -c "Set :TISIconIsTemplate true" "$PLIST"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile icon_nano.icns" "$PLIST"
+        cp "$ROOT/YabomishIM/Resources/icon_nano.tiff" "$ROOT/YabomishIM/Resources/icon_nano.icns" "$IM_APP/Contents/Resources/"
+        # 描線 template 下 stable 彩色蝦圖示用不到——移除省體積；英文模式沿用 icon_en.tiff
+        rm -f "$IM_APP/Contents/Resources/icon.tiff" "$IM_APP/Contents/Resources/icon.icns"
+        if [ -f "$IM_APP/Contents/Resources/InfoPlist.loctable" ]; then
+            sed -e "s/com.yabomishim.inputmethod.YabomishIM/$NANO_BID/g" \
+                -e "s/>Yabomish</>$NANO_DISPLAY</g" \
+                -e "s/>Yabo</>Yabo nano</g" \
+                "$IM_APP/Contents/Resources/InfoPlist.loctable" > "$IM_APP/Contents/Resources/InfoPlist.loctable.new"
+            mv "$IM_APP/Contents/Resources/InfoPlist.loctable.new" "$IM_APP/Contents/Resources/InfoPlist.loctable"
+        fi
+    fi
+
     # 基礎語料（極簡版與網路版不含；網路版首次啟動由 DataDownloader 依
     # corpus_manifest.json 自 GitHub Releases 下載並解壓至 Application Support，
     # WikiCorpus.resolvePath 優先讀 Application Support，下載後即生效）
-    if [ "$mode" != "min" ] && [ "$mode" != "dl" ]; then
+    if [ "$mode" != "min" ] && [ "$mode" != "dl" ] && [ "$mode" != "nano" ]; then
         for f in emoji_char_map.json bigram.bin trigram.bin word_ngram.bin word_news.bin chengyu.bin \
                  phrases.bin ner_phrases.bin yoji.bin region_tw.txt region_cn.txt; do
             [ -f "$ROOT/YabomishIM/Resources/$f" ] && cp "$ROOT/YabomishIM/Resources/$f" "$IM_APP/Contents/Resources/"
@@ -99,11 +130,13 @@ build_im() {
     fi
 
     local flags=""
-    if [ "$mode" = "min" ]; then flags="-DMINIMAL"; fi
+    if [ "$mode" = "min" ] || [ "$mode" = "nano" ]; then flags="-DMINIMAL"; fi
 
     local srcs=()
     while IFS= read -r f; do srcs+=("$f"); done < <(find "$ROOT/YabomishIM/Sources" -name "*.swift" | sort)
-    swiftc_universal "$IM_APP/Contents/MacOS/YabomishIM" \
+    local exe="YabomishIM"
+    [ "$mode" = "nano" ] && exe="$NANO_APP_NAME"
+    swiftc_universal "$IM_APP/Contents/MacOS/$exe" \
         -module-name YabomishIM \
         -sdk "$(xcrun --show-sdk-path)" -O $flags \
         "${srcs[@]}"
@@ -139,38 +172,62 @@ build_prefs() {
 }
 
 sign_apps() {
+    local mode="${1:-full}"
+    local im_id="com.yabomishim.inputmethod.YabomishIM"
+    local im_app="$IM_APP"
+    if [ "$mode" = "nano" ]; then
+        im_id="$NANO_BID"
+        im_app="$IM_APP"   # staging bundle 固定名；nano 身分（名稱/ID/執行檔）在 plist 內
+    fi
     info "Signing with: $DEVELOPER_ID"
     codesign --force --deep --sign "$DEVELOPER_ID" \
-        --identifier com.yabomishim.inputmethod.YabomishIM \
+        --identifier "$im_id" \
         --entitlements "$ROOT/tools/YabomishIM.entitlements" \
         --options runtime --timestamp \
-        "$IM_APP"
-    codesign --force --deep --sign "$DEVELOPER_ID" \
-        --identifier com.yabomish.prefs \
-        --options runtime --timestamp \
-        "$PREFS_APP"
-    codesign --verify --deep --strict --verbose=2 "$IM_APP"
-    codesign --verify --deep --strict --verbose=2 "$PREFS_APP"
+        "$im_app"
+    if [ "$mode" != "nano" ]; then
+        codesign --force --deep --sign "$DEVELOPER_ID" \
+            --identifier com.yabomish.prefs \
+            --options runtime --timestamp \
+            "$PREFS_APP"
+        codesign --verify --deep --strict --verbose=2 "$PREFS_APP"
+    fi
+    codesign --verify --deep --strict --verbose=2 "$im_app"
     ok "Apps signed and verified"
 }
 
 create_installer() {
     local variant="${1:-lite}"
-    info "Building installer app ($variant)..."
+    local is_nano=0; [ "$variant" = "nano" ] && is_nano=1
+    local im_src_name="YabomishIM" im_src="$IM_APP"
+    local im_src_id="com.yabomishim.inputmethod.YabomishIM"
+    local app_name="安裝 Yabomish" inst_id="com.yabomishim.inputmethod.YabomishInstaller"
     local APP="$INSTALLER_APP"
+    if [ "$is_nano" = "1" ]; then
+        # staging bundle 固定名 YabomishIM.app；nano 身分（名稱/ID/執行檔）在 plist 內——
+        # 進安裝器時必須連目錄名一起換成 YabomishNano.app：root_install.sh 以目錄名
+        # 裝到 /Library/Input Methods/，留舊名會覆蓋 stable 的 YabomishIM.app
+        im_src_name="$NANO_APP_NAME"
+        im_src_id="$NANO_BID"
+        app_name="安裝 $NANO_DISPLAY"; inst_id="$NANO_INSTALLER_ID"
+        APP="$ROOT/build/安裝 $NANO_DISPLAY.app"
+    fi
+    info "Building installer app ($variant)..."
     rm -rf "$APP"
     mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+    local icon_line=""
+    [ "$is_nano" = "1" ] && icon_line='    <key>CFBundleIconFile</key><string>icon_nano.icns</string>'
 
     cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>安裝 Yabomish</string>
-    <key>CFBundleDisplayName</key><string>安裝 Yabomish</string>
-    <key>CFBundleIdentifier</key><string>com.yabomishim.inputmethod.YabomishInstaller</string>
+    <key>CFBundleName</key><string>$app_name</string>
+    <key>CFBundleDisplayName</key><string>$app_name</string>
+    <key>CFBundleIdentifier</key><string>$inst_id</string>
     <key>CFBundleExecutable</key><string>install</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundlePackageType</key><string>APPL</string>$icon_line
     <key>CFBundleShortVersionString</key><string>$VER</string>
     <key>CFBundleVersion</key><string>$VER</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -180,46 +237,66 @@ create_installer() {
 EOF
     echo -n "APPL????" > "$APP/Contents/PkgInfo"
 
-    cp -R "$IM_APP" "$APP/Contents/Resources/"
-    cp -R "$PREFS_APP" "$APP/Contents/Resources/"
-    [ -f "$ROOT/YabomishIM/Resources/yabomish_capture.sh" ] && cp "$ROOT/YabomishIM/Resources/yabomish_capture.sh" "$APP/Contents/Resources/"
-    [ -f "$ROOT/YabomishIM/Resources/commands-example.json" ] && cp "$ROOT/YabomishIM/Resources/commands-example.json" "$APP/Contents/Resources/"
+    cp -R "$im_src" "$APP/Contents/Resources/$im_src_name.app"
+    if [ "$is_nano" = "1" ]; then
+        # nano：無偏好設定程式；安裝器圖示用描線版
+        cp "$ROOT/YabomishIM/Resources/icon_nano.icns" "$APP/Contents/Resources/"
+    else
+        cp -R "$PREFS_APP" "$APP/Contents/Resources/"
+        [ -f "$ROOT/YabomishIM/Resources/yabomish_capture.sh" ] && cp "$ROOT/YabomishIM/Resources/yabomish_capture.sh" "$APP/Contents/Resources/"
+        [ -f "$ROOT/YabomishIM/Resources/commands-example.json" ] && cp "$ROOT/YabomishIM/Resources/commands-example.json" "$APP/Contents/Resources/"
+    fi
 
+    local baked_im_name="YabomishIM" baked_has_prefs="1"
+    [ "$is_nano" = "1" ] && { baked_im_name="$NANO_APP_NAME"; baked_has_prefs="0"; }
     cat > "$APP/Contents/Resources/root_install.sh" <<'EOF'
 #!/bin/bash
 set -e
 IM_SRC="$1"; PREFS_SRC="$2"
-APP="/Library/Input Methods/YabomishIM.app"
-killall YabomishIM 2>/dev/null || true; sleep 1
+IM_NAME="__BAKED_IM_NAME__"
+APP="/Library/Input Methods/$IM_NAME.app"
+killall "$IM_NAME" 2>/dev/null || true; sleep 1
 rm -rf "$APP"
 cp -R "$IM_SRC" "/Library/Input Methods/"
 chmod -R a+rX "$APP"
 
-rm -rf "/Applications/YabomishPrefs.app"
-cp -R "$PREFS_SRC" "/Applications/"
-chmod -R a+rX "/Applications/YabomishPrefs.app"
+if [ "__BAKED_HAS_PREFS__" = "1" ]; then
+    rm -rf "/Applications/YabomishPrefs.app"
+    cp -R "$PREFS_SRC" "/Applications/"
+    chmod -R a+rX "/Applications/YabomishPrefs.app"
+fi
 EOF
+    sed -i '' -e "s/__BAKED_IM_NAME__/$baked_im_name/" -e "s/__BAKED_HAS_PREFS__/$baked_has_prefs/" \
+        "$APP/Contents/Resources/root_install.sh"
     chmod +x "$APP/Contents/Resources/root_install.sh"
 
     cat > "$APP/Contents/MacOS/install" <<'EOF'
 #!/bin/bash
 set -e
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
-IM_SRC="$RES/YabomishIM.app"
+IM_NAME="__BAKED_IM_NAME__"
+IM_DISPLAY="__BAKED_IM_DISPLAY__"
+IM_SRC="$RES/$IM_NAME.app"
 PREFS_SRC="$RES/YabomishPrefs.app"
 VARIANT="__BAKED_VARIANT__"
 
 SYS_LANG=$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[[:space:]"]*\([^,)]*\).*/\1/p')
 case "$SYS_LANG" in
     zh-Hans*|zh-CN*|zh_SG*)
-        L_DONE="安装完成。"; L_STEP="最后一步：到「系统设置 → 键盘 → 输入方式」按 + 添加 Yabomish。"; L_BTN="打开键盘设置"; L_CANCEL="已取消安装。"
-        [ "$VARIANT" = "full" ] && L_NOTE="首次打字时会自动从 GitHub 下载全量语料＋专业词典（约100MB）。" || L_NOTE="首次打字时会自动从 GitHub 下载联想语料（约15MB）。";;
+        L_DONE="安装完成。"; L_STEP="最后一步：到「系统设置 → 键盘 → 输入方式」按 + 添加 $IM_DISPLAY。"; L_BTN="打开键盘设置"; L_CANCEL="已取消安装。"
+        if [ "$VARIANT" = "full" ]; then L_NOTE="首次打字时会自动从 GitHub 下载全量语料＋专业词典（约100MB）。"
+        elif [ "$VARIANT" = "nano" ]; then L_NOTE="$IM_DISPLAY：无联想语料、不下载任何东西——打字、查码、繁简转换全离线。"
+        else L_NOTE="首次打字时会自动从 GitHub 下载联想语料（约15MB）。"; fi;;
     zh*)
-        L_DONE="安裝完成。"; L_STEP="最後一步：到「系統設定 → 鍵盤 → 輸入方式」按 + 加入 Yabomish。"; L_BTN="打開鍵盤設定"; L_CANCEL="已取消安裝。"
-        [ "$VARIANT" = "full" ] && L_NOTE="首次打字時會自動從 GitHub 下載全量語料＋專業詞典（約100MB）。" || L_NOTE="首次打字時會自動從 GitHub 下載聯想語料（約15MB）。";;
+        L_DONE="安裝完成。"; L_STEP="最後一步：到「系統設定 → 鍵盤 → 輸入方式」按 + 加入 $IM_DISPLAY。"; L_BTN="打開鍵盤設定"; L_CANCEL="已取消安裝。"
+        if [ "$VARIANT" = "full" ]; then L_NOTE="首次打字時會自動從 GitHub 下載全量語料＋專業詞典（約100MB）。"
+        elif [ "$VARIANT" = "nano" ]; then L_NOTE="$IM_DISPLAY：無聯想語料、不下載任何東西——打字、查碼、繁簡轉換全離線。"
+        else L_NOTE="首次打字時會自動從 GitHub 下載聯想語料（約15MB）。"; fi;;
     *)
-        L_DONE="Installation complete."; L_STEP="Final step: System Settings → Keyboard → Input Sources, press + to add Yabomish."; L_BTN="Open Keyboard Settings"; L_CANCEL="Installation cancelled."
-        [ "$VARIANT" = "full" ] && L_NOTE="The full corpus and 28 domain dictionaries (~100MB) download automatically on first use." || L_NOTE="The suggestion corpus (~15MB) downloads automatically on first use.";;
+        L_DONE="Installation complete."; L_STEP="Final step: System Settings → Keyboard → Input Sources, press + to add $IM_DISPLAY."; L_BTN="Open Keyboard Settings"; L_CANCEL="Installation cancelled."
+        if [ "$VARIANT" = "full" ]; then L_NOTE="The full corpus and 28 domain dictionaries (~100MB) download automatically on first use."
+        elif [ "$VARIANT" = "nano" ]; then L_NOTE="$IM_DISPLAY has no suggestion corpus and downloads nothing — typing, code lookup and conversion are fully offline."
+        else L_NOTE="The suggestion corpus (~15MB) downloads automatically on first use."; fi;;
 esac
 
 case "$RES$IM_SRC$PREFS_SRC" in
@@ -232,38 +309,47 @@ if ! osascript -e "do shell script \"bash '$RES/root_install.sh' '$IM_SRC' '$PRE
     exit 0
 fi
 
-UD="$HOME/Library/Application Support/Yabomish"
-mkdir -p "$UD/tables"
-[ -f "$RES/yabomish_capture.sh" ] && cp "$RES/yabomish_capture.sh" "$UD/" && chmod +x "$UD/yabomish_capture.sh"
-[ ! -f "$UD/commands.json" ] && [ -f "$RES/commands-example.json" ] && cp "$RES/commands-example.json" "$UD/commands.json"
+if [ "$VARIANT" != "nano" ]; then
+    UD="$HOME/Library/Application Support/Yabomish"
+    mkdir -p "$UD/tables"
+    [ -f "$RES/yabomish_capture.sh" ] && cp "$RES/yabomish_capture.sh" "$UD/" && chmod +x "$UD/yabomish_capture.sh"
+    [ ! -f "$UD/commands.json" ] && [ -f "$RES/commands-example.json" ] && cp "$RES/commands-example.json" "$UD/commands.json"
 
-defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "$VARIANT"
+    defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "$VARIANT"
+fi
 
-killall YabomishIM 2>/dev/null || true; sleep 1
+killall "$IM_NAME" 2>/dev/null || true; sleep 1
 killall TextInputMenuAgent 2>/dev/null || true
-open "/Library/Input Methods/YabomishIM.app" 2>/dev/null || true
+open "/Library/Input Methods/$IM_NAME.app" 2>/dev/null || true
 
-osascript -e "display dialog \"$L_DONE\n\n$L_STEP\n\n$L_NOTE\" buttons {\"$L_BTN\"} default button 1 with title \"Yabomish\"" || true
+osascript -e "display dialog \"$L_DONE\n\n$L_STEP\n\n$L_NOTE\" buttons {\"$L_BTN\"} default button 1 with title \"$IM_DISPLAY\"" || true
 open "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?InputSources" 2>/dev/null || true
 EOF
-    sed -i '' "s/__BAKED_VARIANT__/$variant/" "$APP/Contents/MacOS/install"
+    local baked_display="Yabomish"   # lite/full 對話框顯示名；只有 nano 換產品名
+    [ "$is_nano" = "1" ] && baked_display="$NANO_DISPLAY"
+    sed -i '' -e "s/__BAKED_VARIANT__/$variant/" \
+              -e "s/__BAKED_IM_NAME__/$baked_im_name/" \
+              -e "s/__BAKED_IM_DISPLAY__/$baked_display/" \
+        "$APP/Contents/MacOS/install"
     chmod +x "$APP/Contents/MacOS/install"
 
     # 巢狀 App 由內而外逐一簽署：--deep 對巢狀 bundle 不會套用 runtime/timestamp，
     # 曾導致公證 Invalid（nested binary 缺 secure timestamp 與 hardened runtime）
     codesign --force --deep --sign "$DEVELOPER_ID" \
-        --identifier com.yabomishim.inputmethod.YabomishIM \
+        --identifier "$im_src_id" \
         --entitlements "$ROOT/tools/YabomishIM.entitlements" \
         --options runtime --timestamp \
-        "$APP/Contents/Resources/YabomishIM.app"
-    codesign --force --deep --sign "$DEVELOPER_ID" \
-        --identifier com.yabomish.prefs \
-        --options runtime --timestamp \
-        "$APP/Contents/Resources/YabomishPrefs.app"
+        "$APP/Contents/Resources/$im_src_name.app"
+    if [ "$is_nano" != "1" ]; then
+        codesign --force --deep --sign "$DEVELOPER_ID" \
+            --identifier com.yabomish.prefs \
+            --options runtime --timestamp \
+            "$APP/Contents/Resources/YabomishPrefs.app"
+    fi
     codesign --force --sign "$DEVELOPER_ID" \
         --options runtime --timestamp "$APP"
     codesign --verify --deep --strict "$APP"
-    ok "安裝 Yabomish.app ($variant)"
+    ok "$app_name ($variant)"
 }
 
 create_dmg() {
@@ -271,11 +357,30 @@ create_dmg() {
     # 檔名帶版號（v0.4.x 起），沿用 GH Release 資產命名慣例
     local DMG_NAME="$ROOT/Yabomish-${VER}-lite.dmg"
     [ "$variant" = "full" ] && DMG_NAME="$ROOT/Yabomish-${VER}-full.dmg"
+    [ "$variant" = "nano" ] && DMG_NAME="$ROOT/Yabomish-${VER}-nano.dmg"
+    local volname="Yabomish"
+    [ "$variant" = "nano" ] && volname="Yabomish nano"
+    local installer="$ROOT/build/安裝 Yabomish.app"
+    [ "$variant" = "nano" ] && installer="$ROOT/build/安裝 $NANO_DISPLAY.app"
     info "Creating $(basename "$DMG_NAME")..."
     rm -rf "$ROOT/build/dmg_staging"
     mkdir -p "$ROOT/build/dmg_staging"
-    cp -R "$INSTALLER_APP" "$ROOT/build/dmg_staging/"
-    if [ "$variant" = "full" ]; then
+    cp -R "$installer" "$ROOT/build/dmg_staging/"
+    if [ "$variant" = "nano" ]; then
+        # 引號 heredoc＋ASCII 佔位符＋sed：未引號 heredoc 在長 CJK 行內直接展開
+        # $VAR 會觸發 macOS bash 的多位元組斷字 bug（展開點後的字元被吃）
+        cat > "$ROOT/build/dmg_staging/README.txt" <<'EOF'
+Yabomish nano 安裝說明
+======================
+1. 雙擊「安裝 __BAKED_NANO_DISPLAY__.app」，輸入管理員密碼（輸入法 → /Library/Input Methods）
+2. 安裝完成會自動開啟「輸入方式」列表：按 + 加入「__BAKED_NANO_DISPLAY__」（繁體中文）
+3. 完成——nano 沒有聯想語料、不下載任何東西：打字、查碼、繁簡轉換全離線
+（約 2MB；獨立輸入法身分，與已安裝的 Yabomish 並存不干擾。要聯想請改用精簡版／全量版。）
+
+macOS 14.0+（Apple Silicon 與 Intel）適用。
+EOF
+        sed -i '' "s/__BAKED_NANO_DISPLAY__/$NANO_DISPLAY/g" "$ROOT/build/dmg_staging/README.txt"
+    elif [ "$variant" = "full" ]; then
         cat > "$ROOT/build/dmg_staging/README.txt" <<'EOF'
 Yabomish 安裝說明（全量版）
 ==========================
@@ -307,7 +412,7 @@ EOF
     local rw_dmg="$ROOT/Yabomish_rw.dmg"
     rm -f "$rw_dmg" "$DMG_NAME"
     hdiutil create -srcfolder "$ROOT/build/dmg_staging" \
-        -volname "Yabomish" \
+        -volname "$volname" \
         -fs HFS+J \
         -format UDRW \
         -size 200m \
@@ -466,8 +571,10 @@ notarize() {
     local variant="${1:-lite}"
     local DMG_NAME="$ROOT/Yabomish-${VER}-lite.dmg"
     [ "$variant" = "full" ] && DMG_NAME="$ROOT/Yabomish-${VER}-full.dmg"
+    [ "$variant" = "nano" ] && DMG_NAME="$ROOT/Yabomish-${VER}-nano.dmg"
     local PKG_OUT="$ROOT/Yabomish-${VER}-lite.pkg"
     [ "$variant" = "full" ] && PKG_OUT="$ROOT/Yabomish-${VER}-full.pkg"
+    [ "$variant" = "nano" ] && PKG_OUT=""   # nano：DMG 為唯一散佈物
 
     local args=()
     if [ -n "$NOTARY_PROFILE" ]; then
@@ -511,13 +618,22 @@ notarize() {
 
 main() {
     check_xcode
-    # 兩包制：精簡（基礎語料）／全量（全量語料＋專業詞典）。極簡版走 yabomish.sh。
+    # 精簡（基礎語料）／全量（全量語料＋專業詞典）／nano（極簡、無偏好設定、描線版圖示）。
     local variant="${1:-lite}"
-    case "$variant" in full) ;; *) variant="lite";; esac
+    case "$variant" in full|nano) ;; *) variant="lite";; esac
+    if [ "$variant" = "nano" ]; then
+        # nano：極簡二進位（-DMINIMAL）、無偏好設定程式、無語料無 pkg——純 DMG
+        build_im nano
+        create_installer nano
+        sign_apps nano
+        create_dmg nano
+        notarize nano
+        return
+    fi
     build_im dl
     build_prefs
     create_installer "$variant"
-    sign_apps
+    sign_apps "$variant"
     create_dmg "$variant"
     if security find-identity -v -p codesigning 2>/dev/null | grep -q "Developer ID Installer"; then
         create_pkg "$variant"

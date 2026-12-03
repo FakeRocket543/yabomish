@@ -124,3 +124,65 @@ writeTIFF(glyphMask("A", font: .systemFont(ofSize: 11, weight: .bold), size: 16)
 // dev 變體：β（透明底純字形——template 遮罩下才看得見字）
 writeTIFF(glyphMask("β", font: .systemFont(ofSize: 13, weight: .bold), size: 16),
           glyphMask("β", font: .systemFont(ofSize: 26, weight: .bold), size: 32), to: "\(res)/icon_dev.tiff")
+
+// ── nano 描線版（YabomishNano）──────────────────────────────────────────
+// menubar icon_nano.tiff：描線蝦 template mask（透明底黑描線；nano plist 設 TISIconIsTemplate=true）。
+// 512 基準線幅在 16px 直出會細到 <1px 消失——依目標 px 反推倍率，把所有 stroke-width 等比放大後直出。
+func scaledOutline(_ px: Int, targetMainPx: CGFloat) -> String {
+    let svg = try! String(contentsOfFile: "assets/logo-shrimp-outline-menubar.svg", encoding: .utf8)
+    let baseMain: CGFloat = 30   // master 的主線幅
+    let scale = targetMainPx * 512 / CGFloat(px) / baseMain
+    var out = ""
+    var rest = Substring(svg)
+    while let r = rest.range(of: #"stroke-width="[\d.]+""#, options: .regularExpression) {
+        out += rest[..<r.lowerBound]
+        let w = Double(String(rest[r].dropFirst(14).dropLast(1)))!
+        out += String(format: "stroke-width=\"%.1f\"", w * scale)
+        rest = rest[r.upperBound...]
+    }
+    return out + rest
+}
+
+func outlineRep(_ px: Int, targetMainPx: CGFloat) -> NSBitmapImageRep {
+    let svgPath = "/tmp/nano_outline_\(px).svg"
+    try! scaledOutline(px, targetMainPx: targetMainPx).write(toFile: svgPath, atomically: true, encoding: .utf8)
+    let png = "/tmp/nano_outline_\(px).png"
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/rsvg-convert")
+    p.arguments = ["-w", "\(px)", "-h", "\(px)", svgPath, "-o", png]
+    try! p.run(); p.waitUntilExit()
+    guard p.terminationStatus == 0,
+          let src = (NSBitmapImageRep.imageReps(withContentsOfFile: png) as? [NSBitmapImageRep])?.first
+    else { FileHandle.standardError.write("nano outline render failed (\(px)px)\n".data(using: .utf8)!); exit(1) }
+    return src
+}
+
+// menubar：16px 主線 1.6px、32px 主線 2.2px（同 512 座標、不同倍率）
+writeTIFF(outlineRep(16, targetMainPx: 1.6), outlineRep(32, targetMainPx: 2.2), to: "\(res)/icon_nano.tiff")
+
+// app icon icon_nano.icns：描線版（含 cream 背景）全尺寸 iconset → iconutil
+let iconset = NSTemporaryDirectory() + UUID().uuidString + ".iconset"
+try! FileManager.default.createDirectory(atPath: iconset, withIntermediateDirectories: true)
+let nanoSizes: [(String, Int)] = [("icon_16x16", 16), ("icon_16x16@2x", 32), ("icon_32x32", 32), ("icon_32x32@2x", 64),
+                                  ("icon_128x128", 128), ("icon_128x128@2x", 256), ("icon_256x256", 256), ("icon_256x256@2x", 512),
+                                  ("icon_512x512", 512), ("icon_512x512@2x", 1024)]
+for (name, px) in nanoSizes {
+    let png = "/tmp/nano_appicon_\(px).png"
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/rsvg-convert")
+    p.arguments = ["-w", "\(px)", "-h", "\(px)", "assets/logo-shrimp-outline.svg", "-o", png]
+    try! p.run(); p.waitUntilExit()
+    guard p.terminationStatus == 0 else {
+        FileHandle.standardError.write("nano appicon render failed (\(px)px)\n".data(using: .utf8)!); exit(1)
+    }
+    if FileManager.default.fileExists(atPath: iconset + "/\(name).png") {
+        try! FileManager.default.removeItem(atPath: iconset + "/\(name).png")
+    }
+    try! FileManager.default.copyItem(atPath: png, toPath: iconset + "/\(name).png")
+}
+let iconutil = Process(); iconutil.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
+iconutil.arguments = ["-c", "icns", iconset, "-o", "\(res)/icon_nano.icns"]
+try! iconutil.run(); iconutil.waitUntilExit()
+guard iconutil.terminationStatus == 0 else {
+    FileHandle.standardError.write("iconutil failed\n".data(using: .utf8)!); exit(1)
+}
+try? FileManager.default.removeItem(atPath: iconset)
+print("wrote \(res)/icon_nano.tiff + icon_nano.icns")

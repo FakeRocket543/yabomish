@@ -24,12 +24,27 @@ if [ "${YABOMISH_DEV:-0}" = "1" ]; then
     USER_DIR="$HOME/Library/Application Support/$IM_APP_NAME"
     INSTALL_DIR="$HOME/Library/Input Methods"
     SUDO=""
+    IM_ICON="icon_dev"; IM_MENU_ABBR="Yabo β"        # IM_DISPLAY 未設 → 用 app 名
 else
     IM_APP_NAME="YabomishIM"
     IM_BUNDLE_ID="com.yabomishim.inputmethod.YabomishIM"
     USER_DIR="$HOME/Library/Application Support/Yabomish"
     INSTALL_DIR="/Library/Input Methods"
     SUDO="sudo"
+fi
+# nano 產品線變體：極簡身分（YabomishNano）與 stable 並存、描線版圖示、無偏好設定程式。
+# 安裝層級與 stable 相同（/Library/Input Methods）；版號同 stable（release 線，非 dev 實驗）。
+apply_nano_variant() {
+    IM_APP_NAME="YabomishNano"
+    IM_BUNDLE_ID="com.yabomishim.inputmethod.YabomishIMNano"
+    USER_DIR="$HOME/Library/Application Support/YabomishNano"
+    IM_ICON="icon_nano"; IM_DISPLAY="Yabomish nano"; IM_MENU_ABBR="Yabo nano"
+    INSTALL_DIR="/Library/Input Methods"
+    SUDO="sudo"
+}
+if [ "${YABOMISH_NANO:-0}" = "1" ]; then
+    [ "${YABOMISH_DEV:-0}" = "1" ] && err "YABOMISH_DEV 與 YABOMISH_NANO 互斥"
+    apply_nano_variant
 fi
 # build 產物故意不用 .app 副檔名：留在專案目錄的 .app 會被 LaunchServices/TIS
 # 註冊成另一個同名輸入法來源，Settings 與輸入法選單會長出重複的 YabomishDev。
@@ -57,27 +72,31 @@ build_im() {
 
     cp "$IM_RES/Info.plist" "$IM_APP/Contents/Info.plist"
     if [ "$IM_APP_NAME" != "YabomishIM" ]; then
-        # dev 變體：bundle ID 全文替換（含 ComponentInputModeDict 的 mode ID/InputSourceID、連線名）
+        # 變體（dev/nano）：bundle ID 全文替換（含 ComponentInputModeDict 的 mode ID/InputSourceID、連線名）
         sed -i '' "s/com.yabomishim.inputmethod.YabomishIM/$IM_BUNDLE_ID/g" "$IM_APP/Contents/Info.plist"
         /usr/libexec/PlistBuddy -c "Set :CFBundleName $IM_APP_NAME" "$IM_APP/Contents/Info.plist"
-        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $IM_APP_NAME" "$IM_APP/Contents/Info.plist"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${IM_DISPLAY:-$IM_APP_NAME}" "$IM_APP/Contents/Info.plist"
         /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $IM_APP_NAME" "$IM_APP/Contents/Info.plist"
-        # dev 中文 mode 用 β 圖示與 stable 蝦字圖示視覺區分；英文 mode 維持 icon_en.tiff
-        /usr/libexec/PlistBuddy -c "Set :tsInputMethodIconFileKey icon_dev.tiff" "$IM_APP/Contents/Info.plist"
+        # dev 中文 mode 用 β 圖示、nano 用描線版圖示，與 stable 蝦字圖示視覺區分；英文 mode 維持 icon_en.tiff
+        /usr/libexec/PlistBuddy -c "Set :tsInputMethodIconFileKey $IM_ICON.tiff" "$IM_APP/Contents/Info.plist"
         for k in tsInputModeIconFileKey tsInputModeMenuIconFileKey tsInputModePaletteIconFileKey; do
-            /usr/libexec/PlistBuddy -c "Set :ComponentInputModeDict:tsInputModeListKey:$IM_BUNDLE_ID:$k icon_dev.tiff" "$IM_APP/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Set :ComponentInputModeDict:tsInputModeListKey:$IM_BUNDLE_ID:$k $IM_ICON.tiff" "$IM_APP/Contents/Info.plist"
         done
-        cp "$IM_RES/icon_dev.tiff" "$IM_APP/Contents/Resources/"
-        # dev app icon 用剪影版（β 角標），與 stable 彩色炸蝦在 Dock/Finder 區分
-        /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile icon_dev.icns" "$IM_APP/Contents/Info.plist"
-        cp "$IM_RES/icon_dev.icns" "$IM_APP/Contents/Resources/"
+        cp "$IM_RES/$IM_ICON.tiff" "$IM_APP/Contents/Resources/"
+        # app 圖示：dev 剪影版（β 角標）、nano 描線版，與 stable 彩色炸蝦在 Dock/Finder 區分
+        /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile $IM_ICON.icns" "$IM_APP/Contents/Info.plist"
+        cp "$IM_RES/$IM_ICON.icns" "$IM_APP/Contents/Resources/"
+        if [ "$IM_ICON" = "icon_nano" ]; then
+            # nano menubar 圖示是描線 template（透明底黑描線，只讀 alpha）→ 深淺色選單列自動適配
+            /usr/libexec/PlistBuddy -c "Set :TISIconIsTemplate true" "$IM_APP/Contents/Info.plist"
+        fi
     fi
     local HASH; HASH=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
     local STAMP; STAMP=$(date +%Y%m%d.%H%M)
     # dev 變體版號要永遠大於 stable（同一排 plist/系統比較不吃 -dev 字串，
-    # 直接把 patch 跳一版：stable 0.4.5 → dev 0.4.6-dev）
+    # 直接把 patch 跳一版：stable 0.4.5 → dev 0.4.6-dev）。nano 是 release 線，版號同 stable。
     local SHOW_VER="$VER"
-    if [ "$IM_APP_NAME" != "YabomishIM" ]; then
+    if [ "${YABOMISH_DEV:-0}" = "1" ]; then
         local MAJ MIN PAT
         IFS='.' read -r MAJ MIN PAT <<< "$VER"
         SHOW_VER="${MAJ}.${MIN}.$((PAT + 1))-dev"
@@ -91,6 +110,9 @@ build_im() {
              char_freq.json corpus_manifest.json english_10k.txt; do
         [ -f "$IM_RES/$f" ] && cp "$IM_RES/$f" "$IM_APP/Contents/Resources/"
     done
+    # nano：描線 template 下 stable 彩色蝦圖示用不到——核心資源複製後移除省體積
+    #（放這裡而非變體分支：複製循環會把 icon.tiff/icns 蓋回來）
+    [ "${IM_ICON:-}" = "icon_nano" ] && rm -f "$IM_APP/Contents/Resources/icon.tiff" "$IM_APP/Contents/Resources/icon.icns"
     [ -d "$IM_RES/tables" ] && cp -R "$IM_RES/tables" "$IM_APP/Contents/Resources/"
     [ -d "$IM_RES/Plugins" ] && cp -R "$IM_RES/Plugins" "$IM_APP/Contents/Resources/"
 
@@ -100,8 +122,8 @@ build_im() {
     if [ -f "$IM_RES/InfoPlist.loctable" ]; then
         if [ "$IM_APP_NAME" != "YabomishIM" ]; then
             sed -e "s/com.yabomishim.inputmethod.YabomishIM/${IM_BUNDLE_ID}/g" \
-                -e "s/>Yabomish</>${IM_APP_NAME}</g" \
-                -e "s/>Yabo</>Yabo β</g" \
+                -e "s/>Yabomish</>${IM_DISPLAY:-$IM_APP_NAME}</g" \
+                -e "s/>Yabo</>${IM_MENU_ABBR}</g" \
                 "$IM_RES/InfoPlist.loctable" > "$IM_APP/Contents/Resources/InfoPlist.loctable"
         else
             cp "$IM_RES/InfoPlist.loctable" "$IM_APP/Contents/Resources/InfoPlist.loctable"
@@ -285,6 +307,10 @@ do_rollback() {
 }
 
 install_prefs() {
+    if [ "${YABOMISH_NANO:-0}" = "1" ]; then
+        ok "nano 版不安裝偏好設定程式"
+        return 0
+    fi
     if [ "${YABOMISH_DEV:-0}" = "1" ]; then
         # dev 變體：~/Applications 下產生自給自足的偏好設定 app——
         # 內嵌本輪 build 的 Prefs binary 與資源，launch script 以
@@ -346,19 +372,19 @@ do_uninstall() {
         [[ "$c" =~ ^[Yy]$ ]] || { echo "已取消。"; return 0; }
     fi
     killall "$IM_APP_NAME" 2>/dev/null || true
-    [ "${YABOMISH_DEV:-0}" != "1" ] && killall YabomishPrefs 2>/dev/null || true
+    [ "${YABOMISH_DEV:-0}" != "1" ] && [ "${YABOMISH_NANO:-0}" != "1" ] && killall YabomishPrefs 2>/dev/null || true
     sleep 0.5
     $SUDO rm -rf "$INSTALL_DIR/$IM_APP_NAME.app"
     $SUDO rm -rf "$INSTALL_DIR/$IM_APP_NAME.app.prev"
     $SUDO rm -rf "$INSTALL_DIR/$IM_APP_NAME.app.new"
     # .prev/.rollback-tmp 是安裝備份（USER_DIR 內），非使用者資料——無論是否留資料都清掉
     rm -rf "$USER_DIR/$IM_APP_NAME.app.prev" "$USER_DIR/$IM_APP_NAME.app.rollback-tmp"
-    if [ "${YABOMISH_DEV:-0}" != "1" ]; then
+    if [ "${YABOMISH_DEV:-0}" = "1" ]; then
+        rm -rf "$HOME/Applications/${IM_APP_NAME}Prefs.app"   # dev prefs wrapper
+    elif [ "${YABOMISH_NANO:-0}" != "1" ]; then
         $SUDO rm -rf "$HOME/Library/Input Methods/$IM_APP_NAME.app"   # all_platforms.sh 裝在使用者層級的副本
         $SUDO rm -rf /Applications/YabomishPrefs.app
-    else
-        rm -rf "$HOME/Applications/${IM_APP_NAME}Prefs.app"   # dev prefs wrapper
-    fi
+    fi   # nano：只清自己的 IME，不碰 stable 的 YabomishPrefs
     defaults delete $IM_BUNDLE_ID 2>/dev/null || true
     local WIPE="n"
     if [ "$ASSUME_YES" = "1" ]; then
@@ -474,13 +500,18 @@ show_menu() {
 usage() {
     cat >&2 <<'EOF'
 用法: ./yabomish.sh                       互動選單
-      ./yabomish.sh build [full|lite|min] 編譯輸入法＋偏好設定（預設 full）
+      ./yabomish.sh build [full|lite|min|nano]
+                                        編譯輸入法＋偏好設定（預設 full）；
+                                        nano＝極簡＋獨立身分 YabomishNano（無偏好設定程式）
       ./yabomish.sh install               安裝輸入法＋偏好設定
       ./yabomish.sh rollback              還原上一版（與 .prev 互換，可再換回）
       ./yabomish.sh uninstall [--yes]     移除（--yes 跳過所有確認，連使用者資料一起刪）
       ./yabomish.sh test                  執行測試（YabomishIM/Tests/run_tests.sh）
       YABOMISH_DEV=1 ./yabomish.sh build  編譯實驗變體 YabomishDev（獨立 bundle ID/資料目錄，
                                         與 stable 並存；install/uninstall 同樣加 YABOMISH_DEV=1）
+      YABOMISH_NANO=1 ./yabomish.sh install
+                                        安裝/移除 nano 變體（先 ./yabomish.sh build nano；
+                                        與 stable 並存，資料目錄 YabomishNano 各自獨立）
 EOF
 }
 
@@ -517,11 +548,19 @@ case "${1:-}" in
     build)
         [ $# -le 2 ] || { usage; exit 2; }
         MODE="${2:-full}"
-        case "$MODE" in full|lite|min) ;; *) usage; exit 2;; esac
+        case "$MODE" in
+            full|lite|min) ;;
+            nano)
+                # nano：極簡二進位＋獨立身分（YabomishNano）、無偏好設定程式
+                apply_nano_variant
+                MODE="min"
+                ;;
+            *) usage; exit 2;;
+        esac
         check_xcode
         fetch_corpus "$MODE"
         build_im "$MODE"
-        build_prefs "$MODE"
+        if [ "$IM_APP_NAME" != "YabomishNano" ]; then build_prefs "$MODE"; fi
         exit 0
         ;;
     install)

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- yabomish nano 描線版 logo：logo-shrimp.svg 幾何的中心線描線（ink on cream）。
+       蝦身＝同一圓心 (220,302) r145 的弧線；其餘元素沿用原座標、改為不填色描邊。 -->
+  <rect width="512" height="512" rx="114" fill="#FAF5EE"/>
+  <rect x="16" y="16" width="480" height="480" rx="98" fill="none" stroke="#2B2B33" stroke-width="5" opacity="0.3"/>
+  <g fill="none" stroke="#2B2B33" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 蝦身中心線 -->
+    <path d="M160 170 A 145 145 0 1 0 355 355" stroke-width="13"/>
+    <!-- 分節三道（徑向，內緣→外緣） -->
+    <g stroke-width="9">
+      <path d="M138 245 L68 196"/>
+      <path d="M120 302 L40 302"/>
+      <path d="M186 396 L157 476"/>
+    </g>
+    <!-- 尖吻輪廓 -->
+    <path d="M200 125 C 140 100, 92 70, 55 38 C 98 72, 142 105, 190 150 Z" stroke-width="8"/>
+    <!-- 觸鬚兩條 -->
+    <g stroke-width="6">
+      <path d="M192 118 C 155 75, 110 48, 58 40"/>
+      <path d="M200 108 C 168 62, 128 30, 82 14"/>
+    </g>
+    <!-- 眼 -->
+    <circle cx="165" cy="140" r="12" stroke-width="8"/>
+    <!-- 扇尾三瓣輪廓 -->
+    <g stroke-width="8">
+      <path d="M356 348 Q 430 320 462 268 Q 400 292 368 330 Z"/>
+      <path d="M362 360 Q 452 360 492 380 Q 426 402 368 382 Z"/>
+      <path d="M350 364 Q 392 440 374 486 Q 344 424 336 378 Z"/>
+    </g>
+  </g>
+</svg>

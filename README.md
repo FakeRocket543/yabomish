@@ -20,8 +20,11 @@ macOS 嘸蝦米輸入法 — 純 Swift、零依賴。聯想語料於首次打字
 |--------|------|------------|
 | **Yabomish-lite.dmg** | 輸入法＋設定程式＋基礎聯想（萌典／維基／新聞、成語、兩岸用詞） | 約 15MB |
 | **Yabomish-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
+| **Yabomish-nano.dmg** | 輸入法 only（極簡：無聯想、無設定程式，描線版圖示） | 無下載 |
 
 雙擊「安裝 Yabomish.app」→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料在首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。
+
+**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。
 
 ### 方式二：原始碼安裝（開發者）
 
@@ -36,6 +39,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 完整安裝 | 含聯想語料（28 專業詞典 + bigram/trigram + 詞庫） | ~98MB |
 | 精簡安裝 | 無專業詞典，仍有成語、用語、兩岸用詞聯想 | ~18MB |
 | 極簡安裝 | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
+| nano（`./yabomish.sh build nano`） | 極簡＋獨立身分 YabomishNano（描線版圖示、無設定程式，與 stable 並存；安裝：`YABOMISH_NANO=1 ./yabomish.sh install`） | ~2MB |
 
 > 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。
 
