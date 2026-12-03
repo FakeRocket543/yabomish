@@ -25,7 +25,25 @@ import Foundation
     }
     var suggestStrategy: String {
         get { access(keyPath: \.suggestStrategy); return ud.string(forKey: "suggestStrategy") ?? "general" }
-        set { withMutation(keyPath: \.suggestStrategy) { ud.set(newValue, forKey: "suggestStrategy") }; postChange() }
+        set {
+            withMutation(keyPath: \.suggestStrategy) {
+                ud.set(newValue, forKey: "suggestStrategy")
+                // 舊策略被改寫時，已保存的完整順序可能已過時，清掉讓舊策略重新生效（FEAT-004）
+                ud.removeObject(forKey: "suggestLayerOrder")
+            }
+            postChange()
+        }
+    }
+    /// 完整聯想層順序（FEAT-004）。空陣列表示未設定。
+    var suggestLayerOrder: [String] {
+        get { access(keyPath: \.suggestLayerOrder); return ud.stringArray(forKey: "suggestLayerOrder") ?? [] }
+        set {
+            withMutation(keyPath: \.suggestLayerOrder) {
+                if newValue.isEmpty { ud.removeObject(forKey: "suggestLayerOrder") }
+                else { ud.set(newValue, forKey: "suggestLayerOrder") }
+            }
+            postChange()
+        }
     }
     var wordCorpus: String {
         get { access(keyPath: \.wordCorpus); return ud.string(forKey: "wordCorpus") ?? "wiki" }
@@ -152,6 +170,21 @@ import Foundation
     var spaceThumbHintSize: Double {
         get { access(keyPath: \.spaceThumbHintSize); return ud.object(forKey: "spaceThumbHintSize") as? Double ?? 8.0 }
         set { withMutation(keyPath: \.spaceThumbHintSize) { ud.set(newValue, forKey: "spaceThumbHintSize") }; postChange() }
+    }
+    /// 拇指提示顯示時機：「cursor」僅隨游標模式（預設）；「always」固定模式也顯示
+    var spaceThumbHintMode: String {
+        get { access(keyPath: \.spaceThumbHintMode); return ud.string(forKey: "spaceThumbHintMode") ?? "cursor" }
+        set { withMutation(keyPath: \.spaceThumbHintMode) { ud.set(newValue, forKey: "spaceThumbHintMode") }; postChange() }
+    }
+    /// 左手拇指提示色（左下點），"#RRGGBB"，預設 systemOrange
+    var spaceThumbHintLeftColor: String {
+        get { access(keyPath: \.spaceThumbHintLeftColor); return ud.string(forKey: "spaceThumbHintLeftColor") ?? "#FF9500" }
+        set { withMutation(keyPath: \.spaceThumbHintLeftColor) { ud.set(newValue, forKey: "spaceThumbHintLeftColor") }; postChange() }
+    }
+    /// 右手拇指提示色（右下點），"#RRGGBB"，預設 systemTeal
+    var spaceThumbHintRightColor: String {
+        get { access(keyPath: \.spaceThumbHintRightColor); return ud.string(forKey: "spaceThumbHintRightColor") ?? "#32ADE6" }
+        set { withMutation(keyPath: \.spaceThumbHintRightColor) { ud.set(newValue, forKey: "spaceThumbHintRightColor") }; postChange() }
     }
     var aiCommand: String {
         get { access(keyPath: \.aiCommand); return ud.string(forKey: "aiCommand") ?? "/usr/bin/fm respond {prompt}" }

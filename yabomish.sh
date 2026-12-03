@@ -208,6 +208,8 @@ build_prefs() {
         "$PREFS_DIR"/Sources/*.swift \
         "$IM_SRC/Shared/UserEnglishDict.swift" \
         "$IM_SRC/Shared/AIKeychain.swift" \
+        "$IM_SRC/Shared/AIConfigValidation.swift" \
+        "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     ok "YabomishPrefs.app"

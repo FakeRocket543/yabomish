@@ -105,15 +105,30 @@ struct CandidateTab: View {
             }
 
             SettingsSection(title: "拇指提示",
-                            footnote: "組字時候選窗角落顯示色點，提示用對側拇指按 Space：右手打完（右手碼）→ 左下橘黃點＝左手拇指；左手打完（左手碼）→ 右下青綠點＝右手拇指。僅組字中且候選窗顯示時出現。") {
+                            footnote: "組字時候選窗底部角落顯示色點，位置＝這次該按的拇指：右手打完（右手碼）→ 左下＝左手拇指；左手打完（左手碼）→ 右下＝右手拇指。底部自動留條帶，色點不會蓋到候選字。") {
                 ToggleRow(label: "顯示拇指提示", icon: "hand.thumbsup",
                           desc: "對側拇指按 Space 的角落色點",
                           on: $store.spaceThumbHint)
                 if store.spaceThumbHint {
                     InsetDivider()
+                    SegmentedRow("顯示時機", selection: $store.spaceThumbHintMode,
+                                 options: [("cursor", "僅隨游標"), ("always", "固定窗也顯示")])
+                    InsetDivider()
                     VStack(spacing: 10) {
                         sliderRow(label: "透明度", value: $store.spaceThumbHintOpacity, in: 0.1...1.0, step: 0.05, format: { "\(Int($0 * 100))%" })
                         sliderRow(label: "大小", value: $store.spaceThumbHintSize, in: 4...16, step: 1, format: { "\(Int($0)) pt" })
+                        HStack {
+                            Text("左手色").font(Typo.body)
+                            Spacer()
+                            ColorPicker("", selection: $store.spaceThumbHintLeftColor.asColor(), supportsOpacity: false)
+                                .labelsHidden()
+                        }
+                        HStack {
+                            Text("右手色").font(Typo.body)
+                            Spacer()
+                            ColorPicker("", selection: $store.spaceThumbHintRightColor.asColor(), supportsOpacity: false)
+                                .labelsHidden()
+                        }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                 }

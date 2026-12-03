@@ -12,9 +12,28 @@ final class CandidatePanel: NSPanel {
     /// 僅組字中（composing 非空）且候選窗顯示時才出現；nil 表示停用/無手別。
     enum ThumbSide { case left, right }
     var thumbHintSide: ThumbSide? = nil {
-        didSet { updateThumbHintDot() }
+        didSet { updateThumbHintDots() }
     }
-    private var thumbHintDot: NSView?
+    /// 左下（左手拇指色）／右下（右手拇指色）色點容器；同一時間只顯示一顆——
+    /// 「這次該按的那側」，對側不渲染（一亮一暗對比太小，等於沒提示）。
+    private var thumbHintDots: [ThumbSide: NSView] = [:]
+
+    /// 是否顯示拇指提示（pref 開＋有手別＋組字中＋模式閘門通過）。
+    /// 模式閘門：spaceThumbHintMode == "cursor"（預設）時僅隨游標模式顯示，
+    /// "always" 則 fixed/fallbackFixed 也顯示。
+    private var thumbHintActive: Bool {
+        guard YabomishPrefs.spaceThumbHint,
+              thumbHintSide != nil,
+              !composingText.isEmpty else { return false }
+        if isFixedMode { return YabomishPrefs.spaceThumbHintMode == "always" }
+        return true
+    }
+
+    /// 色點要占的底部保留條帶高度：點徑＋上下各 4pt。啟用時把候選列往上推，
+    /// 點落在條帶內不再壓到最後一列候選字（直排模式左下點曾蓋到「0」標籤）。
+    private var thumbHintGutter: CGFloat {
+        thumbHintActive ? YabomishPrefs.spaceThumbHintSize + 8 : 0
+    }
 
     // MARK: - Font & attribute caches
 
@@ -89,6 +108,8 @@ final class CandidatePanel: NSPanel {
 
     private var stackConstraints: [NSLayoutConstraint] = []
     private var fixedConstraints: [NSLayoutConstraint] = []
+    /// fixedLabel 垂直置中約束；拇指提示條帶啟用時改 constant 上移文字
+    private var fixedCenterYConstraint: NSLayoutConstraint?
 
     /// 視覺背景層：材質/玻璃/純色，壓在內容之下；透明度只作用於它，文字不透明。
     private var backdrop: NSView?
@@ -141,9 +162,9 @@ final class CandidatePanel: NSPanel {
             guard let self else { return }
             self.appearance = YabomishPrefs.resolvedAppearance
             guard self.isVisible, !self.candidates.isEmpty else { return }
+            self.updateThumbHintDots()      // 先決定 gutter，再重建內容讓尺寸含保留條帶
             self.applySurface(fixed: self.isFixedMode)
             self.rebuildCurrentMode()
-            self.updateThumbHintDot()
         }
 
         // 容器＋背景層疊構：內容（stackView/fixedLabel）直接釘在 contentView，
@@ -204,8 +225,10 @@ final class CandidatePanel: NSPanel {
         fixedConstraints = [
             fixedLabel.leadingAnchor.constraint(equalTo: contentView!.leadingAnchor, constant: 12),
             fixedLabel.trailingAnchor.constraint(equalTo: contentView!.trailingAnchor, constant: -12),
-            fixedLabel.centerYAnchor.constraint(equalTo: contentView!.centerYAnchor),
         ]
+        // centerY 單獨存起來——拇指提示條帶啟用時把文字上移半個條帶高
+        fixedCenterYConstraint = fixedLabel.centerYAnchor.constraint(equalTo: contentView!.centerYAnchor)
+        fixedConstraints.append(fixedCenterYConstraint!)
         NSLayoutConstraint.activate(fixedConstraints)
 
         // Hover cursor for fixed mode
@@ -289,7 +312,7 @@ final class CandidatePanel: NSPanel {
             self.selKeys = selKeys
             self.highlightIndex = preselectFirst ? 0 : nil
             self.composingText = composing
-            self.updateThumbHintDot()
+            self.updateThumbHintDots()
 
             if self.isFixed || self.fallbackFixed {
                 self.showFixed()
@@ -340,43 +363,56 @@ final class CandidatePanel: NSPanel {
             }
             self.candidates = []
             self.composingText = ""
-            self.updateThumbHintDot()
+            self.updateThumbHintDots()
             self.fixedTextLayout = nil
             self.fixedHitRects = []
         }
     }
 
-    /// 角落拇指色點：左手碼 → 右下青綠點（右手拇指按 Space）、
-    /// 右手碼 → 左下橘黃點。pref 關／無手別／非組字狀態時移除。
-    private func updateThumbHintDot() {
+    /// 拇指色點：只顯示「這次該按的那側」——左手碼→右下（右手拇指色）、
+    /// 右手碼→左下（左手拇指色）。對側不顯示：一亮一暗對比太小等於沒提示。
+    /// pref 關／無手別／非組字／模式閘門不通過時移除並收回保留條帶。
+    private func updateThumbHintDots() {
         guard let host = contentView else { return }
-        thumbHintDot?.removeFromSuperview()
-        thumbHintDot = nil
-        guard YabomishPrefs.spaceThumbHint,
-              let side = thumbHintSide,
-              !composingText.isEmpty else { return }
+        for (_, d) in thumbHintDots { d.removeFromSuperview() }
+        thumbHintDots.removeAll()
+
+        // 先調版面（gutter），讓隨後的 fittingSize/intrinsicContentSize 已含條帶
+        applyThumbHintLayout()
+        guard thumbHintActive, let side = thumbHintSide else { return }
 
         let d = YabomishPrefs.spaceThumbHintSize
+        let color = TextStyle.color(
+            side == .left ? YabomishPrefs.spaceThumbHintLeftColor
+                          : YabomishPrefs.spaceThumbHintRightColor,
+            fallback: side == .left ? .systemOrange : .systemTeal)
         let dot = NSView()
         dot.wantsLayer = true
         dot.layer?.cornerRadius = d / 2
-        // 該用右手拇指（左手打完）→ 右下青綠；該用左手拇指 → 左下橘黃
-        dot.layer?.backgroundColor = (side == .right
-            ? NSColor.systemTeal.cgColor
-            : NSColor.systemOrange.cgColor)
+        dot.layer?.backgroundColor = color.cgColor
         dot.alphaValue = YabomishPrefs.spaceThumbHintOpacity
         dot.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(dot)
-        let pad: CGFloat = 10
         NSLayoutConstraint.activate([
             dot.widthAnchor.constraint(equalToConstant: d),
             dot.heightAnchor.constraint(equalToConstant: d),
-            dot.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -pad),
+            dot.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -4),
             side == .right
-                ? dot.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -pad)
-                : dot.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: pad),
+                ? dot.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -8)
+                : dot.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),
         ])
-        thumbHintDot = dot
+        thumbHintDots[side] = dot
+    }
+
+    /// 依 thumbHintActive 把候選內容往上抬出點的條帶：
+    /// 游標模式用 stackView bottom inset；固定模式把 fixedLabel 上移半個條帶
+    /// （高度在 rebuildFixedLabel 另行加上 thumbHintGutter）。
+    private func applyThumbHintLayout() {
+        let g = thumbHintGutter
+        var insets = stackView.edgeInsets
+        insets.bottom = 4 + g
+        stackView.edgeInsets = insets
+        fixedCenterYConstraint?.constant = -g / 2
     }
 
     func selectByKey(_ c: Character) -> String? {
@@ -748,7 +784,7 @@ final class CandidatePanel: NSPanel {
         fixedTextLayout = (textWidth: cursorX, ranges: hitRanges)
 
         let size = fixedLabel.intrinsicContentSize
-        let h = size.height + 8
+        let h = size.height + 8 + thumbHintGutter
         let screen = effectiveScreen
         let maxW = screen.frame.width * 0.85
         setContentSize(NSSize(width: min(size.width + 24, maxW), height: h))
@@ -768,7 +804,8 @@ final class CandidatePanel: NSPanel {
               layout.textWidth > 0, !layout.ranges.isEmpty else { return }
         let cb = cv.bounds
         let labelH = fixedLabel.intrinsicContentSize.height
-        let labelFrame = NSRect(x: 12, y: (cb.height - labelH) / 2,
+        // labelFrame 的 y 要扣掉拇指條帶造成的 centerY 上移（constant = −g/2）
+        let labelFrame = NSRect(x: 12, y: (cb.height - labelH) / 2 - thumbHintGutter / 2,
                                 width: max(cb.width - 24, 0), height: labelH)
         // 文字寬度超過 label（視窗被 85% 螢幕上限截斷）時，置中對齊的實際
         // 渲染起點與量測公式不符，命中會誤判 — 停用點擊選字，僅留數字鍵／拖曳

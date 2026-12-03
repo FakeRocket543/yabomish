@@ -11,6 +11,7 @@ class MockEngineDelegate: InputEngineDelegate {
     var suggestions: [[String]] = []
     var pastedTexts: [String] = []
     var codeHints: [String] = []
+    var llmPrompts: [String] = []
 
     func engineDidUpdateComposing(_ text: String) { composingUpdates.append(text) }
     func engineDidUpdateCandidates(_ candidates: [String]) { candidateUpdates.append(candidates) }
@@ -22,9 +23,12 @@ class MockEngineDelegate: InputEngineDelegate {
     func engineDidDeleteBack() { deleteBackCount += 1 }
     func engineDidSuggest(_ suggestions: [String]) { self.suggestions.append(suggestions) }
     func engineDidPasteText(_ text: String) { pastedTexts.append(text) }
+    /// preset 樣板展開後請平台開輸入窗：記錄 prefill（{input} 已代入、{clip} 尚未代換）
+    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) { llmPrompts.append(prefill) }
 
     func reset() {
         composingUpdates = []; candidateUpdates = []; commits = []
         commitPairs = []; clearCount = 0; toasts = []; deleteBackCount = 0; suggestions = []
+        llmPrompts = []
     }
 }

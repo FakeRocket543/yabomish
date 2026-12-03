@@ -38,6 +38,7 @@ private let navItems: [NavItem] = [
     .init(tag: 9,  title: "介面",     icon: "circle.lefthalf.filled",             color: .red),
     .init(tag: 12, title: "AI",       icon: "sparkles",                color: .mint),
     .init(tag: 10, title: "說明",     icon: "book",                   color: .green),
+    .init(tag: 11, title: "關於",     icon: "info.circle",            color: .gray),
 ]
 #else
 private let navItems: [NavItem] = [
@@ -254,6 +255,7 @@ struct ContentView: View {
         case 9:  InterfaceTab(store: store)
         case 10: HelpTab()
         case 12: AITab(store: store)
+        case 11: AboutTab(store: store)
         default: AboutTab(store: store)
         }
         #else

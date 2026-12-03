@@ -5,6 +5,12 @@
 ### 新增
 - **語料清單版本推進**：`corpus_manifest.json` 0.3.65 → **0.4.10**——lite（11 檔）/full（47 檔）語料包上傳至 v0.4.10 Release（新增資產），原始碼安裝與首次打字下載改抓新版語料；離線打字、查碼、繁簡轉換不受影響
 - **nano 版 DMG**（`./tools/release.sh nano` → `Yabomish-<版號>-nano.dmg`）：極簡二進位（`-DMINIMAL`，無聯想、無詞庫、無 AI）＋無偏好設定程式——只裝一個輸入法，約 2MB、無語料無網路下載，打字／查碼／繁簡轉換全離線。以「Yabomish nano」獨立輸入法身分（`YabomishNano.app`，bundle ID `…YabomishIMNano`）安裝，與 stable 並存互不干擾（資料目錄 `YabomishNano` 各自獨立）；圖示為描線版 logo（`assets/logo-shrimp-outline*.svg` → `icon_nano.tiff/.icns`，menubar 走 template 遮罩深淺色自動適配）。原始碼安裝對應 `./yabomish.sh build nano`／`YABOMISH_NANO=1 ./yabomish.sh install`
+- **拇指提示升級**：候選窗底部角落顯示色點，位置＝這次該按的拇指（左下＝左手拇指、右下＝右手拇指），左右手顏色自訂（`spaceThumbHintLeftColor`/`RightColor`，預設橘黃/青綠）；「顯示時機」新增 `spaceThumbHintMode`（`cursor` 僅隨游標＝預設 / `always` 固定窗也顯示）；色點改放底部保留條帶（點徑＋8pt），不再壓到直排最後一列「0」標籤
+
+
+## [0.4.12] - 2026-11-05
+
+### 新增
 - **AI 設定精靈**：首次進 AI 分頁自動偵測可用 AI（Apple Intelligence 內建 fm／本機 ollama `:11434`、LM Studio `:1234`／雲端服務商），選卡片→最少欄位→送一句實測；完成後可「重新執行設定精靈」，也可跳過直接手動設定
 - **一鍵指令綁專屬 AI 來源**：每列可選 跟隨預設／Apple Intelligence／偵測到的本機服務／雲端；commands.json 新增 `"ai": {mode, command, baseURL, model, apiKey}`，缺欄位回落全域設定（`CommaCommandRunner.PresetAI` → `requestLLM` → `runAIHTTP`/`runAICLI` 全鏈路）
 - **匯入預設範本**：一鍵指令刪光後可一鍵救回 code／fy／ig／th 四組內建範本
@@ -14,12 +20,18 @@
 - **進階 body 參數（extra passthrough）**：API 連線新增「進階參數」欄（JSON 字串），preset `ai` 欄也可寫 `"extra"`／endpoint 也可寫——原樣灌進 chat.completions body，各家 effort/reasoning/thinking 自行對應；`model`/`messages` 保留鍵不給覆寫。preset.extra > endpoint.extra > 全域 aiExtra
 - **搜尋欄去半透明 mask**：macOS 27 把導覽欄的 Liquid Glass 渲染成半透明罩蓋住清單列（且與 ContextBar 疊兩層毛玻璃）——搜尋欄底層改固定純色底，`visualEffects` 的 glass 只留給內容區
 - **AI 分頁收斂 provider 概念**：「服務商」picker 拿掉，統一成「已存端點」——目錄新增按鈕直接長出一列端點，每列「套用為連線」原子搬移 URL/model/key（無 key 端點會清掉 default，避免 stale 雲端 key 外洩到新端點）；頂層區改名「預設 API 連線」+「存為端點…」橋
+- **完整版「關於」與 View 選單**：完整版側邊欄出現「關於」，搜尋「版本」可導向；兩個版本的 View 選單都有 AI 項目。
+- **聯想層完整順序**：拖拉出的四層順序（詞級、詞庫、字級、Emoji）以 `suggestLayerOrder` 保存，語境也會一起保存。沒有這個鍵的舊設定沿用原本的策略推導。
 
 ### 修正
 - **外框是「內框」**：`strokeWidth` 負值描邊畫在字形輪廓中央（內側吃掉填色、字變肥）——新 `OutlinedLabel`（Shared/）兩段式繪製：先空心描邊（寬 ×2 補回外側半邊）再純填色蓋掉內側；候選窗 labels／fixedLabel／模式提示 HUD／設定預覽全數改用；手動 `draw(in:)` 不換 `attributedStringValue`，避免重繪風暴；hc 陰影（`label.shadow`）在填色 pass 以 CGContext 補
 - **AI 分頁白話化**：模式改「本機指令／API 端點」，argv 術語改口語，preset 改名「一鍵指令」並加欄標，Base URL／API key 說明改「雲端必填、本機可留空」
 - **候選字數字標改半形**：`keyLabel` 移除全形映射（`１` 的 ink 置中在 em 格，視覺上比 ２３ 靠右）；Prefs 預覽字串同步半形
 - **偵測 race**：精靈偵測原 DispatchGroup + 背景_queue append 同一陣列——改 async/await（`async let` 兩埠並行、0.7s 逾時、MainActor 組裝）；`ollama` 無模型時 subtitle 退化不塞空字串進 `aiModel`；採用本機服務時 suppress `providerID` 改 "custom"，避免之後 onChange 蓋掉
+- **觸發碼規則（一鍵指令）**：觸發碼改為 4 至 16 個小寫英文字母，1 至 3 碼與單字母不可用。存檔前檢查字表、快捷碼、其他指令與保留碼，有衝突就不存檔。
+- **快捷碼與字表**：快捷碼固定 4 碼，與字表或指令同碼的快捷碼無法新增，匯入時略過並列出。
+- **設定包匯入檢查**：匯入前檢查每個鍵，觸發碼不合規或與快捷碼同碼時整包不寫入，最多列出 5 個問題鍵。
+- **預設範本**：內建一鍵指令範本改為 10 組 4 碼以上空碼（fany、zhen、jpzh、defn、wenb、gwen、summ、insg、thrd、code），取代舊的 2 碼範本。
 
 ## [0.4.11] — 2026-10-31
 

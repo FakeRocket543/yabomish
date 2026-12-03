@@ -19,10 +19,15 @@ import Foundation
 /// - `open`   → 開啟 app（僅 macOS）；`bundle`（open -b）優先於 `app`（open -a），
 ///              bundle ID 不受系統語系影響；非零退出時 toast stderr 首行
 /// - `hermes` → POST 明確觸發的字串到本機 Hermes agent，回覆插入游標處（僅 macOS）
-/// - `preset` → 預設 prompt：`,,IG` 或 `,,IG〈補打〉` 直接命中（最長 key 前綴比對，
-///              內建指令優先——preset 命名 ai/pr/p/v/c/to… 會被內建吃掉）；
+/// - `preset` → 預設 prompt：`,,IG` 或 `,,IG〈補打〉` 直接命中（最長 key 前綴比對，鍵大小寫不拘）。
 ///              `,,PR` 開選擇器、`,,PR〈碼〉` 亦可前綴比對啟用（僅 macOS）。
-///              樣板 {clip}=當下剪貼簿、{input}=碼後殘餘字；進浮動窗可再編輯
+///              樣板 {clip}=開窗當下的剪貼簿快照（上限 8000 字）、{input}=碼後殘餘字；進浮動窗可再編輯
+///
+/// 保留字與優先序：內建碼與模式碼（如 SP、ZH、P）永遠優先，同名的自訂條目不會以 ,,碼 觸發。
+/// 完整名精確命中的自訂 text、shell、open、hermes 條目，只優先於 pr 與 ai 兩個前綴（例如 prod）。
+/// 內建碼、模式碼，以及 x、unpin 家族仍是內建先（例如 xs 不會蓋掉 ,,XS 存語境）。
+/// 以 pr、ai、x、unpin 開頭的 preset 在完整版不能用 ,,碼 直接觸發（內建分支先處理），仍可用 ,,PR〈碼〉 啟用。
+/// MINIMAL 編譯沒有 x 家族，x 開頭的自訂條目在該版照常派送。
 enum CommaCommandRunner {
 
     struct PresetAI: Decodable, Equatable {
@@ -34,7 +39,7 @@ enum CommaCommandRunner {
         let model: String?
         let apiKey: String?
         /// 命名端點（ai-endpoints.json key）：preset 缺的欄位由該端點補
-        /// （runFM 端 effectiveAI 合併）。
+        /// （見 effectiveAI）。
         let endpoint: String?
         /// 此 preset 專屬的 Keychain account（AIKeychain）——API key 不落檔。
         let keyAccount: String?
@@ -43,7 +48,7 @@ enum CommaCommandRunner {
         let url: String?
         /// HTTP body 進階參數（各家 effort/reasoning/thinking 等）——原樣灌進
         /// chat.completions body，"model"/"messages" 保留鍵會被忽略。
-        /// preset.extra > endpoint.extra > 全域 aiExtra。
+        /// 逐鍵合併：全域 aiExtra（最底層）< endpoint.extra < preset.extra，同鍵以 preset 為準。
         let extra: [String: JSONValue]?
 
         enum CodingKeys: String, CodingKey {
@@ -130,6 +135,15 @@ enum CommaCommandRunner {
     private(set) static var commands: [String: Command] = [:]
     /// 命名 AI 端點（PresetAI.endpoint 指向這裡的 key）。
     private(set) static var endpoints: [String: AIEndpoint] = [:]
+    /// 最近一次 reload 略過的條目或整檔（設定程式可讀取顯示）。
+    private(set) static var skippedEntries: [SkippedEntry] = []
+
+    /// reload 略過的項目。file 為檔名，key 為條目鍵（整檔問題時為空字串），reason 為簡短原因。
+    struct SkippedEntry: Equatable {
+        let file: String
+        let key: String
+        let reason: String
+    }
 
     static var configPath: String {
         AppConstants.sharedDir + "/commands.json"
@@ -140,22 +154,110 @@ enum CommaCommandRunner {
     static func reload() { reload(path: configPath) }
 
     /// Load commands from an explicit path (tests / sync import).
-    /// endpoints 一併重讀：取與 path 同目錄的 ai-endpoints.json；
-    /// 檔案不存在或 decode 失敗 → endpoints 清空。
+    /// endpoints 一併重讀：取與 path 同目錄的 ai-endpoints.json。
+    /// 兩檔都逐條解碼：單一條目壞掉只略過該條（記入 skippedEntries），其餘照常載入。
+    /// 檔案不存在 → 該檔視為空，不記錄；內容不是 JSON 物件 → 整檔略過並記錄。
     static func reload(path: String) {
-        if let data = FileManager.default.contents(atPath: path),
-           let dict = try? JSONDecoder().decode([String: Command].self, from: data) {
-            commands = dict
+        var skipped: [SkippedEntry] = []
+        if let data = FileManager.default.contents(atPath: path) {
+            let decoded = decodeCommands(data)
+            commands = decoded.commands
+            skipped += decoded.skipped
         } else {
             commands = [:]
         }
         let epPath = (path as NSString).deletingLastPathComponent + "/ai-endpoints.json"
-        if let data = FileManager.default.contents(atPath: epPath),
-           let dict = try? JSONDecoder().decode([String: AIEndpoint].self, from: data) {
-            endpoints = dict
+        if let data = FileManager.default.contents(atPath: epPath) {
+            let decoded = decodeEntries(AIEndpoint.self, from: data, file: "ai-endpoints.json")
+            endpoints = decoded.entries
+            skipped += decoded.skipped
         } else {
             endpoints = [:]
         }
+        skippedEntries = skipped
+    }
+
+    /// commands.json 解碼。鍵統一小寫（比對時輸入也轉小寫，見 resolvePreset）。
+    /// 大小寫不同的重複鍵只留已是小寫的那一條，其餘記為略過。
+    static func decodeCommands(_ data: Data) -> (commands: [String: Command], skipped: [SkippedEntry]) {
+        let decoded = decodeEntries(Command.self, from: data, file: "commands.json")
+        var out: [String: Command] = [:]
+        var skipped = decoded.skipped
+        let ordered = decoded.entries.sorted { a, b in
+            let aLower = a.key == a.key.lowercased()
+            let bLower = b.key == b.key.lowercased()
+            return aLower != bLower ? aLower : a.key < b.key
+        }
+        for (key, cmd) in ordered {
+            let lower = key.lowercased()
+            if lower.isEmpty {
+                skipped.append(SkippedEntry(file: "commands.json", key: key, reason: "鍵為空，已略過"))
+            } else if out[lower] == nil {
+                out[lower] = cmd
+            } else {
+                skipped.append(SkippedEntry(file: "commands.json", key: key,
+                                            reason: "與其他鍵大小寫相同，已略過"))
+            }
+        }
+        return (out, skipped)
+    }
+
+    /// 逐條解碼 JSON 物件：每個值各自交給 JSONDecoder，失敗只略過該條。
+    /// 整檔不是 JSON 物件時回傳空字典與一筆 key 為空字串的略過紀錄。
+    static func decodeEntries<T: Decodable>(_ type: T.Type, from data: Data,
+                                            file: String) -> (entries: [String: T], skipped: [SkippedEntry]) {
+        guard let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return ([:], [SkippedEntry(file: file, key: "", reason: "不是 JSON 物件，整檔略過")])
+        }
+        let decoder = JSONDecoder()
+        var entries: [String: T] = [:]
+        var skipped: [SkippedEntry] = []
+        for (key, value) in raw {
+            do {
+                let itemData = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
+                entries[key] = try decoder.decode(T.self, from: itemData)
+            } catch DecodingError.keyNotFound(let missing, _) {
+                skipped.append(SkippedEntry(file: file, key: key, reason: "缺少欄位 \(missing.stringValue)"))
+            } catch {
+                skipped.append(SkippedEntry(file: file, key: key, reason: "欄位格式錯誤"))
+            }
+        }
+        return (entries, skipped)
+    }
+
+    /// 保留碼：內建指令與模式碼。自訂條目與 preset 不可覆蓋。
+    /// sg 只在完整版有內建（InputEngine 的 sg 位於 #if !MINIMAL），所以 MINIMAL 不保留 sg，該版的 sg 條目照常派送。
+    /// 設定程式不編譯本檔，驗證用的副本在 AIConfigValidation.reservedCodes，測試會比對兩者。
+    static let reservedCodes: [String] = {
+        var codes = ["rs", "lh", "rh", "rl", "pin"]
+        #if !MINIMAL
+        codes.append("sg")
+        #endif
+        codes += ["v", "vt", "vs", "c", "b", "f", "p", "zh", "h",
+                  "pys", "pyt", "to", "t", "s", "sp", "sl", "ts", "st", "j"]
+        return codes
+    }()
+    /// 保留前綴：由內建分支處理。只有 pr、ai 讓位給完整名精確命中的 text／shell／open／hermes 條目（見 customOverridesBuiltin）。
+    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin"]
+
+    /// token 是否恰為保留碼或保留前綴（精確比對；prod 這類以前綴開頭的自訂名不算）。
+    static func isReservedToken(_ token: String) -> Bool {
+        reservedCodes.contains(token) || reservedPrefixes.contains(token)
+    }
+
+    /// token 精確命中 commands.json 中型別為 text／shell／open／hermes 的條目。
+    static func isExecutableEntry(_ token: String) -> Bool {
+        guard let cmd = commands[token] else { return false }
+        return ["text", "shell", "open", "hermes"].contains(cmd.type)
+    }
+
+    /// 完整名精確命中的自訂條目（text／shell／open／hermes）能否先於內建分支派送。
+    /// 規則：只有 pr、ai 兩個前綴讓位，例如 text 條目 prod 與 aiwrite 會先於 pr、ai 前綴派送。
+    /// 保留碼（內建指令與模式碼，見 reservedCodes）、精確的 pr 與 ai，以及 x、unpin 開頭的名稱仍先於自訂條目，
+    /// 所以 text 條目 xs 不會蓋掉 ,,XS 存語境，text 條目 t 不會蓋掉 ,,T。
+    static func customOverridesBuiltin(_ token: String) -> Bool {
+        guard isExecutableEntry(token), !isReservedToken(token) else { return false }
+        return !token.hasPrefix("x") && !token.hasPrefix("unpin")
     }
 
     /// 純文字展開（跨平台）：``,,auau`` → 展開文字。無需處理程序、沙盒內零風險。
@@ -177,6 +279,7 @@ enum CommaCommandRunner {
 
     /// ,,PR<key> 直接解析：key 前綴比對（最長優先，例如 "tw" 吃 "tw發文"）。
     /// 回傳該 preset 與殘餘文字（供 {input} 取代）；沒中回 nil。
+    /// 輸入先轉小寫，commands 的鍵在 reload 時已轉小寫，所以大寫存檔的 key 也能命中。
     static func resolvePreset(_ sub: String) -> (command: Command, key: String, rest: String)? {
         let lower = sub.lowercased()
         var best: (Command, String)? = nil
@@ -185,6 +288,38 @@ enum CommaCommandRunner {
         }
         guard let (c, k) = best, c.prompt != nil else { return nil }
         return (command: c, key: k, rest: String(sub.dropFirst(k.count)))
+    }
+
+    /// preset 的 ai.endpoint 指向 ai-endpoints.json 的條目時，缺的欄位由端點補上。
+    /// 欄位優先序：preset 明寫 > 端點 > 全域設定（全域 fallback 由 runAIHTTP、runAICLI 處理）。
+    /// extra 逐鍵合併：端點 extra 為底，preset extra 同鍵覆寫。查不到端點時原樣回傳。
+    /// AIEndpoint 沒有 mode、command 欄，cli 樣板不會從端點補。
+    static func effectiveAI(_ ai: PresetAI?) -> PresetAI? {
+        guard let ai, let name = ai.endpoint, let ep = endpoints[name] else { return ai }
+        let extra: [String: JSONValue]? = (ai.extra == nil && ep.extra == nil)
+            ? nil
+            : (ep.extra ?? [:]).merging(ai.extra ?? [:]) { _, preset in preset }
+        return PresetAI(mode: ai.mode, command: ai.command,
+                        baseURL: ai.baseURL ?? ep.baseURL,
+                        model: ai.model ?? ep.model,
+                        apiKey: ai.apiKey, endpoint: ai.endpoint,
+                        keyAccount: ai.keyAccount ?? ep.keyAccount,
+                        url: ai.url, extra: extra)
+    }
+
+    /// aiCommand 樣板 → argv（純函式，runAICLI 與測試共用）。
+    /// 樣板以空白切欄；{prompt} 與 {clip} 只在樣板內代入，代入的文字不會再被替換。
+    /// 樣板沒有 {prompt} 時，prompt 追加為最後一欄。空白樣板回傳空陣列。
+    static func buildCLIArgv(template: String, prompt: String, clip: String) -> [String] {
+        let tmpl = template.trimmingCharacters(in: .whitespaces)
+        guard !tmpl.isEmpty else { return [] }
+        var argv = tmpl.split(separator: " ").map { token -> String in
+            token.components(separatedBy: "{prompt}")
+                .map { $0.replacingOccurrences(of: "{clip}", with: clip) }
+                .joined(separator: prompt)
+        }
+        if !tmpl.contains("{prompt}") { argv.append(prompt) }
+        return argv
     }
 
     /// Try to execute a platform command (shell/open/hermes, macOS-only).

@@ -91,6 +91,22 @@ final class SuggestionEngine {
                 if seen.insert(e).inserted { emojiPool.append(e) }
             }
         }
+        func appendTextPool(_ pool: [String]) {
+            for s in pool where seen.insert(s).inserted {
+                if !wikiCorpus.isRegionDemoted(s) { suggestions.append(s) }
+            }
+        }
+
+        // FEAT-004：已保存的完整層順序（suggestLayerOrder）優先，emoji 依其位置插入。
+        // 沒有或不合法時走下方的舊路徑，行為與加入這個鍵之前相同。
+        if let order = SuggestionLayerOrder.validated(prefs.suggestLayerOrder) {
+            return SuggestionLayerOrder.merge(
+                order: order,
+                pools: ["word": pool2 + poolJJ, "domain": pool3, "char": pool4, "emoji": emojiPool],
+                keep: { !wikiCorpus.isRegionDemoted($0) },
+                limit: 10)
+        }
+
         if prefs.emojiFirst { suggestions.append(contentsOf: emojiPool) }
 
         let ordered: [[String]]
@@ -99,11 +115,7 @@ final class SuggestionEngine {
         case "char":   ordered = [pool4, poolJJ, pool2, pool3]
         default:       ordered = [pool2, poolJJ, pool3, pool4]
         }
-        for pool in ordered {
-            for s in pool where seen.insert(s).inserted {
-                if !wikiCorpus.isRegionDemoted(s) { suggestions.append(s) }
-            }
-        }
+        for pool in ordered { appendTextPool(pool) }
 
         // emojiFirst == false：文字聯想填完後才補上，超過 10 格自然截斷
         if !prefs.emojiFirst { suggestions.append(contentsOf: emojiPool) }

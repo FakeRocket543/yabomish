@@ -12,6 +12,8 @@ struct ContextProfile: Codable, Identifiable {
     var inputMode: String = "t"
     var suggestEnabled: Bool = true
     var suggestStrategy: String = "general"
+    /// 完整聯想層順序（FEAT-004）。Optional：舊語境檔沒有這個欄位時仍可解碼，nil 表示沿用 suggestStrategy 推導。
+    var suggestLayerOrder: [String]? = nil
     var charSuggest: Bool = true
     var wordCorpus: String = "wiki"
     var regionVariant: String = "tw"
@@ -84,6 +86,7 @@ struct ContextProfile: Codable, Identifiable {
         var p = ContextProfile(name: name, icon: icon, code: code)
         p.suggestEnabled = ud.object(forKey: "suggestEnabled") as? Bool ?? true
         p.suggestStrategy = ud.string(forKey: "suggestStrategy") ?? "general"
+        p.suggestLayerOrder = ud.stringArray(forKey: "suggestLayerOrder")
         p.charSuggest = ud.object(forKey: "charSuggest") as? Bool ?? true
         p.wordCorpus = ud.string(forKey: "wordCorpus") ?? "wiki"
         p.regionVariant = ud.string(forKey: "regionVariant") ?? "tw"

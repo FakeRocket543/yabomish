@@ -30,18 +30,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
         mainMenu.addItem(editItem)
-        // View menu — Cmd+數字 切換側邊欄頁（經 NotificationCenter 轉給 ContentView.selection）
+        // View menu — Cmd+數字 切換側邊欄頁（經 NotificationCenter 轉給 ContentView.selection）。
+        // 每個項目的 tag 等於 ContentView.navItems 的 tag，順序與側邊欄相同（FEAT-004：補上 AI 與完整版的關於）。
         let viewMenu = NSMenu(title: "View")
         #if MINIMAL
-        let tabTitles = ["輸入", "切換", "英數", "快捷碼", "候選窗", "模式提示", "介面", "說明", "關於"]
+        let tabs: [(title: String, tag: Int)] = [
+            ("輸入", 0), ("切換", 1), ("英數", 2), ("快捷碼", 3), ("候選窗", 4),
+            ("模式提示", 5), ("介面", 6), ("AI", 9), ("說明", 7), ("關於", 8),
+        ]
         #else
-        let tabTitles = ["輸入", "切換", "英數", "聯想", "一般詞庫", "專業詞庫", "快捷碼", "候選窗", "模式提示", "介面", "說明", "關於"]
+        let tabs: [(title: String, tag: Int)] = [
+            ("輸入", 0), ("切換", 1), ("英數", 2), ("聯想", 3), ("一般詞庫", 4), ("專業詞庫", 5),
+            ("快捷碼", 6), ("候選窗", 7), ("模式提示", 8), ("介面", 9), ("AI", 12), ("說明", 10), ("關於", 11),
+        ]
         #endif
-        for (i, title) in tabTitles.enumerated() {
-            // Cmd+1..9、Cmd+0 對應前 10 頁；第 11、12 頁無快捷鍵
+        for (i, tab) in tabs.enumerated() {
+            // Cmd+1..9、Cmd+0 對應前 10 頁；第 11 頁以後無快捷鍵
             let key = i < 9 ? "\(i + 1)" : (i == 9 ? "0" : "")
-            let item = NSMenuItem(title: title, action: #selector(AppDelegate.selectTab(_:)), keyEquivalent: key)
-            item.tag = i
+            let item = NSMenuItem(title: tab.title, action: #selector(AppDelegate.selectTab(_:)), keyEquivalent: key)
+            item.tag = tab.tag
             viewMenu.addItem(item)
         }
         let viewItem = NSMenuItem(title: "View", action: nil, keyEquivalent: "")

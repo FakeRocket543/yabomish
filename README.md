@@ -1,6 +1,6 @@
 # Yabomish 🦐
 
-macOS 嘸蝦米輸入法 — 純 Swift、零依賴。聯想語料於首次打字時下載後離線可用（打字、查碼、繁簡轉換全程離線不受影響）。
+macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉換在本機離線運作。網路只在以下情況使用：首次打字時下載聯想語料；使用 AI 功能時，prompt 與 `{clip}` 會送到你設定的端點（Apple Intelligence 與 127.0.0.1 的本機服務不離開這台 Mac）；開啟設定程式的 AI 分頁時，若本次尚未載入，會向 models.dev 取得服務商目錄。
 
 📖 **[使用手冊](https://fakerocket543.github.io/yabomish/)**
 
@@ -135,7 +135,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,XI` | 顯示當前語境 |
 | `,,XRS` | 重置語境（= ,,XDF） |
 | `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處（後端於設定→AI 選：本機指令預設 `fm`/API 端點/已存端點/本機 agent；首進分頁有偵測精靈） |
-| `,,IG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,IG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
+| `,,INSG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,INSG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（同樣自動還原） |
@@ -190,7 +190,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - `open` — 開啟/切換到指定 app
 - `shell` — 執行任意 shell 命令（5 秒超時）
 - `,,RL` 重載字表時一併重載自訂指令
-- 內建指令優先於自訂指令
+- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin` 開頭的名稱永遠由內建處理。
 
 ## 設定程式（YabomishPrefs.app）
 
@@ -201,11 +201,12 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **英數** — 英文模式聯想輸入開關與行為
 - **聯想** — 語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換
 - **一般詞庫／專業詞庫** — 詞庫啟用與排序、28 專業詞典分類管理
-- **快捷碼** — 空碼綁定自訂文字／指令，新增與匯入時自動驗證碼長度（2–4 碼）及字表衝突
+- **快捷碼**：空碼綁定自訂文字／指令，固定 4 碼；新增與匯入時自動檢查碼長度、字表、一鍵指令與其他指令的衝突
 - **候選窗** — 字體（系統／圓體／明體／黑體）、字色、描邊與描邊色（與模式提示共用）、游標模式顯示選項
 - **模式提示** — 中央 HUD 字級與透明度
 - **介面** — 介面外觀三態（自動/淺色/深色）、視覺效果等級（Liquid Glass 完整／無）、高對比模式、Debug 模式
 - **說明／關於** — 使用方法、快捷鍵速查、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名）、版本號
+- **AI**：一鍵指令（觸發碼、名稱、樣板、AI 來源）、預設 API 連線、已存端點、設定精靈、設定包匯入匯出。設定程式把 API key 存在 macOS 鑰匙圈，不寫入 ai-endpoints.json。觸發碼與空碼規則見 [docs/usage.md](docs/usage.md)
 
 | 輸入 | 聯想 |
 |:---:|:---:|

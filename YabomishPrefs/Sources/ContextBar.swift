@@ -188,6 +188,7 @@ private struct PillSurface: ViewModifier {
         store.setPendingInputMode(p.inputMode)
         store.suggestEnabled = p.suggestEnabled
         store.suggestStrategy = p.suggestStrategy
+        store.suggestLayerOrder = p.suggestLayerOrder ?? []   // FEAT-004：語境的完整順序（舊語境為空）
         store.charSuggest = p.charSuggest
         store.wordCorpus = p.wordCorpus
         store.regionVariant = p.regionVariant

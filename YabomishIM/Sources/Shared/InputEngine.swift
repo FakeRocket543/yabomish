@@ -579,6 +579,15 @@ final class InputEngine {
         let cmd = raw.lowercased()
         _isInCommaCommand = false; _commaCommandBuffer = ""
         _resetComposing()
+        // 完整自訂名優先（只對 pr、ai 前綴）：commands.json 精確命中 text／shell／open／hermes 條目時，
+        // 先於下面的 pr、ai 分支派送（例如 text 條目 prod）。內建碼、模式碼與 x、unpin 家族仍先於自訂條目，
+        // 判斷見 CommaCommandRunner.customOverridesBuiltin。
+        if CommaCommandRunner.customOverridesBuiltin(cmd) {
+            if !_dispatchExecutableEntry(cmd) {
+                delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤")
+            }
+            return
+        }
         // ,,PR → prompt preset 選擇器；,,PR<key><input> 直接解析 preset。
         // 注意要先於 ,,AI 判斷（"pr…" 不含 "ai" 前綴，但順序可讀性為重），
         // 也先於 ,,P（cmd=="p" 是精確比對，不衝突）。
@@ -758,44 +767,55 @@ final class InputEngine {
             }
             return
         }
-        // ── 外部指令 commands.json ──
-        // text 型別：展開文字直接送出（三平台同步契約）
-        if let expanded = CommaCommandRunner.expandText(cmd) {
-            delegate?.engineDidCommit(expanded)
+        // ── 模式碼 t/s/sp/sl/ts/st/j：先於 commands.json 與 preset。
+        // 自訂條目無法覆蓋：text 條目 t 不會蓋掉 ,,T，preset s 不會吃掉 ,,SP。
+        if let mode = modeMap[cmd] {
+            // 清除所有查詢模式旗標
+            _isZhuyinMode = false; _clearZhuyinSlots()
+            _isSameSoundMode = false; _sameSoundBase = ""
+            _isPinyinMode = false; _pinyinBuffer = ""
+            _isPinMode = false; _pinCode = ""; _pinPicked = []
+            _currentCandidates = []; _notifyCandidates()
+            _inputMode = mode
+            delegate?.engineDidShowToast(_modeLabel(for: mode))
             return
         }
-        if CommaCommandRunner.tryExecute(cmd, toast: { [weak self] msg in
-            DispatchQueue.main.async { self?.delegate?.engineDidShowToast(msg) }
-        }, deliver: { [weak self] text in
-            DispatchQueue.main.async { self?.delegate?.engineDidPasteText(text) }
-        }) { return }
-        // preset 型別：,,IG 或 ,,IG〈補打〉 —— 最長 key 前綴比對、殘餘代入 {input}。
-        // 排在 expandText/tryExecute 之後：精確比對的自訂指令優先，
-        // preset 只吃「不是任何完整指令名」的 token（否則 preset "s" 會吃掉 text "ss"）。
-        // 內建指令更前面就 return，preset 撞內建前綴（ai/pr/zh/to…）一樣被吃掉。
-        if let hit = CommaCommandRunner.resolvePreset(cmd),
+        // ── 外部指令 commands.json 的 text／shell／open／hermes：不以 x、unpin 開頭的非保留名稱已在早期分派處理。
+        // MINIMAL 編譯沒有 x 家族內建，x 開頭的同名條目在這裡派送（完整版的 x 分支一律先回傳，走不到這裡）。
+        if !CommaCommandRunner.isReservedToken(cmd), CommaCommandRunner.isExecutableEntry(cmd) {
+            if !_dispatchExecutableEntry(cmd) {
+                delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤")
+            }
+            return
+        }
+        // ── 這裡只剩 preset 型別：,,IG 或 ,,IG〈補打〉，最長 key 前綴比對、殘餘代入 {input}。
+        // 保留字不做前綴比對，preset "s" 不會吃掉 ,,SP。
+        if !CommaCommandRunner.isReservedToken(cmd),
+           let hit = CommaCommandRunner.resolvePreset(cmd),
            let template = hit.command.prompt {
             let filled = template.replacingOccurrences(
                 of: "{input}", with: hit.rest.trimmingCharacters(in: .whitespaces))
             delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: hit.command.ai)
             return
         }
-        // 指令存在但殘缺（open 無 app / shell 無 run / 未知型別）→ 報錯，
-        // 不可落到 modeMap：名為 "t"/"s"/"sp"… 的殘缺指令會誤切模式。
-        if CommaCommandRunner.commands[cmd] != nil {
+        // 指令存在但殘缺（preset 缺 prompt、未知型別）→ 報錯
+        if !CommaCommandRunner.isReservedToken(cmd), CommaCommandRunner.commands[cmd] != nil {
             delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤"); return
         }
-        guard let mode = modeMap[cmd] else {
-            delegate?.engineDidShowToast("未知命令 ,,\(cmd.uppercased())\n輸入 ,,H 查看說明"); return
+        delegate?.engineDidShowToast("未知命令 ,,\(cmd.uppercased())\n輸入 ,,H 查看說明")
+    }
+
+    /// commands.json 的 text／shell／open／hermes 條目派送。回傳 false 表示條目殘缺，由呼叫端報錯。
+    private func _dispatchExecutableEntry(_ cmd: String) -> Bool {
+        if let expanded = CommaCommandRunner.expandText(cmd) {
+            delegate?.engineDidCommit(expanded)
+            return true
         }
-        // 清除所有查詢模式旗標
-        _isZhuyinMode = false; _clearZhuyinSlots()
-        _isSameSoundMode = false; _sameSoundBase = ""
-        _isPinyinMode = false; _pinyinBuffer = ""
-        _isPinMode = false; _pinCode = ""; _pinPicked = []
-        _currentCandidates = []; _notifyCandidates()
-        _inputMode = mode
-        delegate?.engineDidShowToast(_modeLabel(for: mode))
+        return CommaCommandRunner.tryExecute(cmd, toast: { [weak self] msg in
+            DispatchQueue.main.async { self?.delegate?.engineDidShowToast(msg) }
+        }, deliver: { [weak self] text in
+            DispatchQueue.main.async { self?.delegate?.engineDidPasteText(text) }
+        })
     }
 
     /// Switch to a named mode (used by space-swipe cycle). Returns the display label.

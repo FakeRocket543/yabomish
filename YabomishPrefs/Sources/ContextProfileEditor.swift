@@ -171,6 +171,8 @@ struct ContextProfileEditor: View {
         p.regionVariant = regionVariant
         p.suggestEnabled = suggestEnabled
         p.suggestStrategy = suggestStrategy
+        // 策略被改過時，原本保存的完整順序不再對應，清掉讓新策略生效（FEAT-004）
+        if suggestStrategy != profile.suggestStrategy { p.suggestLayerOrder = nil }
         p.charSuggest = charSuggest
         p.wordCorpus = wordCorpus
         p.fuzzyMatch = fuzzyMatch

@@ -23,6 +23,7 @@ enum ContextProfileCommands {
             let snap = ContextProfile.snapshotCurrent()
             profile.suggestEnabled = snap.suggestEnabled
             profile.suggestStrategy = snap.suggestStrategy
+            profile.suggestLayerOrder = snap.suggestLayerOrder
             profile.charSuggest = snap.charSuggest
             profile.wordCorpus = snap.wordCorpus
             profile.regionVariant = snap.regionVariant

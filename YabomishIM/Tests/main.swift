@@ -5,12 +5,12 @@ var passed = 0
 var failed = 0
 
 func check(_ condition: Bool, _ msg: String = "", file: String = #file, line: Int = #line) {
-    if condition { passed += 1 }
+    if condition { passed += 1; if !msg.isEmpty { print("PASS \(msg)") } }
     else { failed += 1; print("FAIL [\(file):\(line)] \(msg)") }
 }
 
 func checkEqual<T: Equatable>(_ a: T, _ b: T, _ msg: String = "", file: String = #file, line: Int = #line) {
-    if a == b { passed += 1 }
+    if a == b { passed += 1; if !msg.isEmpty { print("PASS \(msg)") } }
     else { failed += 1; print("FAIL [\(file):\(line)] \(msg) — got \(a), expected \(b)") }
 }
 
@@ -693,6 +693,613 @@ func testSameSoundSpaceSelectRecordsLookup() {
     engine.handleEscape()
 }
 
+// === 指令分派與 commands.json 容錯 ===
+
+/// 在獨立暫存目錄寫入 commands.json（與可選的 ai-endpoints.json），回傳 (目錄, commands.json 路徑)。
+func makeCommandFixture(commands: String, endpoints: String? = nil) -> (dir: String, path: String) {
+    let dir = NSTemporaryDirectory() + "yabo-cmd-\(UUID().uuidString)"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    let path = dir + "/commands.json"
+    try? commands.write(toFile: path, atomically: true, encoding: .utf8)
+    if let endpoints {
+        try? endpoints.write(toFile: dir + "/ai-endpoints.json", atomically: true, encoding: .utf8)
+    }
+    return (dir, path)
+}
+
+func testPresetKeyUppercaseNormalized() {
+    // 大寫存檔的 preset 鍵載入後轉小寫，,,IG 能觸發
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let fx = makeCommandFixture(commands: """
+    {"IG": {"type": "preset", "name": "IG 貼文", "prompt": "改寫：{clip}"},
+     "AUAU": {"type": "text", "text": "UPPER TEXT"}}
+    """)
+    CommaCommandRunner.reload(path: fx.path) // after engine init (init reloads real config)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    checkEqual(CommaCommandRunner.resolvePreset("ig")?.key ?? "", "ig", "stored key IG loads as ig")
+    checkEqual(CommaCommandRunner.resolvePreset("IG")?.key ?? "", "ig", "uppercase typed token resolves")
+    checkEqual(CommaCommandRunner.expandText("auau"), "UPPER TEXT", "uppercase text key loads as auau")
+
+    for c in [",", ",", "I", "G"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(mock.llmPrompts, ["改寫：{clip}"], ",,IG opens the preset prompt")
+}
+
+func testFourLetterPresetDispatchesThroughEngine() {
+    // E2E：真實 InputEngine 收到 ,,insg（4 碼空碼）時開啟對應的一鍵指令提示窗
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let fx = makeCommandFixture(commands: #"{"insg": {"type": "preset", "name": "IG 貼文", "prompt": "改寫為貼文：{clip}"}}"#)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    for c in [",", ",", "i", "n", "s", "g"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(mock.llmPrompts, ["改寫為貼文：{clip}"], ",,insg opens its 4 letter preset prompt")
+    check(AIConfigValidation.presetKeyProblem("insg") == nil, "insg passes the settings-app key rule")
+}
+
+func testPresetNamedSDoesNotCaptureSP() {
+    // preset s 不可吃掉內建模式碼 SP，SP 仍切到速打模式
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let fx = makeCommandFixture(commands: #"{"s": {"type": "preset", "name": "S", "prompt": "改寫：{clip}"}}"#)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    for c in [",", ",", "s", "p"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(mock.llmPrompts, [], ",,SP does not open preset s")
+    checkEqual(engine.inputMode, .sp, ",,SP still switches to SP mode")
+    check(mock.toasts.contains("速"), ",,SP shows the SP mode label")
+}
+
+func testTextNamedTKeepsModeSwitch() {
+    // text 條目 t 不可覆蓋 ,,T 的模式切換
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let fx = makeCommandFixture(commands: #"{"t": {"type": "text", "text": "TXT"}}"#)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    engine.switchToMode("s")
+    checkEqual(engine.inputMode, .s, "precondition: simplified mode")
+    mock.reset()
+    for c in [",", ",", "t"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(engine.inputMode, .t, ",,T switches back to traditional mode")
+    check(!mock.commits.contains("TXT"), "text entry t does not commit")
+    check(mock.toasts.contains("Yabo"), ",,T shows the traditional mode label")
+}
+
+func testTextNamedProdExpandsExact() {
+    // text 條目 prod 以 pr 開頭，仍以完整名精確展開
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let fx = makeCommandFixture(commands: #"{"prod": {"type": "text", "text": "PRODUCT TEXT"}}"#)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    for c in [",", ",", "p", "r", "o", "d"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(mock.commits, ["PRODUCT TEXT"], ",,PROD expands the full custom name")
+    check(!mock.toasts.contains(where: { $0.hasPrefix("無此 preset") }), "pr picker fallback not triggered")
+}
+
+func testCustomOverrideRuleIsNarrow() {
+    // 自訂 text 條目只讓位給 pr、ai 前綴；保留碼、精確的 pr／ai、x 與 unpin 家族仍先於自訂條目
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let fx = makeCommandFixture(commands: """
+    {"prod": {"type": "text", "text": "PRODUCT TEXT"}, "xs": {"type": "text", "text": "XS TEXT"},
+     "xray": {"type": "text", "text": "XRAY TEXT"}, "unpin1": {"type": "text", "text": "UNPIN TEXT"},
+     "sp": {"type": "text", "text": "SP TEXT"}, "pr": {"type": "text", "text": "PR TEXT"},
+     "ai": {"type": "text", "text": "AI TEXT"}}
+    """)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    check(CommaCommandRunner.customOverridesBuiltin("prod"), "text prod overrides the pr prefix")
+    check(!CommaCommandRunner.customOverridesBuiltin("xs"), "text xs does not override the x family")
+    check(!CommaCommandRunner.customOverridesBuiltin("xray"), "text xray does not override the x family")
+    check(!CommaCommandRunner.customOverridesBuiltin("unpin1"), "text unpin1 does not override unpin")
+    check(!CommaCommandRunner.customOverridesBuiltin("sp"), "text sp does not override the mode code")
+    check(!CommaCommandRunner.customOverridesBuiltin("pr"), "exact pr is never overridden")
+    check(!CommaCommandRunner.customOverridesBuiltin("ai"), "exact ai is never overridden")
+
+    // 端到端：,,XRAY 仍由 x 家族回應（語境碼需 2 字母），不展開同名 text 條目。
+    // 不以 ,,XS 做端到端：它會讀寫真實的語境設定與 profile 檔，會動到使用者資料。
+    for c in [",", ",", "x", "r", "a", "y"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    check(!mock.commits.contains("XRAY TEXT"), ",,XRAY does not expand text entry xray")
+    check(mock.toasts.contains("語境碼需 2 字母"), ",,XRAY is answered by the x family")
+
+    // 端到端：,,AI 仍開 prompt 浮動窗，不展開同名 text 條目
+    mock.reset()
+    for c in [",", ",", "a", "i"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(mock.llmPrompts, [""], ",,AI still opens the prompt window")
+    check(!mock.commits.contains("AI TEXT"), ",,AI does not expand text entry ai")
+}
+
+func testMalformedCommandEntrySkipped() {
+    // 一筆缺 type 的條目不影響其他條目，且被列入略過清單
+    let fx = makeCommandFixture(commands: """
+    {"good1": {"type": "text", "text": "A1"},
+     "bad": {"text": "no type here"},
+     "good2": {"type": "text", "text": "B2"}}
+    """)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    checkEqual(CommaCommandRunner.expandText("good1"), "A1", "entry before the bad one still loads")
+    checkEqual(CommaCommandRunner.expandText("good2"), "B2", "entry after the bad one still loads")
+    checkEqual(CommaCommandRunner.expandText("bad"), nil, "entry without type is not loaded")
+    check(CommaCommandRunner.skippedEntries.contains(where: {
+        $0.file == "commands.json" && $0.key == "bad" && $0.reason.contains("type")
+    }), "bad key listed as skipped with the missing field")
+}
+
+func testMalformedEndpointEntrySkipped() {
+    // ai-endpoints.json 同樣逐條容錯
+    let fx = makeCommandFixture(commands: "{}",
+                                endpoints: #"{"good": {"baseURL": "http://127.0.0.1:1/v1", "model": "m1"}, "bad": 42}"#)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    checkEqual(CommaCommandRunner.endpoints["good"]?.model, "m1", "valid endpoint still loads")
+    check(CommaCommandRunner.endpoints["bad"] == nil, "malformed endpoint is dropped")
+    check(CommaCommandRunner.skippedEntries.contains(where: {
+        $0.file == "ai-endpoints.json" && $0.key == "bad"
+    }), "malformed endpoint listed as skipped")
+}
+
+func testSkippedFileAndCaseDuplicates() {
+    // 整檔不是 JSON 物件 → 空字典並記錄整檔略過；大小寫重複鍵只留小寫那一條
+    let whole = makeCommandFixture(commands: "[1, 2]")
+    let dup = makeCommandFixture(commands: #"{"Dup": {"type": "text", "text": "UPPER"}, "dup": {"type": "text", "text": "LOWER"}, "": {"type": "text", "text": "EMPTY"}}"#)
+    defer {
+        CommaCommandRunner.reload()
+        try? FileManager.default.removeItem(atPath: whole.dir)
+        try? FileManager.default.removeItem(atPath: dup.dir)
+    }
+
+    CommaCommandRunner.reload(path: whole.path)
+    checkEqual(CommaCommandRunner.commands.count, 0, "non-object commands.json yields no commands")
+    check(CommaCommandRunner.skippedEntries.contains(where: { $0.file == "commands.json" && $0.key.isEmpty }),
+          "whole-file skip is recorded")
+
+    CommaCommandRunner.reload(path: dup.path)
+    checkEqual(CommaCommandRunner.expandText("dup"), "LOWER", "lowercase key wins over case-only duplicate")
+    check(CommaCommandRunner.skippedEntries.contains(where: { $0.key == "Dup" }),
+          "case-only duplicate is recorded as skipped")
+    check(CommaCommandRunner.expandText("") == nil, "empty key is not loaded")
+    check(CommaCommandRunner.skippedEntries.contains(where: { $0.reason.contains("鍵為空") }),
+          "empty key is recorded as skipped")
+}
+
+func testReservedWordsCoverBuiltinsAndModes() {
+    // 保留碼清單：內建碼與模式碼不可被自訂條目覆蓋
+    for mode in CommaCommandHelp.modeMap.keys {
+        check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
+    }
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "sg", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    for code in builtins {
+        check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
+    }
+    for prefix in ["pr", "ai", "x", "unpin"] {
+        check(CommaCommandRunner.reservedPrefixes.contains(prefix), "prefix \(prefix) is reserved")
+    }
+    check(CommaCommandRunner.isReservedToken("ai"), "exact ai is a reserved token")
+    check(!CommaCommandRunner.isReservedToken("prod"), "prod is not reserved, it only starts with pr")
+}
+
+func testBuildCLIArgvSubstitution() {
+    // {prompt}、{clip} 代入；樣板沒有 {prompt} 時 prompt 追加在最後
+    checkEqual(CommaCommandRunner.buildCLIArgv(template: "/usr/bin/fm respond {prompt}", prompt: "寫一句 hi", clip: "C"),
+               ["/usr/bin/fm", "respond", "寫一句 hi"], "{prompt} becomes one argument")
+    checkEqual(CommaCommandRunner.buildCLIArgv(template: "tool --clip {clip} {prompt}", prompt: "P Q", clip: "C L"),
+               ["tool", "--clip", "C L", "P Q"], "{clip} and {prompt} each stay one argument")
+    checkEqual(CommaCommandRunner.buildCLIArgv(template: "tool --flag", prompt: "P", clip: "C"),
+               ["tool", "--flag", "P"], "unplaced prompt is appended as the last argument")
+    checkEqual(CommaCommandRunner.buildCLIArgv(template: "t {clip} {prompt}", prompt: "{clip}", clip: "{prompt}"),
+               ["t", "{prompt}", "{clip}"], "substituted text is not substituted again")
+    checkEqual(CommaCommandRunner.buildCLIArgv(template: "   ", prompt: "P", clip: "C"), [],
+               "blank template yields no argv")
+}
+
+func testCapForPromptLimit() {
+    // 上限 8000 字元；剛好等於上限不算截斷；計數以字元而非位元組
+    checkEqual(ClipboardProcessor.promptClipLimit, 8000, "prompt clip limit is 8000")
+    let short = ClipboardProcessor.capForPrompt("abc", limit: 5)
+    checkEqual(short.text, "abc", "short text is kept")
+    checkEqual(short.truncated, false, "short text is not truncated")
+    let exact = ClipboardProcessor.capForPrompt("abcd", limit: 4)
+    checkEqual(exact.text, "abcd", "text exactly at the limit is kept")
+    checkEqual(exact.truncated, false, "text exactly at the limit is not truncated")
+    let long = ClipboardProcessor.capForPrompt("abcdef", limit: 4)
+    checkEqual(long.text, "abcd", "long text is cut at the limit")
+    checkEqual(long.truncated, true, "long text reports truncated")
+    let cjk = ClipboardProcessor.capForPrompt("一二三四五", limit: 3)
+    checkEqual(cjk.text, "一二三", "limit counts characters, not bytes")
+    checkEqual(cjk.truncated, true, "CJK text over the limit reports truncated")
+}
+
+func testEndpointExtraMergesPerKey() {
+    // 端點 extra 與 preset extra 逐鍵合併，同鍵以 preset 為準
+    let fx = makeCommandFixture(commands: """
+    {"ig": {"type": "preset", "prompt": "p",
+            "ai": {"endpoint": "ep", "extra": {"reasoning_effort": "high", "thinking": true}}},
+     "plain": {"type": "preset", "prompt": "p", "ai": {"endpoint": "ep"}},
+     "bare": {"type": "preset", "prompt": "p", "ai": {"endpoint": "ep2"}}}
+    """, endpoints: """
+    {"ep": {"baseURL": "http://127.0.0.1:1/v1", "model": "m1",
+            "extra": {"reasoning_effort": "low", "top_p": 0.9}},
+     "ep2": {"baseURL": "http://127.0.0.1:2/v1"}}
+    """)
+    CommaCommandRunner.reload(path: fx.path)
+    defer { CommaCommandRunner.reload(); try? FileManager.default.removeItem(atPath: fx.dir) }
+
+    let igAI = CommaCommandRunner.presets.first(where: { $0.key == "ig" })?.ai
+    let both = CommaCommandRunner.effectiveAI(igAI)
+    let expected: [String: CommaCommandRunner.JSONValue] = [
+        "reasoning_effort": .string("high"), "top_p": .double(0.9), "thinking": .bool(true),
+    ]
+    checkEqual(both?.extra, expected, "endpoint and preset extra merge per key, preset wins")
+    checkEqual(both?.baseURL, "http://127.0.0.1:1/v1", "endpoint baseURL fills the missing field")
+    checkEqual(both?.model, "m1", "endpoint model fills the missing field")
+
+    let plainAI = CommaCommandRunner.presets.first(where: { $0.key == "plain" })?.ai
+    let endpointOnly: [String: CommaCommandRunner.JSONValue] = [
+        "reasoning_effort": .string("low"), "top_p": .double(0.9),
+    ]
+    checkEqual(CommaCommandRunner.effectiveAI(plainAI)?.extra, endpointOnly,
+               "endpoint extra is used when the preset has none")
+
+    let bareAI = CommaCommandRunner.presets.first(where: { $0.key == "bare" })?.ai
+    check(CommaCommandRunner.effectiveAI(bareAI)?.extra == nil, "no extra on either layer stays nil")
+}
+
+// === AI 設定驗證（AIConfigValidation，設定程式與測試共用）===
+
+func testPresetKeyProblemRules() {
+    // 1 至 3 碼與單字母一律拒絕
+    for k in ["a", "z", "ab", "ig", "fy", "abc", "sp", "pin", ""] {
+        check(AIConfigValidation.presetKeyProblem(k) != nil, "key \"\(k)\" with 1 to 3 letters is rejected")
+    }
+    // 4 碼以上的小寫字母接受，含 16 碼上限
+    for k in ["abcd", "fany", "insg", "abcdefghijklmnop"] {
+        check(AIConfigValidation.presetKeyProblem(k) == nil, "key \"\(k)\" with 4 to 16 letters is accepted")
+    }
+    check(AIConfigValidation.presetKeyProblem("abcdefghijklmnopq") != nil, "17 letters is rejected")
+    check(AIConfigValidation.presetKeyProblem("IGPO") != nil, "uppercase key is rejected")
+    check(AIConfigValidation.presetKeyProblem("a b cd") != nil, "key with spaces is rejected")
+    check(AIConfigValidation.presetKeyProblem("ig99") != nil, "digits are rejected")
+    check(AIConfigValidation.presetKeyProblem("prod") != nil, "key with reserved prefix pr is rejected")
+    check(AIConfigValidation.presetKeyProblem("aiwr") != nil, "key with reserved prefix ai is rejected")
+    check(AIConfigValidation.presetKeyProblem("xray") != nil, "key with reserved prefix x is rejected")
+    check(AIConfigValidation.presetKeyProblem("unpinx") != nil, "key with reserved prefix unpin is rejected")
+}
+
+func testPresetKeyStatusStates() {
+    let cin: Set<String> = ["abcd", "wxyzq"]
+    let sc: Set<String> = ["sscd"]
+    let others: Set<String> = ["tool"]
+    typealias S = AIConfigValidation.CodeStatus
+    func st(_ k: String, cin c: Set<String>? = cin, sc s: Set<String> = sc, o: Set<String> = others) -> S {
+        AIConfigValidation.presetKeyStatus(k, cinCodes: c, shortcutCodes: s, otherCommandKeys: o)
+    }
+    checkEqual(st("ab"), S.tooShort, "2 letters is too short")
+    checkEqual(st("abc"), S.tooShort, "3 letters is too short")
+    checkEqual(st(""), S.tooShort, "empty is too short")
+    checkEqual(st("ab-c"), S.invalidCharacters, "hyphen is an invalid character")
+    checkEqual(st("abcdefghijklmnopq"), S.tooLong, "17 letters is too long")
+    checkEqual(st("prod"), S.reserved, "pr prefix is reserved")
+    checkEqual(st("sscd"), S.occupiedShortcut, "a 快捷碼 code is occupied")
+    checkEqual(st("tool"), S.occupiedByOtherCommand, "a code used by another command is occupied")
+    checkEqual(st("abcd"), S.occupiedCIN, "an exact 字表 code is occupied")
+    checkEqual(st("wxyz"), S.occupiedCIN, "a 4 letter prefix of a longer 字表 code is occupied")
+    checkEqual(st("fany"), S.usable, "an empty 4 letter code is usable")
+    checkEqual(st("fany", cin: nil), S.cannotVerify, "no 字表 gives cannot verify")
+    checkEqual(st("sscd", cin: nil), S.occupiedShortcut, "a 快捷碼 conflict is reported without a 字表")
+    checkEqual(st("tool", cin: nil), S.occupiedByOtherCommand, "a command conflict is reported without a 字表")
+    checkEqual(st("ab", cin: nil), S.tooShort, "format is checked before the 字表")
+    check(S.usable.blocksSave == false && S.cannotVerify.blocksSave && S.occupiedCIN.blocksSave,
+          "only usable is allowed to save for presets")
+    check(S.usable.message(code: "fany", maxLength: 16) == nil, "usable has no message")
+    check((S.occupiedCIN.message(code: "abcd", maxLength: 16) ?? "").contains("abcd"),
+          "occupied message names the code")
+}
+
+func testShortcutCodeStatusStates() {
+    let cin: Set<String> = ["abcd", "wxyzq"]
+    let cmd: Set<String> = ["fany", "ss"]
+    typealias S = AIConfigValidation.CodeStatus
+    func st(_ c: String, cin table: Set<String>? = cin, cmd keys: Set<String> = cmd, existing: Bool = false) -> S {
+        AIConfigValidation.shortcutCodeStatus(c, cinCodes: table, commandKeys: keys, existingShortcut: existing)
+    }
+    checkEqual(st("abc"), S.tooShort, "3 letter shortcut is too short")
+    checkEqual(st("abcde"), S.tooLong, "5 letter shortcut is too long")
+    checkEqual(st("ab1d"), S.invalidCharacters, "digit in a shortcut is invalid")
+    checkEqual(st("fany"), S.occupiedByOtherCommand, "a code used by a command cannot be a shortcut")
+    checkEqual(st("abcd"), S.occupiedCIN, "an exact 字表 code cannot be a shortcut")
+    checkEqual(st("wxyz"), S.occupiedCIN, "a prefix of a longer 字表 code cannot be a shortcut")
+    checkEqual(st("zzzz", cin: nil), S.cannotVerify, "no 字表 gives cannot verify")
+    checkEqual(st("zzzz"), S.usable, "empty 4 letter shortcut is usable")
+    checkEqual(st("zzzz", existing: true), S.overridesShortcut, "existing shortcut is an override warning")
+    check(!S.overridesShortcut.blocksSave, "override warning does not block the save")
+}
+
+func testCrossAreaConflictsBothDirections() {
+    typealias S = AIConfigValidation.CodeStatus
+    let shortcutCodes: Set<String> = ["auau", "sshk"]
+    let commandKeys: Set<String> = ["auau", "ss", "fany"]
+    // 快捷碼 → 指令：快捷碼存檔時，同碼的指令擋下（即使快捷碼已存在）
+    checkEqual(AIConfigValidation.shortcutCodeStatus("auau", cinCodes: [], commandKeys: commandKeys,
+                                                     existingShortcut: true),
+               S.occupiedByOtherCommand, "shortcut save refuses a code held by a command")
+    // 指令 → 快捷碼：一鍵指令存檔時，同碼的快捷碼擋下
+    checkEqual(AIConfigValidation.presetKeyStatus("sshk", cinCodes: [], shortcutCodes: shortcutCodes,
+                                                  otherCommandKeys: []),
+               S.occupiedShortcut, "preset save refuses a code held by a shortcut")
+    // 指令 → 其他指令：一鍵指令與 text／shell 條目同碼
+    checkEqual(AIConfigValidation.presetKeyStatus("auau", cinCodes: [], shortcutCodes: [],
+                                                  otherCommandKeys: ["auau"]),
+               S.occupiedByOtherCommand, "preset save refuses a code held by another command entry")
+    // 載入時回報衝突
+    checkEqual(AIConfigValidation.crossAreaConflicts(shortcutCodes: shortcutCodes, commandKeys: commandKeys),
+               ["auau"], "loading reports the shared code")
+    check(AIConfigValidation.crossAreaConflicts(shortcutCodes: ["sshk"], commandKeys: ["fany"]).isEmpty,
+          "no shared code means no conflict")
+}
+
+func testBundleKeyProblemsD4() {
+    let shortcutCodes: Set<String> = ["sshk"]
+    let cin: Set<String> = ["abcd"]
+    // 合規的匯入：4 碼空碼 preset 加一個 text 條目
+    let good: [String: Any] = [
+        "insg": ["type": "preset", "name": "IG", "prompt": "x"],
+        "prod": ["type": "text", "text": "產品"],
+    ]
+    checkEqual(AIConfigValidation.bundleKeyProblems(good, cinCodes: cin, shortcutCodes: shortcutCodes),
+               [], "D-4: compliant bundle has no problems")
+    // 3 碼與字表占用的 preset 鍵要被擋
+    let badPreset: [String: Any] = [
+        "ig": ["type": "preset", "prompt": "x"],
+        "abcd": ["type": "preset", "prompt": "x"],
+    ]
+    let p1 = AIConfigValidation.bundleKeyProblems(badPreset, cinCodes: cin, shortcutCodes: shortcutCodes)
+    checkEqual(p1.count, 2, "D-4: 3-letter and CIN-occupied preset keys are both reported")
+    check(p1.contains { $0.hasPrefix("ig：") }, "D-4: reason line names the 3-letter key")
+    check(p1.contains { $0.hasPrefix("abcd：") }, "D-4: reason line names the CIN-occupied key")
+    // 與快捷碼同碼：preset 與 text 條目都要擋
+    let shortcutClash: [String: Any] = [
+        "sshk": ["type": "text", "text": "x"],
+        "insg": ["type": "preset", "prompt": "x"],
+    ]
+    let p2 = AIConfigValidation.bundleKeyProblems(shortcutClash, cinCodes: cin, shortcutCodes: ["sshk", "insg"])
+    checkEqual(p2.count, 2, "D-4: shortcut clash blocks text and preset entries alike")
+    // 字表讀不到：preset 是 cannotVerify，與存檔一致，整包擋下
+    checkEqual(AIConfigValidation.bundleKeyProblems(good, cinCodes: nil, shortcutCodes: []).count, 1,
+               "D-4: missing CIN blocks preset keys (cannotVerify)")
+    // 超過 5 筆只列 5 筆
+    var many: [String: Any] = [:]
+    for i in 0..<8 { many["x\(i)"] = ["type": "preset", "prompt": "x"] }
+    checkEqual(AIConfigValidation.bundleKeyProblems(many, cinCodes: cin, shortcutCodes: []).count, 5,
+               "D-4: at most 5 offending keys are reported")
+}
+
+func testSuggestionLayerOrderFEAT004() {
+    typealias O = SuggestionLayerOrder
+    // 舊推導結果必須與加入 suggestLayerOrder 之前相同（六種組合）
+    checkEqual(O.legacyOrder(strategy: "general", emojiFirst: true), ["emoji", "word", "domain", "char"], "FEAT-004 legacy general emoji-first")
+    checkEqual(O.legacyOrder(strategy: "general", emojiFirst: false), ["word", "domain", "char", "emoji"], "FEAT-004 legacy general emoji-last")
+    checkEqual(O.legacyOrder(strategy: "domain", emojiFirst: true), ["emoji", "domain", "word", "char"], "FEAT-004 legacy domain emoji-first")
+    checkEqual(O.legacyOrder(strategy: "domain", emojiFirst: false), ["domain", "word", "char", "emoji"], "FEAT-004 legacy domain emoji-last")
+    checkEqual(O.legacyOrder(strategy: "char", emojiFirst: true), ["emoji", "char", "word", "domain"], "FEAT-004 legacy char emoji-first")
+    checkEqual(O.legacyOrder(strategy: "char", emojiFirst: false), ["char", "word", "domain", "emoji"], "FEAT-004 legacy char emoji-last")
+    // 合法性：必須正好是四個層 id 各一次
+    check(O.validated(nil) == nil, "FEAT-004 nil saved order is not valid")
+    check(O.validated(["word", "domain", "char"]) == nil, "FEAT-004 three layers is not valid")
+    check(O.validated(["word", "word", "char", "emoji"]) == nil, "FEAT-004 duplicate layer is not valid")
+    check(O.validated(["word", "domain", "char", "bogus"]) == nil, "FEAT-004 unknown layer is not valid")
+    // 解析：沒有或不合法時回落舊推導；合法時使用已保存順序
+    checkEqual(O.resolve(saved: nil, strategy: "char", emojiFirst: false),
+               O.legacyOrder(strategy: "char", emojiFirst: false), "FEAT-004 missing key falls back to legacy")
+    checkEqual(O.resolve(saved: ["word", "domain"], strategy: "domain", emojiFirst: true),
+               O.legacyOrder(strategy: "domain", emojiFirst: true), "FEAT-004 invalid key falls back to legacy")
+    let custom = ["char", "emoji", "domain", "word"]
+    checkEqual(O.resolve(saved: custom, strategy: "general", emojiFirst: true), custom,
+               "FEAT-004 valid saved order wins, including emoji in the middle")
+    // 舊鍵回寫：設定程式寫出的 suggestStrategy／emojiFirst 讓舊版 IM 仍能重現最接近的設定
+    let k1 = O.legacyKeys(for: custom)
+    checkEqual(k1.strategy, "char", "FEAT-004 legacy strategy is the first non-emoji layer")
+    check(k1.emojiFirst == false, "FEAT-004 emoji not first means emojiFirst false")
+    let k2 = O.legacyKeys(for: ["emoji", "domain", "word", "char"])
+    checkEqual(k2.strategy, "domain", "FEAT-004 domain first")
+    check(k2.emojiFirst, "FEAT-004 emoji first means emojiFirst true")
+    for (strategy, first) in [("general", true), ("general", false), ("domain", true), ("domain", false), ("char", true), ("char", false)] {
+        let back = O.legacyKeys(for: O.legacyOrder(strategy: strategy, emojiFirst: first))
+        checkEqual(back.strategy, strategy, "FEAT-004 legacy keys round-trip strategy \(strategy)/\(first)")
+        checkEqual(back.emojiFirst, first, "FEAT-004 legacy keys round-trip emojiFirst \(strategy)/\(first)")
+    }
+}
+
+func testSuggestionLayerMergeFEAT004() {
+    typealias O = SuggestionLayerOrder
+    let pools: [String: [String]] = [
+        "word": ["w1", "w2", "dup", "demoted"],
+        "domain": ["d1", "dup"],
+        "char": ["c1", "emoji1"],
+        "emoji": ["emoji1", "e2"],
+    ]
+    // 有降權：demoted 不出現；emoji 不過濾
+    let keepAll: (String) -> Bool = { $0 != "demoted" }
+    // emoji 放中間：word 之前的 domain 先出，emoji 在 word 與 char 之間
+    checkEqual(O.merge(order: ["domain", "emoji", "word", "char"], pools: pools, keep: keepAll, limit: 10),
+               ["d1", "dup", "emoji1", "e2", "w1", "w2", "c1"],
+               "FEAT-004 merge keeps emoji at its layer position and dedupes")
+    // emoji 在最後：文字先，emoji 最後，emoji1 只出現在 emoji 位置（不在 char 位置重複）
+    checkEqual(O.merge(order: ["word", "domain", "char", "emoji"], pools: pools, keep: keepAll, limit: 10),
+               ["w1", "w2", "dup", "d1", "c1", "emoji1", "e2"],
+               "FEAT-004 merge with emoji last matches the legacy general order")
+    // 上限 10
+    let many = (1...12).map { "t\($0)" }
+    checkEqual(O.merge(order: ["word"], pools: ["word": many], keep: { _ in true }, limit: 10).count, 10,
+               "FEAT-004 merge caps at the limit")
+}
+
+func testContextProfileLayerOrderDecodesOldFiles() {
+    // 舊語境檔沒有 suggestLayerOrder：必須仍可解碼，且欄位為 nil（沿用舊策略）
+    var p = ContextProfile(name: "測試", icon: "x", code: "ab")
+    p.suggestLayerOrder = ["char", "emoji", "domain", "word"]
+    guard let data = try? JSONEncoder().encode(p),
+          var obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { check(false, "FEAT-004 profile encodes"); return }
+    check((obj["suggestLayerOrder"] as? [String])?.count == 4, "FEAT-004 new profile writes the order")
+    let withKey = try? JSONDecoder().decode(ContextProfile.self, from: JSONSerialization.data(withJSONObject: obj))
+    checkEqual(withKey?.suggestLayerOrder, ["char", "emoji", "domain", "word"], "FEAT-004 profile round-trips the order")
+    obj.removeValue(forKey: "suggestLayerOrder")
+    guard let oldData = try? JSONSerialization.data(withJSONObject: obj),
+          let old = try? JSONDecoder().decode(ContextProfile.self, from: oldData)
+    else { check(false, "FEAT-004 old profile without the key still decodes"); return }
+    check(old.suggestLayerOrder == nil, "FEAT-004 old profile has no saved order")
+    checkEqual(old.code, "ab", "FEAT-004 old profile keeps its fields")
+}
+
+func testDefaultPresetKeysAreEmptyCodes() {
+    // 以空的字表與快捷碼檢查格式、保留碼與彼此不重複。真實字表的空碼驗證記錄在 stage1-implementation.md。
+    let keys = AIConfigValidation.defaultPresets.map { $0.key }
+    checkEqual(keys.count, 10, "defaultPresets has exactly 10 templates")
+    checkEqual(Set(keys).count, keys.count, "default preset keys are unique")
+    for k in keys {
+        checkEqual(AIConfigValidation.presetKeyStatus(k, cinCodes: [], shortcutCodes: [], otherCommandKeys: []),
+                   AIConfigValidation.CodeStatus.usable, "default key \(k) is a usable 4+ letter code")
+    }
+    check(!keys.contains("ig"), "the 2 letter default ig is replaced")
+}
+
+func testEndpointProblemRules() {
+    check(AIConfigValidation.endpointProblem(name: "", baseURL: "https://api.example.com/v1") != nil,
+          "empty endpoint name is rejected")
+    check(AIConfigValidation.endpointProblem(name: "  ", baseURL: "https://api.example.com/v1") != nil,
+          "blank endpoint name is rejected")
+    check(AIConfigValidation.endpointProblem(name: "x", baseURL: "not a url") != nil, "non-URL base is rejected")
+    check(AIConfigValidation.endpointProblem(name: "x", baseURL: "ftp://example.com/v1") != nil,
+          "ftp scheme is rejected")
+    check(AIConfigValidation.endpointProblem(name: "x", baseURL: "") != nil, "empty base URL is rejected")
+    check(AIConfigValidation.endpointProblem(name: "x", baseURL: "https://") != nil, "URL without host is rejected")
+    check(AIConfigValidation.endpointProblem(name: "openai-mini", baseURL: "https://api.example.com/v1") == nil,
+          "https endpoint is accepted")
+    check(AIConfigValidation.endpointProblem(name: "ollama", baseURL: "http://127.0.0.1:11434/v1") == nil,
+          "local http endpoint is accepted")
+}
+
+func testExtraJSONProblemRules() {
+    check(AIConfigValidation.extraJSONProblem("") == nil, "empty extra is valid")
+    check(AIConfigValidation.extraJSONProblem(#"{"reasoning_effort":"low"}"#) == nil,
+          "object with reasoning_effort is valid")
+    check(AIConfigValidation.extraJSONProblem("{}") == nil, "empty object is valid")
+    check(AIConfigValidation.extraJSONProblem("[]") != nil, "array is rejected")
+    check(AIConfigValidation.extraJSONProblem(#""x""#) != nil, "JSON string is rejected")
+    check(AIConfigValidation.extraJSONProblem(#"{"model":"x"}"#) != nil, "model key is rejected")
+    check(AIConfigValidation.extraJSONProblem(#"{"messages":[]}"#) != nil, "messages key is rejected")
+    check(AIConfigValidation.extraJSONProblem("{") != nil, "broken JSON is rejected")
+}
+
+func testSanitizeForExportRemovesPlaintextKeys() {
+    let commands: [String: Any] = [
+        "ig": ["type": "preset", "name": "IG 貼文", "prompt": "改寫：{clip}",
+               "ai": ["mode": "http", "apiKey": "sk-plain-secret",
+                      "keyAccount": "endpoint/openai", "baseURL": "https://api.example.com/v1"]],
+        "fy": ["type": "preset", "name": "英翻中", "prompt": "翻譯：{clip}"],
+        "ss": ["type": "text", "text": "hello"],
+    ]
+    let result = AIConfigValidation.sanitizeForExport(commands)
+    let ai = (result.commands["ig"] as? [String: Any])?["ai"] as? [String: Any]
+    check(ai != nil, "ai object survives sanitizing")
+    check(ai?["apiKey"] == nil, "plaintext ai.apiKey is removed from the export")
+    checkEqual(ai?["keyAccount"] as? String ?? "", "endpoint/openai", "keyAccount reference is kept")
+    checkEqual(ai?["baseURL"] as? String ?? "", "https://api.example.com/v1", "other ai fields are kept")
+    checkEqual(ai?["mode"] as? String ?? "", "http", "ai mode is kept")
+    checkEqual(result.removedPlaintextKeys, 1, "one plaintext key is counted")
+    checkEqual((result.commands["fy"] as? [String: Any])?["name"] as? String ?? "", "英翻中",
+               "entries without ai are unchanged")
+    checkEqual(result.commands.count, 3, "no command entry is dropped")
+    let original = ((commands["ig"] as? [String: Any])?["ai"] as? [String: Any])?["apiKey"]
+    check(original != nil, "input dictionary is not mutated")
+}
+
+func testSanitizeEndpointsRemovesPlaintextKey() {
+    let endpoints: [String: Any] = [
+        "openai": ["baseURL": "https://api.example.com/v1", "model": "gpt-5-mini",
+                   "apiKey": "sk-plain", "keyAccount": "endpoint/openai"],
+        "ollama": ["baseURL": "http://127.0.0.1:11434/v1"],
+    ]
+    let result = AIConfigValidation.sanitizeEndpointsForExport(endpoints)
+    let openai = result.endpoints["openai"] as? [String: Any]
+    check(openai?["apiKey"] == nil, "endpoint plaintext apiKey is removed")
+    checkEqual(openai?["keyAccount"] as? String ?? "", "endpoint/openai", "endpoint keyAccount is kept")
+    checkEqual(openai?["model"] as? String ?? "", "gpt-5-mini", "endpoint model is kept")
+    checkEqual(result.removedPlaintextKeys, 1, "one endpoint plaintext key is counted")
+}
+
+func testBundleProblemRules() {
+    let good: [String: Any] = ["version": 1, "commands": ["ig": ["type": "preset"]], "endpoints": [:]]
+    check(AIConfigValidation.bundleProblem(good) == nil, "version 1 bundle with object shapes is accepted")
+    let v2: [String: Any] = ["version": 2, "commands": [:], "endpoints": [:]]
+    check(AIConfigValidation.bundleProblem(v2) != nil, "version 2 bundle is rejected")
+    let noVersion: [String: Any] = ["commands": [:], "endpoints": [:]]
+    check(AIConfigValidation.bundleProblem(noVersion) != nil, "bundle without version is rejected")
+    let badEntry: [String: Any] = ["version": 1, "commands": ["x": "not an object"], "endpoints": [:]]
+    check(AIConfigValidation.bundleProblem(badEntry) != nil, "non-object command entry is rejected")
+    let badCommands: [String: Any] = ["version": 1, "commands": ["a", "b"], "endpoints": [:]]
+    check(AIConfigValidation.bundleProblem(badCommands) != nil, "commands array is rejected")
+    let badEndpoint: [String: Any] = ["version": 1, "commands": [:], "endpoints": ["e": 3]]
+    check(AIConfigValidation.bundleProblem(badEndpoint) != nil, "non-object endpoint entry is rejected")
+    let noEndpoints: [String: Any] = ["version": 1, "commands": [:]]
+    check(AIConfigValidation.bundleProblem(noEndpoints) != nil, "bundle without endpoints is rejected")
+}
+
+func testShellEntryCountAndDefaultPresets() {
+    let commands: [String: Any] = [
+        "ss": ["type": "shell", "run": "date"],
+        "auau": ["type": "text", "text": "x"],
+        "ls2": ["type": "shell", "run": "ls"],
+    ]
+    checkEqual(AIConfigValidation.shellEntryCount(commands), 2, "two shell entries are counted")
+    checkEqual(AIConfigValidation.shellEntryCount([:]), 0, "empty commands have no shell entries")
+
+    let presets = AIConfigValidation.defaultPresets
+    checkEqual(presets.count, 10, "defaultPresets has exactly 10 templates")
+    let keys = presets.map { $0.key }
+    checkEqual(Set(keys).count, keys.count, "default preset keys are unique")
+    check(presets.allSatisfy { AIConfigValidation.presetKeyProblem($0.key) == nil },
+          "every default preset key passes validation")
+    let names = Set(presets.map { $0.name })
+    check(["英翻中", "中翻英", "日翻中", "找詞釋義", "文言→白話", "公文書體", "三行摘要", "IG 貼文", "Threads 短文", "看程式碼"]
+          .allSatisfy { names.contains($0) }, "all 10 template names are present")
+    let ig = presets.first(where: { $0.name == "IG 貼文" })
+    checkEqual(ig?.key ?? "", "insg", "IG template uses the empty 4 letter key insg")
+    check((ig?.prompt ?? "").contains("{clip}") && (ig?.prompt ?? "").contains("{input}"),
+          "ig prompt has {clip} and {input} placeholders")
+}
+
+func testAIConfigReservedCopyMatchesRunner() {
+    checkEqual(AIConfigValidation.reservedCodes, CommaCommandRunner.reservedCodes,
+               "AIConfigValidation reserved codes match CommaCommandRunner")
+    checkEqual(AIConfigValidation.reservedPrefixes, CommaCommandRunner.reservedPrefixes,
+               "AIConfigValidation reserved prefixes match CommaCommandRunner")
+}
+
 // Run all tests
 print("Running YabomishIM tests...")
 testHarness()
@@ -740,5 +1347,34 @@ testLookupHistoryCap1000()
 testLookupHistoryPersistAcrossReopen()
 testCommaCommandLHandRH()
 testSameSoundSpaceSelectRecordsLookup()
+testPresetKeyUppercaseNormalized()
+testPresetNamedSDoesNotCaptureSP()
+testTextNamedTKeepsModeSwitch()
+testTextNamedProdExpandsExact()
+testCustomOverrideRuleIsNarrow()
+testMalformedCommandEntrySkipped()
+testMalformedEndpointEntrySkipped()
+testSkippedFileAndCaseDuplicates()
+testReservedWordsCoverBuiltinsAndModes()
+testBuildCLIArgvSubstitution()
+testCapForPromptLimit()
+testEndpointExtraMergesPerKey()
+testPresetKeyProblemRules()
+testEndpointProblemRules()
+testExtraJSONProblemRules()
+testSanitizeForExportRemovesPlaintextKeys()
+testSanitizeEndpointsRemovesPlaintextKey()
+testBundleProblemRules()
+testShellEntryCountAndDefaultPresets()
+testAIConfigReservedCopyMatchesRunner()
+testPresetKeyStatusStates()
+testShortcutCodeStatusStates()
+testCrossAreaConflictsBothDirections()
+testBundleKeyProblemsD4()
+testSuggestionLayerOrderFEAT004()
+testSuggestionLayerMergeFEAT004()
+testContextProfileLayerOrderDecodesOldFiles()
+testDefaultPresetKeysAreEmptyCodes()
+testFourLetterPresetDispatchesThroughEngine()
 print("\n\(passed) passed, \(failed) failed")
 exit(failed > 0 ? 1 : 0)

@@ -54,6 +54,17 @@ private let keyCodeToTone: [UInt16: String] = [
     22: "ˊ", 20: "ˇ", 21: "ˋ", 26: "˙",
 ]
 
+/// 跨執行緒共用的單一值，讀寫都在鎖內（URLSession 回呼、watchdog 與等待端之間使用）。
+private final class LockedBox<T> {
+    private let lock = NSLock()
+    private var stored: T
+    init(_ value: T) { stored = value }
+    var value: T {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); defer { lock.unlock() }; stored = newValue }
+    }
+}
+
 @objc(YabomishInputController)
 class YabomishInputController: IMKInputController {
 
@@ -1241,15 +1252,13 @@ extension YabomishInputController: InputEngineDelegate {
 
     /// `,,AI` 裸指令：開獨立浮動輸入窗（nonactivating，client 焦點不動），
     /// 可打中文/空白/任意輸入法內容；Enter 送出 → engineDidRequestLLM。
-    /// prefill 為 preset 樣板展開結果；{clip} 在這裡代換成剪貼簿全文。
+    /// prefill 為 preset 樣板展開結果。開窗當下讀一次剪貼簿快照，窗內 {clip} 與送出共用它。
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {
-        let clip = ClipboardProcessor.plainText() ?? ""
-        let hadPlaceholder = prefill.contains("{clip}")
-        let filled = prefill.replacingOccurrences(of: "{clip}", with: clip)
+        let clip = Self.clipboardSnapshot()
+        let filled = prefill.replacingOccurrences(of: "{clip}", with: clip.text)
         LLMPromptPanel.shared.show(prefill: filled) { [weak self] prompt in
-            // 已代換 {clip} 的 prompt 把剪貼簿當「已嵌入」傳下去：
-            // runAIHTTP 不附加、runAICLI 的模板 {clip} 用同一份快照。
-            self?.requestLLM(prompt, embeddedClip: hadPlaceholder ? clip : nil, ai: ai)
+            // 送出沿用開窗時的快照，窗內 {clip} 與 CLI 模板的 {clip} 是同一份，送出時不再讀剪貼簿。
+            self?.requestLLM(prompt, clip: clip, ai: ai)
         }
     }
 
@@ -1277,29 +1286,42 @@ extension YabomishInputController: InputEngineDelegate {
     }
 
     /// `,,AI<prompt>`（protocol 入口）：無樣板 → 剪貼簿只供 CLI 的 {clip} 佔位符。
+    /// 直送沒有輸入窗，剪貼簿在這次呼叫時讀一次。
     func engineDidRequestLLM(_ prompt: String) {
-        requestLLM(prompt, embeddedClip: nil, ai: nil)
+        requestLLM(prompt, clip: Self.clipboardSnapshot(), ai: nil)
     }
 
     /// 非同步呼叫 aiCommand 或 HTTP provider。完成時若當初觸發的 client
     /// 仍有效且代次未過期 → commit 到游標；否則寫入剪貼簿 + toast。
     /// 逾時 CLI 30s / HTTP 60s。
-    /// embeddedClip：preset 流程已在 engineDidOpenLLMPrompt 把 {clip} 代換進
-    /// prompt —— 傳入那份快照，CLI 模板的 {clip} 續用同一份；nil = 裸 ,,AI。
+    /// clip 是開窗（或直送）當下的剪貼簿快照，CLI 模板的 {clip} 用的就是它。
+    /// 送出時不再讀取剪貼簿。
     /// ⚠️ HTTP 一律不自動附加剪貼簿——{clip} 佔位符是唯一的剪貼簿入口，
     /// 避免裸 ,,AI 把剪貼簿全文送上第三方 API。
-    private func requestLLM(_ prompt: String, embeddedClip: String?, ai: CommaCommandRunner.PresetAI?) {
+    private func requestLLM(_ prompt: String, clip: (text: String, truncated: Bool),
+                            ai: CommaCommandRunner.PresetAI?) {
         llmGeneration += 1
         let gen = llmGeneration
         let client = engineClient   // weak 參考先取強引用快照
         DebugLog.log("requestLLM: gen=\(gen) prompt=\(prompt.prefix(40))")
-        showModeToast(YabomishPrefs.aiMode == "http" ? "AI 生成中…" : "fm 生成中…")
+        // 生成中提示依有效來源分流（與 runFM 相同），不看全域模式。
+        let mode = CommaCommandRunner.effectiveAI(ai)?.mode ?? YabomishPrefs.aiMode
+        var label = (mode == "http" || mode == "agent") ? "AI 生成中…" : "fm 生成中…"
+        if clip.truncated {
+            label += "（剪貼簿超過 \(ClipboardProcessor.promptClipLimit) 字，已截斷）"
+        }
+        showModeToast(label)
 
-        let clip = embeddedClip ?? (ClipboardProcessor.plainText() ?? "")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Self.runFM(prompt: prompt, clip: clip, ai: ai)
+            let result = Self.runFM(prompt: prompt, clip: clip.text, ai: ai) { msg in
+                DispatchQueue.main.async { self?.showModeToast(msg) }
+            }
             DispatchQueue.main.async {
-                guard let self = self else { return }
+                guard let self = self else {
+                    // controller 已釋放（例如切換輸入法）：結果仍放進剪貼簿，不靜默丟棄
+                    if case .success(let text) = result { Self.putOnClipboard(text) }
+                    return
+                }
                 let stale = self.llmGeneration != gen
                 if stale {
                     DebugLog.log("engineDidRequestLLM: stale gen (app 已切換)")
@@ -1313,8 +1335,7 @@ extension YabomishInputController: InputEngineDelegate {
                         let range = client.markedRange()
                         client.insertText(text, replacementRange: range)
                     } else {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(text, forType: .string)
+                        Self.putOnClipboard(text)
                         self.showModeToast("焦點已切換：LLM 結果已放入剪貼簿")
                     }
                 case .failure(let msg):
@@ -1325,36 +1346,31 @@ extension YabomishInputController: InputEngineDelegate {
         }
     }
 
-    private enum FMResult { case success(String), failure(String) }
-
-    /// PresetAI.endpoint → ai-endpoints.json 命名端點合併：逐欄位
-    /// preset 有值優先，否則用端點欄位；合併後各呼叫端仍有全域 fallback。
-    /// 端點查不到 → 維持原 ai。AIEndpoint 無 mode/command——cli 端點
-    /// 不支援，分流與 command 樣板僅吃 preset / 全域設定。
-    private static func effectiveAI(_ ai: CommaCommandRunner.PresetAI?) -> CommaCommandRunner.PresetAI? {
-        guard let ai, let name = ai.endpoint,
-              let ep = CommaCommandRunner.endpoints[name] else { return ai }
-        return CommaCommandRunner.PresetAI(
-            mode: ai.mode,
-            command: ai.command,
-            baseURL: ai.baseURL ?? ep.baseURL,
-            model: ai.model ?? ep.model,
-            apiKey: ai.apiKey,
-            endpoint: ai.endpoint,
-            keyAccount: ai.keyAccount ?? ep.keyAccount,
-            url: ai.url,
-            extra: ai.extra ?? ep.extra
-        )
+    /// 讀剪貼簿並截到 promptClipLimit 字元。開窗或直送時呼叫一次，之後不再讀取。
+    private static func clipboardSnapshot() -> (text: String, truncated: Bool) {
+        ClipboardProcessor.capForPrompt(ClipboardProcessor.plainText() ?? "",
+                                        limit: ClipboardProcessor.promptClipLimit)
     }
 
-    /// 依 aiMode 分流：cli = spawn aiCommand（可帶 {clip} 剪貼簿 argv）；
+    /// 把結果放進剪貼簿：焦點已離開或 controller 已釋放時的出口。
+    private static func putOnClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    private enum FMResult { case success(String), failure(String) }
+
+    /// 依有效 aiMode 分流：agent → runAIAgent；http → runAIHTTP；其餘（cli）→ runAICLI。
+    /// cli = spawn aiCommand（可帶 {clip} 剪貼簿 argv）；
     /// http = POST aiBaseURL（只送 prompt——剪貼簿經 {clip} 佔位符已內嵌）。
+    /// notify 只用於非致命提示（例如進階參數 JSON 無效），在背景執行緒呼叫，由呼叫端轉到主執行緒。
     private static func runFM(prompt: String, clip: String,
-                              ai: CommaCommandRunner.PresetAI?) -> FMResult {
-        let effective = effectiveAI(ai)
+                              ai: CommaCommandRunner.PresetAI?,
+                              notify: (String) -> Void) -> FMResult {
+        let effective = CommaCommandRunner.effectiveAI(ai)
         let mode = effective?.mode ?? YabomishPrefs.aiMode
         if mode == "agent" { return runAIAgent(prompt: prompt, ai: effective) }
-        if mode == "http" { return runAIHTTP(prompt: prompt, ai: effective) }
+        if mode == "http" { return runAIHTTP(prompt: prompt, ai: effective, notify: notify) }
         return runAICLI(prompt: prompt, clip: clip, ai: effective)
     }
 
@@ -1378,7 +1394,8 @@ extension YabomishInputController: InputEngineDelegate {
     /// codex_responses/anthropic_messages 第二期。
     /// ⚠️ 剪貼簿絕不進 HTTP body：{clip} 只由 prompt 層的佔位符代換，
     /// 使用者在浮動窗親眼看過才送。
-    private static func runAIHTTP(prompt: String, ai: CommaCommandRunner.PresetAI?) -> FMResult {
+    private static func runAIHTTP(prompt: String, ai: CommaCommandRunner.PresetAI?,
+                                  notify: (String) -> Void) -> FMResult {
         // api_mode 目前只實作 chat_completions；其他 mode 寫死送錯 shape 會
         // 靜默 4xx——先回「尚未支援」比 debug HTTP dump 友善。
         guard YabomishPrefs.aiAPIMode == "chat_completions" else {
@@ -1399,13 +1416,17 @@ extension YabomishInputController: InputEngineDelegate {
         ]
         let model = ai?.model ?? YabomishPrefs.aiModel
         if !model.isEmpty { body["model"] = model }
-        // 進階參數：preset.extra（經 effectiveAI 合併 endpoint）> 全域 aiExtra。
-        // 保留鍵 model/messages 不許覆寫——extra 只補 effort/reasoning/thinking 之類。
+        // 進階參數（逐鍵合併）：全域 aiExtra 最底層 < 端點 extra < preset extra（同鍵覆寫）。
+        // 端點與 preset 的合併已在 effectiveAI 完成。保留鍵 model/messages 不許覆寫，
+        // extra 只補 effort/reasoning/thinking 之類。全域 aiExtra 格式錯誤時仍送出請求，只提示並略過。
         var extras: [String: CommaCommandRunner.JSONValue] = [:]
-        if !YabomishPrefs.aiExtra.isEmpty,
-           let d = YabomishPrefs.aiExtra.data(using: .utf8),
-           let g = try? JSONDecoder().decode([String: CommaCommandRunner.JSONValue].self, from: d) {
-            extras = g
+        if !YabomishPrefs.aiExtra.isEmpty {
+            if let d = YabomishPrefs.aiExtra.data(using: .utf8),
+               let g = try? JSONDecoder().decode([String: CommaCommandRunner.JSONValue].self, from: d) {
+                extras = g
+            } else {
+                notify("進階參數（JSON）格式錯誤，已略過")
+            }
         }
         if let p = ai?.extra { for (k, v) in p { extras[k] = v } }
         for (k, v) in extras where k != "model" && k != "messages" {
@@ -1441,14 +1462,15 @@ extension YabomishInputController: InputEngineDelegate {
         req.httpBody = bodyData
 
         let sem = DispatchSemaphore(value: 0)
-        var result: FMResult = .failure("無回應")
+        // 回呼在 URLSession 的執行緒寫入結果。逾時後回呼仍可能晚到，所以結果放在鎖內的 box。
+        let outcome = LockedBox<FMResult>(.failure("無回應"))
         URLSession.shared.dataTask(with: req) { data, resp, error in
             defer { sem.signal() }
-            if let error { result = .failure("HTTP 失敗：\(error.localizedDescription)"); return }
-            guard let http = resp as? HTTPURLResponse else { result = .failure("非 HTTP 回應"); return }
+            if let error { outcome.value = .failure("HTTP 失敗：\(error.localizedDescription)"); return }
+            guard let http = resp as? HTTPURLResponse else { outcome.value = .failure("非 HTTP 回應"); return }
             guard http.statusCode == 200, let data else {
                 let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                result = .failure("HTTP \(http.statusCode)：\(msg.prefix(120))")
+                outcome.value = .failure("HTTP \(http.statusCode)：\(msg.prefix(120))")
                 return
             }
             // OpenAI chat completions: choices[0].message.content
@@ -1456,11 +1478,12 @@ extension YabomishInputController: InputEngineDelegate {
                   let choices = json["choices"] as? [[String: Any]],
                   let msg = choices.first?["message"] as? [String: Any],
                   let text = msg["content"] as? String, !text.isEmpty
-            else { result = .failure("回應格式非 chat.completions"); return }
-            result = .success(text)
+            else { outcome.value = .failure("回應格式非 chat.completions"); return }
+            outcome.value = .success(text)
         }.resume()
-        _ = sem.wait(timeout: .now() + 60)
-        return result
+        // 逾時後不再讀 box：晚到的回呼只會寫進沒有人讀的值
+        guard sem.wait(timeout: .now() + 60) == .success else { return .failure("逾時（60s）") }
+        return outcome.value
     }
 
     /// 同步執行 `aiCommand` 樣板（預設 `/usr/bin/fm respond {prompt}`），
@@ -1475,12 +1498,8 @@ extension YabomishInputController: InputEngineDelegate {
         // command 樣板：preset.command 優先，否則全域 aiCommand。
         // 端點合併已在 runFM 的 effectiveAI 完成；AIEndpoint 無 command 欄
         // ——cli 端點不支援，不會從 ai-endpoints.json 補樣板。
-        let tmpl = (ai?.command ?? YabomishPrefs.aiCommand).trimmingCharacters(in: .whitespaces)
-        var argv = tmpl.split(separator: " ").map {
-            $0.replacingOccurrences(of: "{prompt}", with: prompt)
-              .replacingOccurrences(of: "{clip}", with: clip)
-        }
-        if !tmpl.contains("{prompt}") { argv.append(prompt) }
+        let tmpl = ai?.command ?? YabomishPrefs.aiCommand
+        let argv = CommaCommandRunner.buildCLIArgv(template: tmpl, prompt: prompt, clip: clip)
         guard let exec = argv.first, !exec.isEmpty else {
             return .failure("aiCommand 為空")
         }
@@ -1502,8 +1521,19 @@ extension YabomishInputController: InputEngineDelegate {
         do { try p.run() } catch {
             return .failure("fm 啟動失敗：\(error.localizedDescription)")
         }
-        // Watchdog：30 秒未完成即終止。fm 內部也有等待上限，雙保險。
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30) { p.terminate() }
+        // Watchdog：30 秒仍在執行 → SIGTERM；再過 2 秒仍未結束 → SIGKILL。
+        // 只有 watchdog 設定的旗標才算逾時：子程序自行結束或被其他訊號終止，不會誤報，
+        // 已結束的程序也不會再收到 SIGTERM。
+        let timedOut = LockedBox(false)
+        let watchdog = DispatchWorkItem {
+            guard p.isRunning else { return }
+            timedOut.value = true
+            p.terminate()
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                if p.isRunning { kill(p.processIdentifier, SIGKILL) }
+            }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: watchdog)
         // 兩條 pipe 各開一條 drain 執行緒：先 waitUntilExit 再讀會在
         // 輸出 >64KB（pipe buffer）時 deadlock——child 卡在 write 永不 exit。
         var outData = Data(); var errData = Data()
@@ -1517,13 +1547,13 @@ extension YabomishInputController: InputEngineDelegate {
             errData = err.fileHandleForReading.readDataToEndOfFile(); drain.leave()
         }
         p.waitUntilExit()
+        watchdog.cancel()
         drain.wait()
         let stdout = String(data: outData, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let stderr = String(data: errData, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // 被 watchdog terminate → uncaughtSignal（SIGTERM）；視為逾時。
-        if p.terminationReason == .uncaughtSignal { return .failure("逾時（30s）") }
+        if timedOut.value { return .failure("逾時（30s）") }
         guard p.terminationStatus == 0 else {
             // fm 常見錯誤：license 未同意、模型未就緒、裝置不支援 → 把 stderr 給使用者
             let detail = stderr.isEmpty ? "exit \(p.terminationStatus)" : stderr

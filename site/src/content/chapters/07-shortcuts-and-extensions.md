@@ -11,7 +11,7 @@ Yabomish 提供兩套自訂機制——**快捷碼**與**擴充表**，讓你把
 
 ### 什麼是快捷碼？
 
-嘸蝦米字表中，並非所有 2～4 碼的組合都有對應的字。這些「空碼」可以拿來綁定你自訂的文字，稱為**快捷碼**。
+嘸蝦米字表中，並非所有 4 碼的組合都有對應的字。這些「空碼」可以拿來綁定你自訂的文字，稱為**快捷碼**。
 
 打碼 → 空白鍵送出，就像打一般的字一樣，只是送出的是你預先設定的整段內容。
 
@@ -31,9 +31,9 @@ Yabomish 提供兩套自訂機制——**快捷碼**與**擴充表**，讓你把
 
 快捷碼在設定程式（YabomishPrefs.app）的「**快捷碼**」分頁中管理：
 
-1. **新增**：輸入 2～4 碼的編碼與對應內容，按下「加入」。系統會自動檢查該碼是否已被字表佔用，若衝突會提示你換一個碼。
+1. **新增**：輸入 4 碼的編碼與對應內容，按下「加入」。系統會自動檢查該碼是否已被字表、其他快捷碼或一鍵指令佔用，若衝突會提示你換一個碼。
 2. **搜尋與刪除**：列表上方有搜尋欄，可快速找到並刪除不需要的快捷碼。
-3. **匯入匯出**：支援 tab-separated 的 `.txt` 檔案，方便備份或與他人分享。匯入時會自動驗證每筆編碼的長度（2–4 碼）並檢查是否與字表衝突，不合法的碼會被略過，匯入完成後顯示結果摘要。
+3. **匯入匯出**：支援 tab-separated 的 `.txt` 檔案，方便備份或與他人分享。匯入時會自動驗證每筆編碼是否為 4 碼，並檢查是否與字表或一鍵指令衝突，不合法的碼會被略過，匯入完成後顯示結果摘要。
 
 匯入匯出的檔案格式為每行一筆，編碼與內容之間以 Tab 分隔：
 
@@ -131,7 +131,7 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
   "ss":   { "type": "shell", "run": "screencapture -x ~/Desktop/shot-$(date +%s).png" },
   "saf":  { "type": "open",  "app": "Safari" },
   "ask":  { "type": "hermes", "send": "幫我總結這篇", "url": "http://127.0.0.1:8765/ask" },
-  "ig":   { "type": "preset", "name": "IG 貼文", "prompt": "把以下改寫成 IG 貼文：\n{clip}\n要求：{input}" }
+  "insg": { "type": "preset", "name": "IG 貼文", "prompt": "把以下改寫成 IG 貼文：\n{clip}\n要求：{input}" }
 }
 ```
 
@@ -141,9 +141,9 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 | `shell` | 非同步執行 shell 指令（5 秒逾時） | 僅 macOS |
 | `open` | 開啟或切換到指定 app | 僅 macOS |
 | `hermes` | 把 `send` 字串 POST 到本機 agent，回覆插入游標處 | macOS（輸入法）／iOS（容器 App 內） |
-| `preset` | 預設 AI prompt——key 即指令（`,,IG`／`,,IG〈補打〉` 直接啟用）；`,,PR` 開浮動選單瀏覽 | 僅 macOS |
+| `preset` | 預設 AI prompt，key 即指令（`,,INSG`／`,,INSG〈補打〉` 直接啟用）；`,,PR` 開浮動選單瀏覽 | 僅 macOS |
 
-輸入 `,,auau` 空白即觸發；`,,RL` 重載字表時會一併重載此檔。內建指令優先於自訂指令。
+輸入 `,,auau` 空白即觸發；`,,RL` 重載字表時會一併重載此檔。內建指令與模式碼優先於自訂條目；`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin` 開頭永遠由內建處理。
 
 ### Hermes 型別與安全邊界
 
@@ -159,17 +159,17 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 
 `preset` 是「一個碼綁一段 prompt 樣板」的 AI 快捷方式——key 本身就是指令：
 
-- `,,IG` 直接啟用該 preset；`,,IG〈補打〉` 把碼後殘餘字代入樣板的 `{input}`。
+- `,,INSG` 直接啟用該 preset；`,,INSG〈補打〉` 把碼後殘餘字代入樣板的 `{input}`。
 - `,,PR` 開浮動選單瀏覽全部 preset（↑↓ 移動、1-9/0 直選、Enter 確認、Esc 取消）；`,,PR〈碼〉` 亦可前綴啟用，打不存在的碼會 toast 後自動開選單。
 - 樣板 `{clip}` = 送出當下的剪貼簿全文、`{input}` = 補打內容。選中後進 `,,AI` 浮動窗，可再編輯才送出。
-- 比對為**最長前綴**且**內建指令優先**：preset key 以 `ai`/`pr`/`p`/`v`/`c`/`to`/`zh`/`pys` 等內建碼開頭會被吃掉，命名請避開；key 建議全小寫（比對時輸入會轉小寫）。
+- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin` 開頭的 key 會被存檔擋下。觸發碼須為 4 至 16 個小寫英文字母，規則見[第 8.11 節](/yabomish/chapters/08-preferences)。
 - **每個 preset 可以綁專屬 AI 來源**（設定 → AI → 一鍵指令，每列「AI 來源」下拉）：跟隨預設／Apple Intelligence（內建）／本機服務（Ollama `:11434`、LM Studio `:1234`，自動偵測）／雲端（跟隨 API 連線設定）／已存端點／pi agent（本機）。commands.json 對應欄位為 `"ai": { "mode", "command", "baseURL", "model", "apiKey", "endpoint", "keyAccount", "url", "extra" }`，缺的欄位回落全域設定。
-- 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 10 組內建範本：fy／en／jp 三語互譯、wd 找詞釋義、zw 文言→白話、gw 公文書體、sm 三行摘要、ig／th 社群、code 看程式碼。
-- **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型／API key），存進 `ai-endpoints.json`；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。操作：「從服務商目錄新增…」直接長出一列端點；每列「套用為連線」原子搬移 URL/model/key（無 key 的端點會清掉預設連線的 key，避免 stale 雲端 key 外洩）；「存為端點…」把當前預設連線複製成命名端點。
+- 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 10 組內建範本：fany 英翻中、zhen 中翻英、jpzh 日翻中、defn 找詞釋義、wenb 文言→白話、gwen 公文書體、summ 三行摘要、insg IG 貼文、thrd Threads 短文、code 看程式碼。
+- **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型），存進 `ai-endpoints.json`；API key 存鑰匙圈（見下一點）；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。操作：「從服務商目錄新增…」直接長出一列端點；每列「套用為連線」原子搬移 URL/model/key（無 key 的端點會清掉預設連線的 key，避免 stale 雲端 key 外洩）；「存為端點…」把當前預設連線複製成命名端點。
 - **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不落檔；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」——那個對話是系統的信任證明。
 - **風險提醒**：`,,AI`／一鍵指令送出的 prompt 與 `{clip}` 剪貼簿內容會經過 AI 服務商伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字建議綁 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。文字場景建議平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
 - **進階參數（extra）**：API 連線的「進階參數」欄與 preset/endpoint 的 `"extra"` dict 會原樣灌進 chat.completions body——各家 effort/reasoning/thinking 欄位自行對應（OpenAI `"reasoning_effort"`、Anthropic `"thinking"`）；`model`／`messages` 保留鍵不給覆寫。
-- **設定包**：AI 分頁底部可「匯出／匯入設定包」——commands.json＋ai-endpoints.json＋AI 連線存一個 JSON 備份；API key 在鑰匙圈不隨檔走，匯入後到各端點補 key 即可。
+- **設定包**：AI 分頁底部可「匯出／匯入設定包」：commands.json＋ai-endpoints.json＋AI 連線存一個 JSON 備份；API key 在鑰匙圈不隨檔走，匯入後到各端點補 key 即可。匯入時若有不合規的觸發碼或與快捷碼同碼，整包不寫入，並列出最多 5 個問題鍵。
 
 `,,AI` 本身也可單獨用：
 

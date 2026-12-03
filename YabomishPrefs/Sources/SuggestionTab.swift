@@ -143,27 +143,22 @@ struct SuggestionTab: View {
     // MARK: - Load / Apply / Reset
 
     private func loadOrder() {
-        let strategy = store.suggestStrategy
+        // FEAT-004：有合法的已保存完整順序就用它，否則由舊策略與 emojiFirst 推導（與 IM 端相同）
+        let order = SuggestionLayerOrder.resolve(saved: store.suggestLayerOrder,
+                                                 strategy: store.suggestStrategy,
+                                                 emojiFirst: store.emojiFirst)
         let lookup = Dictionary(uniqueKeysWithValues: allLayers.map { ($0.id, $0) })
-        var order: [String]
-        switch strategy {
-        case "domain": order = ["domain", "word", "char"]
-        case "char":   order = ["char", "word", "domain"]
-        default:       order = ["word", "domain", "char"]
-        }
-        order.insert("emoji", at: store.emojiFirst ? 0 : order.count)
         layerOrder = order.compactMap { lookup[$0] }
     }
 
     private func saveStrategy() {
         let ids = layerOrder.map(\.id)
-        // Emoji 只有「最前／其餘」兩種位置：非首位一律視為文字聯想優先
-        store.emojiFirst = ids.first == "emoji"
-        switch ids.first(where: { $0 != "emoji" }) {
-        case "domain": store.suggestStrategy = "domain"
-        case "char":   store.suggestStrategy = "char"
-        default:       store.suggestStrategy = "general"
-        }
+        // 舊鍵照常寫入，讓舊版 IM 仍有合理的策略與 emoji 位置。
+        // 順序：先寫舊策略（setter 會清掉已保存的完整順序），再寫完整順序。
+        let legacy = SuggestionLayerOrder.legacyKeys(for: ids)
+        store.suggestStrategy = legacy.strategy
+        store.emojiFirst = legacy.emojiFirst
+        store.suggestLayerOrder = ids
     }
 
     private func resetDefaults() {
@@ -172,6 +167,7 @@ struct SuggestionTab: View {
         store.charSuggest = true
         store.emojiSuggest = true
         store.emojiFirst = true
+        store.suggestLayerOrder = []   // 清掉完整順序，回到預設推導
         store.regionVariant = "tw"
         // #28：重置也要寫回 defaults — [] 即 catalog 預設序（詞庫頁載入時以 catalog 為準）
         store.domainOrder = []

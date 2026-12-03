@@ -29,6 +29,9 @@ struct YabomishPrefs {
         var spaceThumbHint = false
         var spaceThumbHintOpacity: CGFloat = 0.35
         var spaceThumbHintSize: CGFloat = 8.0
+        var spaceThumbHintMode = "cursor"         // cursor = 僅隨游標模式顯示；always = 固定模式也顯示
+        var spaceThumbHintLeftColor = "#FF9500"   // 左手拇指（左下點），預設 systemOrange
+        var spaceThumbHintRightColor = "#32ADE6"  // 右手拇指（右下點），預設 systemTeal
         var aiCommand = "/usr/bin/fm respond {prompt}"
         var aiMode = "cli"                    // cli = spawn aiCommand；http = POST aiBaseURL
         var aiBaseURL = "http://127.0.0.1:11434/v1"
@@ -101,6 +104,9 @@ struct YabomishPrefs {
         s.spaceThumbHint = defaults.object(forKey: "spaceThumbHint") as? Bool ?? false
         s.spaceThumbHintOpacity = CGFloat(defaults.object(forKey: "spaceThumbHintOpacity") as? Double ?? 0.35)
         s.spaceThumbHintSize = CGFloat(defaults.object(forKey: "spaceThumbHintSize") as? Double ?? 8.0)
+        s.spaceThumbHintMode = defaults.string(forKey: "spaceThumbHintMode") ?? "cursor"
+        s.spaceThumbHintLeftColor = defaults.string(forKey: "spaceThumbHintLeftColor") ?? "#FF9500"
+        s.spaceThumbHintRightColor = defaults.string(forKey: "spaceThumbHintRightColor") ?? "#32ADE6"
         s.aiCommand = defaults.string(forKey: "aiCommand") ?? "/usr/bin/fm respond {prompt}"
         s.aiMode = defaults.string(forKey: "aiMode") ?? "cli"
         s.aiBaseURL = defaults.string(forKey: "aiBaseURL") ?? "http://127.0.0.1:11434/v1"
@@ -287,6 +293,42 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(Double(newValue), forKey: "spaceThumbHintSize")
+            refreshSnapshot()
+        }
+    }
+
+    /// 拇指提示顯示時機：「cursor」僅隨游標模式（預設）；「always」固定模式也顯示
+    static var spaceThumbHintMode: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.spaceThumbHintMode
+        }
+        set {
+            defaults.set(newValue, forKey: "spaceThumbHintMode")
+            refreshSnapshot()
+        }
+    }
+
+    /// 左手拇指提示色（左下點），"#RRGGBB"
+    static var spaceThumbHintLeftColor: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.spaceThumbHintLeftColor
+        }
+        set {
+            defaults.set(newValue, forKey: "spaceThumbHintLeftColor")
+            refreshSnapshot()
+        }
+    }
+
+    /// 右手拇指提示色（右下點），"#RRGGBB"
+    static var spaceThumbHintRightColor: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.spaceThumbHintRightColor
+        }
+        set {
+            defaults.set(newValue, forKey: "spaceThumbHintRightColor")
             refreshSnapshot()
         }
     }
@@ -528,7 +570,7 @@ struct YabomishPrefs {
                 "emojiSuggest", "emojiFirst", "suggestPreselect", "corpusVariant", "shiftDigitOutput",
                 "englishToggleKey", "allowSecureInput", "englishSuggest", "visualEffects",
                 "punctuationPairing", "debugMode", "highContrast", "syncFolder", "currentContext",
-                "domainOrder"
+                "domainOrder", "suggestLayerOrder"
             ]
             for key in knownKeys {
                 if defaults.object(forKey: key) == nil, let value = _standard.object(forKey: key) {
@@ -588,6 +630,7 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(newValue, forKey: "suggestStrategy")
+            defaults.removeObject(forKey: "suggestLayerOrder")   // 舊策略改寫後，完整順序失效（FEAT-004）
             refreshSnapshot()
         }
     }
@@ -649,6 +692,16 @@ struct YabomishPrefs {
         set {
             defaults.set(newValue, forKey: "emojiFirst")
             refreshSnapshot()
+        }
+    }
+
+    /// 完整聯想層順序（FEAT-004）。字串陣列，四個層 id（word／domain／char／emoji）各一次。
+    /// 空陣列或沒有這個鍵時，沿用 suggestStrategy 與 emojiFirst 推導（見 SuggestionLayerOrder）。
+    static var suggestLayerOrder: [String] {
+        get { defaults.stringArray(forKey: "suggestLayerOrder") ?? [] }
+        set {
+            if newValue.isEmpty { defaults.removeObject(forKey: "suggestLayerOrder") }
+            else { defaults.set(newValue, forKey: "suggestLayerOrder") }
         }
     }
 
@@ -807,6 +860,12 @@ struct YabomishPrefs {
         // refreshSnapshot，跨行程觀察端也可能讀到只套了一半的 profile。
         defaults.set(profile.suggestEnabled, forKey: "suggestEnabled")
         defaults.set(profile.suggestStrategy, forKey: "suggestStrategy")
+        // 語境保存的完整順序（FEAT-004）。舊語境沒有這個欄位：清掉鍵，改由舊策略推導，行為與以前相同。
+        if let order = profile.suggestLayerOrder, !order.isEmpty {
+            defaults.set(order, forKey: "suggestLayerOrder")
+        } else {
+            defaults.removeObject(forKey: "suggestLayerOrder")
+        }
         defaults.set(profile.charSuggest, forKey: "charSuggest")
         defaults.set(profile.wordCorpus, forKey: "wordCorpus")
         defaults.set(profile.regionVariant, forKey: "regionVariant")

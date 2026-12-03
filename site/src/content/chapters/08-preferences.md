@@ -208,12 +208,12 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 ### 新增快捷碼
 
-1. 在「編碼」欄輸入 2～4 個字母
+1. 在「編碼」欄輸入 4 個字母
 2. 在「內容」欄輸入要送出的文字（支援 `\n` 換行）
 3. 按下「加入」
 
 系統會**自動檢查**：
-- 編碼長度是否在 2～4 碼範圍內（不足或超過會提示）
+- 編碼是否為 4 碼（不足或超過會提示）
 - 該碼是否已被嘸蝦米字表佔用（衝突時提示更換）
 - 該碼是否已有快捷碼（重複時提示將覆蓋）
 
@@ -225,7 +225,7 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 ### 匯入匯出
 
-支援 tab-separated 的 `.txt` 檔案格式，`#` 開頭為註解行（可用來分類），方便備份、還原或與他人分享。匯入時會自動驗證每筆編碼的長度（2–4 碼）並檢查字表衝突，不合法的碼會被略過，完成後顯示匯入結果摘要（新增、覆蓋、略過筆數）。
+支援 tab-separated 的 `.txt` 檔案格式，`#` 開頭為註解行（可用來分類），方便備份、還原或與他人分享。匯入時會自動驗證每筆編碼是否為 4 碼，並檢查字表與一鍵指令衝突，不合法的碼會被略過，完成後顯示匯入結果摘要（新增、覆蓋、略過筆數）。
 
 ### 空碼統計
 
@@ -308,14 +308,15 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 ## 8.11 AI
 
-`,,AI` 與 preset（`,,IG`／`,,PR`）共用的後端設定，切換即時生效：
+`,,AI` 與一鍵指令（`,,INSG`／`,,PR`）共用的後端設定，切換即時生效：
 
 | 設定 | 說明 |
 |------|------|
-| **模式** | `CLI 指令` / `HTTP Provider` 二擇一 |
-| **CLI 指令樣板**（`aiCommand`） | argv 以空白切：第一欄可執行檔、`{prompt}` 整欄替換、`{clip}` 代剪貼簿；沒寫 `{prompt}` 自動加在最後一欄。預設 `/usr/bin/fm respond {prompt}`（macOS 27+ Apple Intelligence，本機、免 key）；可換 ollama／llama.cpp／claude 等任何「接 prompt、吐 stdout」的 CLI |
-| **HTTP Provider** | OpenAI Chat Completions 相容端點。Provider 下拉從 models.dev catalog 帶 base URL＋模型清單（含 OpenAI/Anthropic/Google/OpenRouter/ollama-cloud 等），自訂端點直接填 base URL（如 `fm serve` → `http://127.0.0.1:11434/v1`）。`aiBaseURL`/`aiModel`/`aiAPIKey` 三欄，API key 存本機 plist、GUI 遮蔽顯示；逾時 60 秒 |
-| **Preset 編輯器** | commands.json `type:"preset"` 條目的 GUI：key=指令碼、name=顯示名、prompt 樣板（`{clip}`/`{input}` 佔位符）。儲存即時生效，不需 `,,RL` |
+| **模式** | `本機指令` 或 `API 端點`，二擇一。一鍵指令可另選自己的 AI 來源 |
+| **本機指令樣板**（`aiCommand`） | argv 以空白切：第一欄是可執行檔，`{prompt}` 整欄替換，`{clip}` 代入剪貼簿。預設 `/usr/bin/fm respond {prompt}`（macOS 27 以上的 Apple Intelligence，在本機執行、免 key）。可換成任何「收 prompt、吐 stdout」的 CLI。逾時 30 秒 |
+| **API 連線**（`aiBaseURL`／`aiModel`） | OpenAI Chat Completions 相容端點。設定精靈與服務商目錄從 models.dev 帶入網址與模型，也可自填，例如 `http://127.0.0.1:11434/v1`。API key 存 macOS 鑰匙圈，GUI 遮蔽顯示。逾時 60 秒 |
+| **已存端點** | 常用的網址、模型與 key 組合。一鍵指令可用「端點：〈名稱〉」參照，改一次全部生效 |
+| **一鍵指令** | commands.json `type:"preset"` 條目的編輯器：觸發碼（4 至 16 個小寫字母，規則見[第 7.4 節](/yabomish/chapters/07-shortcuts-and-extensions)）、名稱、prompt 樣板（`{clip}`／`{input}` 佔位符）、AI 來源。每列即時檢查觸發碼，有錯誤就不儲存 |
 
 用法詳見[第七章 7.4](/yabomish/chapters/07-shortcuts-and-extensions)。
 

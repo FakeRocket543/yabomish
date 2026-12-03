@@ -114,10 +114,10 @@ final class UserSnippets {
     /// 3. commands.json text entries (already synced cross-platform).
     private func commandSnippets() -> [String: String] {
         let path = AppConstants.sharedDir + "/commands.json"
-        guard let data = FileManager.default.contents(atPath: path),
-              let dict = try? JSONDecoder().decode([String: CommaCommandRunner.Command].self, from: data)
-        else { return [:] }
-        return dict.compactMapValues { $0.type == "text" ? $0.text : nil }
+        guard let data = FileManager.default.contents(atPath: path) else { return [:] }
+        // 與 CommaCommandRunner 共用逐條解碼：單一壞條目不影響其他 snippet
+        let commands = CommaCommandRunner.decodeCommands(data).commands
+        return commands.compactMapValues { $0.type == "text" ? $0.text : nil }
     }
 
     /// 4. User's own snippets file.

@@ -20,7 +20,7 @@ struct ShortcutTab: View {
     @State private var content = ""
     @State private var shortcuts: [(code: String, content: String)] = []
     @State private var search = ""
-    @State private var codeStatus: CodeStatus = .empty
+    @State private var codeStatus: AIConfigValidation.CodeStatus?
     @State private var freeCount = 0
     #if !MINIMAL
     @State private var corpusQuery = ""
@@ -28,12 +28,8 @@ struct ShortcutTab: View {
     #endif
     @State private var importAlert: String?
 
-    enum CodeStatus {
-        case empty, tooShort, tooLong, available
-        case existsInCIN(String), existsInShortcuts(String)
-    }
-
-    private static var cinCodes: Set<String>?
+    /// 字表編碼快取，依檔案路徑與修改時間失效（匯入新字表後自動重讀）。
+    private static var cinCache: (path: String, mtime: Date, codes: Set<String>?)?
     private static let dir: String = {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return appSupport.appendingPathComponent("Yabomish/tables").path + "/"
@@ -145,21 +141,58 @@ struct ShortcutTab: View {
             HStack {
                 Spacer()
                 Button("＋ 新增") { addShortcut() }
-                    .disabled(code.count < 2 || code.count > 4 || content.isEmpty)
+                    .disabled(!canAddShortcut)
             }
         }
     }
 
+    /// 編碼正規化：與 validateCode、addShortcut 共用，避免按鈕與實際新增的判斷不一致。
+    private var normalizedCode: String {
+        code.lowercased().trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 可否新增：碼通過 AIConfigValidation.shortcutCodeStatus（4 碼、不在字表、不與一鍵指令同碼）且內容非空。
+    private var canAddShortcut: Bool {
+        let hasContent = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return hasContent && !shortcutStatus(for: normalizedCode).blocksSave
+    }
+
+    /// 單一快捷碼的狀態。validateCode、addShortcut、canAddShortcut 共用，避免按鈕與實際新增的判斷不一致。
+    private func shortcutStatus(for c: String) -> AIConfigValidation.CodeStatus {
+        AIConfigValidation.shortcutCodeStatus(
+            c,
+            cinCodes: Self.cinCodesIfAvailable(),
+            commandKeys: Self.commandKeysOnDisk(),
+            existingShortcut: shortcuts.contains { $0.code == c })
+    }
+
     @ViewBuilder
     private var statusView: some View {
-        switch codeStatus {
-        case .empty: EmptyView()
-        case .tooShort: Text("至少 2 碼").foregroundStyle(.secondary).font(Typo.caption)
-        case .tooLong: Text("最多 4 碼").foregroundStyle(.secondary).font(Typo.caption)
-        case .available: Text("✓ 可用").foregroundStyle(Typo.success).font(Typo.caption)
-        case .existsInCIN(let s): Text("字表已有：\(s)").foregroundStyle(Typo.warning).font(Typo.caption)
-        case .existsInShortcuts(let s): Text("已有快捷碼，將覆蓋：\(s)").foregroundStyle(Typo.warning).font(Typo.caption)
+        if let status = codeStatus {
+            if let msg = status.message(code: normalizedCode, maxLength: 4) {
+                Text(msg)
+                    .foregroundStyle(status.blocksSave ? Typo.error : Typo.warning)
+                    .font(Typo.caption)
+            } else {
+                Text("✓ 可用（空碼）").foregroundStyle(Typo.success).font(Typo.caption)
+            }
         }
+    }
+
+    /// 載入時的衝突提示：快捷碼與一鍵指令同碼，或快捷碼本身落在字表中（手動編輯檔案造成）。
+    private var conflictNote: String? {
+        let codes = Set(shortcuts.map(\.code))
+        var lines: [String] = []
+        // 既有的短碼（不足 4 碼或含非字母）只標示，不自動刪除
+        let badFormat = codes.filter { AIConfigValidation.formatStatus($0, length: AIConfigValidation.shortcutCodeLength) != nil }
+        if !badFormat.isEmpty { lines.append("不符 4 碼規則（請修正或刪除，未自動刪除）：\(badFormat.sorted().joined(separator: "、"))") }
+        let cmd = AIConfigValidation.crossAreaConflicts(shortcutCodes: codes, commandKeys: Self.commandKeysOnDisk())
+        if !cmd.isEmpty { lines.append("與一鍵指令同碼（指令與快捷碼只能擇一）：\(cmd.joined(separator: "、"))") }
+        if let cin = Self.cinCodesIfAvailable() {
+            let inCIN = codes.filter { AIConfigValidation.cinOccupies($0, cinCodes: cin) }.sorted()
+            if !inCIN.isEmpty { lines.append("與字表重複：\(inCIN.joined(separator: "、"))") }
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     // MARK: - List Section
@@ -208,6 +241,9 @@ struct ShortcutTab: View {
                 Text("4碼空碼剩餘 \(freeCount)")
             }
             .font(Typo.caption).foregroundStyle(.secondary)
+            if let note = conflictNote {
+                Text(note).font(Typo.caption).foregroundStyle(Typo.warning)
+            }
         }
     }
 
@@ -237,8 +273,9 @@ struct ShortcutTab: View {
         }
     }
 
-    private func saveShortcuts() {
-        try? FileManager.default.createDirectory(atPath: Self.dir, withIntermediateDirectories: true)
+    /// 寫入 user_shortcuts.txt，回傳是否成功。失敗時顯示訊息，並從磁碟重讀，讓畫面與檔案一致。
+    @discardableResult
+    private func saveShortcuts() -> Bool {
         // Preserve comment lines from existing file
         var comments: [String] = []
         if let existing = try? String(contentsOfFile: Self.filePath, encoding: .utf8) {
@@ -249,14 +286,29 @@ struct ShortcutTab: View {
         var lines = comments
         lines.append(contentsOf: shortcuts.map { "\($0.code)\t\($0.content)" })
         let text = lines.joined(separator: "\n")
-        try? text.write(toFile: Self.filePath, atomically: true, encoding: .utf8)
+        do {
+            try FileManager.default.createDirectory(atPath: Self.dir, withIntermediateDirectories: true)
+            try text.write(toFile: Self.filePath, atomically: true, encoding: .utf8)
+        } catch {
+            importAlert = "快捷碼寫入失敗，檔案未更新：\(error.localizedDescription)"
+            shortcuts = []
+            loadShortcuts()
+            return false
+        }
         DistributedNotificationCenter.default().post(name: .init("com.yabomish.reloadTables"), object: nil)
+        return true
     }
 
     private func addShortcut() {
-        let c = code.lowercased().trimmingCharacters(in: .whitespaces)
+        let c = normalizedCode
         let v = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard c.count >= 2, !v.isEmpty else { return }
+        guard !v.isEmpty else { return }
+        // 字表編碼、一鍵指令同碼、長度不符都不能新增（與匯入的略過規則一致）
+        let status = shortcutStatus(for: c)
+        if status.blocksSave {
+            importAlert = (status.message(code: c, maxLength: 4) ?? "編碼不可用") + "，未新增。"
+            return
+        }
         // user_shortcuts.txt 一行一條 code→content；內嵌換行會把一條拆成兩條
         // 實體行（IM 端逐行解析，續行含 tab 時甚至被當成假快捷碼）
         guard !v.contains("\n"), !v.contains("\r") else {
@@ -268,10 +320,11 @@ struct ShortcutTab: View {
         } else {
             shortcuts.append((code: c, content: v))
         }
-        saveShortcuts()
+        // 寫入失敗時保留表單內容，方便重試
+        guard saveShortcuts() else { countFreeCodes(); return }
         code = ""
         content = ""
-        codeStatus = .empty
+        codeStatus = nil
         countFreeCodes()
     }
 
@@ -282,42 +335,58 @@ struct ShortcutTab: View {
     }
 
     private func validateCode() {
-        let c = code.lowercased().trimmingCharacters(in: .whitespaces)
-        guard !c.isEmpty else { codeStatus = .empty; return }
-        guard c.count >= 2 else { codeStatus = .tooShort; return }
-        guard c.count <= 4 else { codeStatus = .tooLong; return }
-        if let existing = shortcuts.first(where: { $0.code == c }) {
-            codeStatus = .existsInShortcuts(existing.content)
-            return
-        }
-        let cin = Self.getCINCodes()
-        if cin.contains(c) {
-            codeStatus = .existsInCIN(c)
-        } else {
-            codeStatus = .available
-        }
+        let c = normalizedCode
+        codeStatus = c.isEmpty ? nil : shortcutStatus(for: c)
     }
 
-    private static func getCINCodes() -> Set<String> {
-        if let cached = cinCodes { return cached }
-        let codes = loadCINCodes()
-        cinCodes = codes
+    /// 字表編碼（小寫）。選擇規則與輸入法一致：liu.bin 不比 liu.cin 舊就讀 bin，否則讀 liu.cin 原文。
+    /// liu.cin 找 sharedDir，再找舊路徑 ~/Library/YabomishIM/liu.cin。沒有任何字表回傳 nil（無法驗證，不等於空表）。
+    static func cinCodesIfAvailable() -> Set<String>? {
+        let fm = FileManager.default
+        let binPath = commandsDataDir() + "/liu.bin"
+        let cinCandidates = [commandsDataDir() + "/liu.cin", NSHomeDirectory() + "/Library/YabomishIM/liu.cin"]
+        let cinPath = cinCandidates.first(where: { fm.fileExists(atPath: $0) })
+        func mtime(_ p: String) -> Date {
+            (try? fm.attributesOfItem(atPath: p))?[.modificationDate] as? Date ?? Date.distantPast
+        }
+        // 與輸入法一致（CINTable.ensureFreshCompiledBin）：liu.bin 不比 liu.cin 舊就用 bin，否則用 cin 原文重編的結果。
+        let useBin = fm.fileExists(atPath: binPath) && (cinPath == nil || mtime(binPath) >= mtime(cinPath!))
+        if useBin {
+            let m = mtime(binPath)
+            if let cache = cinCache, cache.path == binPath, cache.mtime == m { return cache.codes }
+            let codes = loadBinCodes(path: binPath)
+            cinCache = (binPath, m, codes)
+            return codes
+        }
+        guard let cin = cinPath else { return nil }
+        let m = mtime(cin)
+        if let cache = cinCache, cache.path == cin, cache.mtime == m { return cache.codes }
+        let codes = parseCINCodes(path: cin)
+        cinCache = (cin, m, codes)
         return codes
     }
 
-    static func loadCINCodes() -> Set<String> {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Yabomish").path
-        let paths = [
-            appSupport + "/liu.bin",
-            "/Library/Input Methods/YabomishIM.app/Contents/Resources/liu.bin",
-            NSHomeDirectory() + "/Library/YabomishIM/liu.bin",
-        ]
-        guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
-              let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
+    /// 讀 liu.cin 的 %chardef begin…end 區段，取每列第一欄（編碼）並轉小寫。
+    private static func parseCINCodes(path: String) -> Set<String>? {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+        var codes = Set<String>()
+        var inChardef = false
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t == "%chardef begin" { inChardef = true; continue }
+            if t == "%chardef end" { break }
+            guard inChardef, let first = t.split(whereSeparator: { $0 == " " || $0 == "\t" }).first else { continue }
+            codes.insert(first.lowercased())
+        }
+        return codes
+    }
+
+    /// 讀 liu.bin（CINCompiler 輸出的二進位表）。格式錯誤回傳 nil。
+    private static func loadBinCodes(path: String) -> Set<String>? {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
               data.count >= 128,
               data[0] == 0x43, data[1] == 0x49, data[2] == 0x4E, data[3] == 0x4D
-        else { return [] }
+        else { return nil }
         let entryCount = Int(data.u32(4))
         let codesOff = Int(data.u32(96))
         let stringsOff = Int(data.u32(104))
@@ -335,11 +404,42 @@ struct ShortcutTab: View {
         return codes
     }
 
+    /// 4 碼空碼 = 26^4 減去字表、快捷碼與一鍵指令已用的 4 碼（一鍵指令與快捷碼不可同碼）。
     private func countFreeCodes() {
         let total = 26 * 26 * 26 * 26 // 26^4
-        let cinUsed = Self.getCINCodes().filter { $0.count == 4 }.count
-        let scUsed = Set(shortcuts.map(\.code)).filter { $0.count == 4 }.count
-        freeCount = max(0, total - cinUsed - scUsed)
+        let used = (Self.cinCodesIfAvailable() ?? [])
+            .union(shortcuts.map(\.code))
+            .union(Self.commandKeysOnDisk())
+            .filter { $0.count == 4 }
+        freeCount = max(0, total - used.count)
+    }
+
+    /// commands.json 的所有鍵（一鍵指令與其他指令）。讀取失敗或檔案不存在回傳空集合。
+    static func commandKeysOnDisk() -> Set<String> {
+        let path = commandsDataDir() + "/commands.json"
+        guard let data = FileManager.default.contents(atPath: path),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return [] }
+        return Set(dict.keys)
+    }
+
+    /// user_shortcuts.txt 的快捷碼（小寫）。與列表讀寫使用同一路徑。
+    static func shortcutCodesOnDisk() -> Set<String> {
+        guard let text = try? String(contentsOfFile: filePath, encoding: .utf8) else { return [] }
+        var codes = Set<String>()
+        for line in text.split(separator: "\n") {
+            let s = line.trimmingCharacters(in: .whitespaces)
+            if s.isEmpty || s.hasPrefix("#") { continue }
+            if let tab = s.firstIndex(of: "\t") { codes.insert(String(s[..<tab]).lowercased()) }
+        }
+        return codes
+    }
+
+    /// 與 PrefsStore.dataDirName 同規則：dev 套件用 YabomishDev 目錄，正式版用 Yabomish。
+    static func commandsDataDir() -> String {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let name = (UserDefaults.standard.string(forKey: "prefsSuite") ?? "").contains("Dev") ? "YabomishDev" : "Yabomish"
+        return base.appendingPathComponent(name).path
     }
 
     // MARK: - Import / Export
@@ -366,28 +466,44 @@ struct ShortcutTab: View {
             if v.contains("\n") || v.contains("\r") { skippedNL += 1; return nil }
             return (String(parts[0]).lowercased(), v)
         }
-        let cin = Self.getCINCodes()
-        var added = 0, updated = 0, skippedLen: [String] = [], skippedCIN: [String] = []
+        // 沒有字表就無法檢查字表衝突，整批不匯入（不能假設沒有衝突）
+        guard let cin = Self.cinCodesIfAvailable() else {
+            importAlert = "找不到字表 liu.cin，無法檢查字表衝突，未匯入。"
+            return
+        }
+        let commandKeys = Self.commandKeysOnDisk()
+        var added = 0, updated = 0, skippedLen: [String] = [], skippedCIN: [String] = [], skippedCmd: [String] = []
         for (c, v) in incoming {
-            if c.count < 2 || c.count > 4 { skippedLen.append(c); continue }
-            if cin.contains(c) { skippedCIN.append(c); continue }
+            let existing = shortcuts.contains { $0.code == c }
+            let status = AIConfigValidation.shortcutCodeStatus(c, cinCodes: cin, commandKeys: commandKeys,
+                                                              existingShortcut: existing)
+            switch status {
+            case .tooShort, .tooLong, .invalidCharacters: skippedLen.append(c); continue
+            case .occupiedCIN, .cannotVerify: skippedCIN.append(c); continue
+            case .occupiedByOtherCommand, .occupiedShortcut, .reserved: skippedCmd.append(c); continue
+            case .usable, .overridesShortcut: break
+            }
             if let idx = shortcuts.firstIndex(where: { $0.code == c }) {
                 shortcuts[idx] = (code: c, content: v); updated += 1
             } else {
                 shortcuts.append((code: c, content: v)); added += 1
             }
         }
-        saveShortcuts()
+        guard saveShortcuts() else { countFreeCodes(); return }
         countFreeCodes()
         // Build summary
         var msg = "新增 \(added) 筆、覆蓋 \(updated) 筆"
         if !skippedLen.isEmpty {
-            msg += "\n略過（長度不符）：\(skippedLen.prefix(5).joined(separator: "、"))"
+            msg += "\n略過（長度或字元不符）：\(skippedLen.prefix(5).joined(separator: "、"))"
             if skippedLen.count > 5 { msg += " 等 \(skippedLen.count) 筆" }
         }
         if !skippedCIN.isEmpty {
             msg += "\n略過（字表衝突）：\(skippedCIN.prefix(5).joined(separator: "、"))"
             if skippedCIN.count > 5 { msg += " 等 \(skippedCIN.count) 筆" }
+        }
+        if !skippedCmd.isEmpty {
+            msg += "\n略過（與一鍵指令同碼）：\(skippedCmd.prefix(5).joined(separator: "、"))"
+            if skippedCmd.count > 5 { msg += " 等 \(skippedCmd.count) 筆" }
         }
         if skippedNL > 0 {
             msg += "\n略過（含換行的列）：\(skippedNL) 筆"
@@ -408,7 +524,11 @@ struct ShortcutTab: View {
         ]
         lines.append(contentsOf: shortcuts.map { "\($0.code)\t\($0.content)" })
         let text = lines.joined(separator: "\n")
-        try? text.write(to: url, atomically: true, encoding: .utf8)
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            importAlert = "匯出失敗：\(error.localizedDescription)"
+        }
     }
 
     // MARK: - Corpus Search

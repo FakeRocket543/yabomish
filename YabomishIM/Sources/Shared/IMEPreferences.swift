@@ -12,6 +12,8 @@ protocol IMEPreferences {
     var charSuggest: Bool { get }
     var emojiSuggest: Bool { get }
     var emojiFirst: Bool { get }
+    /// 完整聯想層順序（FEAT-004）；空陣列表示未設定，沿用 suggestStrategy 與 emojiFirst 推導。
+    var suggestLayerOrder: [String] { get }
     var regionVariant: String { get }
     func domainEnabled(_ key: String) -> Bool
     func domainPriority(_ key: String) -> Int
@@ -31,6 +33,7 @@ final class DefaultPreferences: IMEPreferences {
     var charSuggest: Bool { YabomishPrefs.charSuggest }
     var emojiSuggest: Bool { YabomishPrefs.emojiSuggest }
     var emojiFirst: Bool { YabomishPrefs.emojiFirst }
+    var suggestLayerOrder: [String] { YabomishPrefs.suggestLayerOrder }
     var regionVariant: String { YabomishPrefs.regionVariant }
     func domainEnabled(_ key: String) -> Bool { YabomishPrefs.domainEnabled(key) }
     func domainPriority(_ key: String) -> Int { YabomishPrefs.domainPriority(key) }

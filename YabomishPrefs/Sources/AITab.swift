@@ -60,7 +60,6 @@ struct AITab: View {
     }
     @State private var catalog: [Provider] = []
     @State private var catalogError: String? = nil
-    @State private var suppressProviderWrite = false
     @State private var providerID: String = "custom"
 
     // MARK: Preset 狀態
@@ -90,31 +89,11 @@ struct AITab: View {
         var apiKey = ""
     }
 
-    /// 內建範本（技能包）：「匯入預設範本」按 key 去重補齊——
-    /// 已存在的不覆寫。key 避開內建碼（pr/ai/p/v/c/to/zh/pys…）。
-    private let defaultPresets: [PresetRow] = [
-        // 翻譯／查詢（最常用）
-        PresetRow(key: "fy", name: "英翻中",
-                  prompt: "把以下英文翻譯成繁體中文：\n{clip}"),
-        PresetRow(key: "en", name: "中翻英",
-                  prompt: "把以下中文翻譯成自然英文：\n{clip}"),
-        PresetRow(key: "jp", name: "日翻中",
-                  prompt: "把以下日文翻譯成繁體中文：\n{clip}"),
-        PresetRow(key: "wd", name: "找詞釋義",
-                  prompt: "解釋以下詞語或成語的意思與用法（繁中，簡短）：\n{input}\n{clip}"),
-        // 寫作改寫
-        PresetRow(key: "zw", name: "文言→白話",
-                  prompt: "把以下文言文改寫成現代繁體中文白話，保留原意：\n{clip}"),
-        PresetRow(key: "gw", name: "公文書體",
-                  prompt: "把以下內容改寫成正式公文用語（主旨／說明／辦法三段式）：\n{clip}\n補充：{input}"),
-        PresetRow(key: "sm", name: "三行摘要",
-                  prompt: "把以下內容濃縮成三行重點（繁中）：\n{clip}"),
-        // 社群／工程
-        PresetRow(key: "th", name: "Threads 短文",
-                  prompt: "把以下內容改寫成 Threads 短文（一句重點 + tag）：\n{clip}"),
-        PresetRow(key: "code", name: "看程式碼",
-                  prompt: "解釋這段程式碼做什麼、有沒有問題：\n{clip}\n{input}"),
-    ]
+    /// 內建範本（技能包）：「匯入預設範本」按 key 去重補齊，已存在的不覆寫。
+    /// 清單本體在 AIConfigValidation.defaultPresets（可測試：數量、ig、key 合法）。
+    private let defaultPresets: [PresetRow] = AIConfigValidation.defaultPresets.map {
+        PresetRow(key: $0.key, name: $0.name, prompt: $0.prompt)
+    }
 
     private var wizardVisible: Bool { !store.aiSetupDone || wizardActive }
 
@@ -287,6 +266,21 @@ struct AITab: View {
                         baseURL: "http://127.0.0.1:\(port)/v1", models: models)
     }
 
+    /// 使用者在服務商選單挑選時，才帶入該服務商的網址與第一個模型。
+    /// 程式化改 providerID（精靈起點、目錄比對）直接寫 providerID，不經過這個 Binding，
+    /// 所以不會覆寫已拷進緩衝的已存網址與模型。用 Binding 而非 onChange：onChange 在賦值之後才執行，
+    /// 靠賦值前後設旗標包住的做法擋不住。
+    private var providerSelection: Binding<String> {
+        Binding(
+            get: { providerID },
+            set: { id in
+                providerID = id
+                guard let p = catalog.first(where: { $0.id == id }) else { return }
+                if let api = p.api { wizBaseURL = api }
+                if let first = p.modelIDs.first { wizModel = first }
+            })
+    }
+
     private func choose(_ opt: AIOption) {
         chosen = opt
         switch opt.kind {
@@ -300,9 +294,15 @@ struct AITab: View {
             wizBaseURL = store.aiBaseURL
             wizModel = store.aiModel
             wizAPIKey = store.aiAPIKey
-            if providerID == "custom", store.aiBaseURL.hasPrefix("http://127.0.0.1"),
+            // 從本機轉雲端時給個起點：只有儲存的網址是本機時，才連同網址與第一個模型一起換成起點服務商的值。
+            // 非本機的儲存網址保持原樣，避免覆寫使用者已設定的雲端連線。
+            let storedIsLocal = store.aiBaseURL.hasPrefix("http://127.0.0.1")
+                || store.aiBaseURL.hasPrefix("http://localhost")
+            if providerID == "custom", storedIsLocal,
                let hit = catalog.first(where: { $0.id != "custom" }) {
-                providerID = hit.id  // 從本機轉雲端時給個起點
+                providerID = hit.id
+                wizBaseURL = hit.api ?? ""
+                wizModel = hit.modelIDs.first ?? ""
             }
             if !catalog.isEmpty, providerID != "custom",
                !catalog.contains(where: { $0.id == providerID }) {
@@ -352,15 +352,9 @@ struct AITab: View {
             // 「跳過，直接手動設定」也會把半套設定寫進全域。
             SettingsSection(footnote: "選服務商會自動帶入網址與預設模型；API key 到服務商後台複製。") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Picker("服務商", selection: $providerID) {
+                    Picker("服務商", selection: providerSelection) {
                         Text("自訂").tag("custom")
                         ForEach(catalog) { p in Text(p.name).tag(p.id) }
-                    }
-                    .onChange(of: providerID) { _, id in
-                        guard !suppressProviderWrite else { return }
-                        guard let p = catalog.first(where: { $0.id == id }) else { return }
-                        if let api = p.api { wizBaseURL = api }
-                        if let first = p.modelIDs.first { wizModel = first }
                     }
                     if providerID == "custom" {
                         TextField("Base URL（http://…）", text: $wizBaseURL)
@@ -496,26 +490,25 @@ struct AITab: View {
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe
-        var output = ""
-        var finished = false
+        let output = OutputBuffer()
         do { try p.run() } catch {
             completion("無法啟動 \(exe)：\(error.localizedDescription)", false)
             return
         }
+        // readability handler 與 termination handler 會在不同執行緒碰緩衝，全部經 OutputBuffer 的鎖
         pipe.fileHandleForReading.readabilityHandler = { h in
-            if let s = String(data: h.availableData, encoding: .utf8) { output += s }
+            let chunk = h.availableData
+            if chunk.isEmpty { h.readabilityHandler = nil } else { output.append(chunk) }
         }
         let watchdog = DispatchSource.makeTimerSource(queue: .global())
         watchdog.schedule(deadline: .now() + 30)
-        watchdog.setEventHandler { if !finished { p.terminate() } }
+        watchdog.setEventHandler { if p.isRunning { p.terminate() } }
         watchdog.resume()
         p.terminationHandler = { proc in
             pipe.fileHandleForReading.readabilityHandler = nil
             watchdog.cancel()
+            let trimmed = output.text.trimmingCharacters(in: .whitespacesAndNewlines)
             DispatchQueue.main.async {
-                guard !finished else { return }
-                finished = true
-                let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
                 if proc.terminationStatus == 0, !trimmed.isEmpty {
                     let preview = trimmed.prefix(160)
                     completion("✅ 回覆：\(preview)", true)
@@ -613,8 +606,14 @@ struct AITab: View {
                              placeholder: "http://127.0.0.1:11434/v1")
                 labeledField("模型名稱", text: $store.aiModel,
                              placeholder: modelPlaceholder)
-                labeledField("進階參數（JSON，各家 effort/reasoning）", text: $store.aiExtra,
-                             placeholder: #"{"reasoning_effort":"low"}"#)
+                VStack(alignment: .leading, spacing: 3) {
+                    labeledField("進階參數（JSON，各家 effort/reasoning）", text: $store.aiExtra,
+                                 placeholder: #"{"reasoning_effort":"low"}"#)
+                    if let problem = AIConfigValidation.extraJSONProblem(store.aiExtra) {
+                        Text(problem).font(Typo.caption).foregroundStyle(Typo.error)
+                            .padding(.horizontal, 12)
+                    }
+                }
                 SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
                     .textFieldStyle(.roundedBorder)
                     .padding(.horizontal, 12)
@@ -676,9 +675,7 @@ struct AITab: View {
                 }.sorted { $0.name < $1.name }
                 if providerID == "custom",
                    let hit = catalog.first(where: { $0.api == store.aiBaseURL }) {
-                    suppressProviderWrite = true
-                    providerID = hit.id
-                    suppressProviderWrite = false
+                    providerID = hit.id   // 程式化設定，不帶入服務商預設值（見 providerSelection）
                 }
             }
         }.resume()
@@ -688,7 +685,7 @@ struct AITab: View {
 
     private var presetSection: some View {
         SettingsSection(title: "一鍵指令",
-                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部一鍵指令讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼不要用 pr/ai 開頭（會被 ,,PR／,,AI 佔用），也別撞內建碼（zh/p/v/c/to/pys…）。每列可指定專屬 AI 來源（跟隨預設／內建／本機服務／雲端／已存端點）——敏感內容建議綁 Apple Intelligence 或本機端點。") {
+                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部一鍵指令讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼為 4 至 16 個小寫英文字母，1 至 3 碼一律不用，而且必須是空碼：不能與字表編碼、快捷碼或其他指令相同，也不能用內建碼（zh/p/v/c/to/pys…）或 pr、ai、x、unpin 開頭（會被內建指令攔截）。每列下方會即時顯示這個觸發碼是否可用，不可用時不能儲存。每列可指定專屬 AI 來源（跟隨預設／內建／本機服務／雲端／已存端點）。敏感內容建議綁 Apple Intelligence 或本機端點。") {
             VStack(alignment: .leading, spacing: 8) {
                 if !presetRows.isEmpty {
                     HStack(spacing: 8) {
@@ -702,7 +699,7 @@ struct AITab: View {
                 ForEach($presetRows) { $row in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
-                            TextField("ig", text: $row.key)
+                            TextField("insg", text: $row.key)
                                 .textFieldStyle(.roundedBorder).frame(width: 90)
                             TextField("IG 貼文", text: $row.name)
                                 .textFieldStyle(.roundedBorder)
@@ -710,6 +707,11 @@ struct AITab: View {
                                 presetRows.removeAll { $0.id == row.id }; presetDirty = true
                             } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.plain)
+                        }
+                        if let msg = presetProblems[row.id] {
+                            Text(msg).font(Typo.caption).foregroundStyle(Typo.error)
+                        } else if case .usable = presetKeyStatus(for: row) {
+                            Text("✓ 空碼，可用").font(Typo.caption).foregroundStyle(Typo.success)
                         }
                         TextField("提示內容：要求 AI 做什麼，{clip}/{input} 會被代換", text: $row.prompt, axis: .vertical)
                             .textFieldStyle(.roundedBorder)
@@ -765,12 +767,56 @@ struct AITab: View {
                     .buttonStyle(.link).font(Typo.caption)
                     Spacer()
                     Text(presetStatus).font(Typo.caption).foregroundStyle(.secondary)
-                    Button("儲存") { savePresets() }.disabled(!presetDirty)
+                    Button("儲存") { savePresets() }.disabled(!presetDirty || !presetProblems.isEmpty)
                 }
                 .padding(.horizontal, 12).padding(.bottom, 8)
             }
             .padding(.top, 4)
         }
+    }
+
+    /// 每列的錯誤（列 id → 原因，多項以「；」相接）。任一列有錯誤時「儲存」停用，列保留在畫面上不丟棄。
+    /// 觸發碼的狀態由 AIConfigValidation.presetKeyStatus 判斷（純函式，測試直接呼叫）。
+    private var presetProblems: [UUID: String] {
+        var out: [UUID: String] = [:]
+        for row in presetRows {
+            var msgs: [String] = []
+            if presetRows.contains(where: { $0.id != row.id && $0.key == row.key }) {
+                msgs.append("觸發碼「\(row.key)」重複，每個觸發碼只能有一列")
+            } else {
+                let st = presetKeyStatus(for: row)
+                if st.blocksSave, let m = st.message(code: row.key, maxLength: 16) { msgs.append(m) }
+            }
+            if row.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                msgs.append("提示內容不可為空")
+            }
+            if !msgs.isEmpty { out[row.id] = msgs.joined(separator: "；") }
+        }
+        return out
+    }
+
+    /// 一列觸發碼的即時狀態。占用來源：快捷碼檔、commands.json 的非一鍵指令條目、其他列、字表。
+    private func presetKeyStatus(for row: PresetRow) -> AIConfigValidation.CodeStatus {
+        let others = Self.nonPresetCommandKeys(path: commandsPath)
+            .union(presetRows.filter { $0.id != row.id }.map(\.key))
+        return AIConfigValidation.presetKeyStatus(
+            row.key,
+            cinCodes: ShortcutTab.cinCodesIfAvailable(),
+            shortcutCodes: ShortcutTab.shortcutCodesOnDisk(),
+            otherCommandKeys: others)
+    }
+
+    /// commands.json 中 type 不是 preset 的鍵。這些鍵由別的功能使用，觸發碼不可與它們相同。
+    private static func nonPresetCommandKeys(path: String) -> Set<String> {
+        guard let data = FileManager.default.contents(atPath: path),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return [] }
+        var keys = Set<String>()
+        for (k, v) in dict {
+            let type = (v as? [String: Any])?["type"] as? String
+            if type != "preset" { keys.insert(k) }
+        }
+        return keys
     }
 
     private var commandsPath: String {
@@ -824,6 +870,7 @@ struct AITab: View {
 
 
     private func savePresets() {
+        guard presetProblems.isEmpty else { presetStatus = "尚有錯誤，未儲存"; return }
         var dict: [String: Any] = [:]
         if let data = FileManager.default.contents(atPath: commandsPath),
            let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -832,8 +879,11 @@ struct AITab: View {
         for (k, v) in dict {
             if (v as? [String: Any])?["type"] as? String == "preset" { dict.removeValue(forKey: k) }
         }
-        for row in presetRows where !row.key.isEmpty && !row.prompt.isEmpty {
-            var entry: [String: Any] = ["type": "preset", "name": row.name, "prompt": row.prompt]
+        for row in presetRows {
+            // 名稱留空時以觸發碼當顯示名，與 IM 端的回退一致
+            var entry: [String: Any] = ["type": "preset",
+                                        "name": row.name.isEmpty ? row.key : row.name,
+                                        "prompt": row.prompt]
             switch row.aiTarget {
             case "builtin":
                 entry["ai"] = ["mode": "cli", "command": "/usr/bin/fm respond {prompt}"]
@@ -860,7 +910,7 @@ struct AITab: View {
             (try? data.write(to: URL(fileURLWithPath: commandsPath), options: .atomic)) != nil
         else { presetStatus = "寫入失敗"; return }
         presetDirty = false
-        presetStatus = "已儲存 — IM 端自動重讀"
+        presetStatus = "已儲存 \(presetRows.count) 筆，IM 端會自動重讀"
         store.postChange()
     }
 
@@ -902,6 +952,9 @@ struct AITab: View {
                             SecureField("API key（存鑰匙圈）", text: $row.apiKey)
                                 .textFieldStyle(.roundedBorder)
                         }
+                        if let msg = endpointProblems[row.id] {
+                            Text(msg).font(Typo.caption).foregroundStyle(Typo.error)
+                        }
                     }
                     .onChange(of: row.name) { endpointDirty = true }
                     .onChange(of: row.baseURL) { endpointDirty = true }
@@ -935,12 +988,30 @@ struct AITab: View {
                     }
                     Spacer()
                     Text(endpointStatus).font(Typo.caption).foregroundStyle(.secondary)
-                    Button("儲存") { saveEndpoints() }.disabled(!endpointDirty)
+                    Button("儲存") { saveEndpoints() }.disabled(!endpointDirty || !endpointProblems.isEmpty)
                 }
                 .padding(.horizontal, 12).padding(.bottom, 8)
             }
             .padding(.top, 4)
         }
+    }
+
+    /// 每列端點的錯誤（列 id → 原因）。名稱重複的第二列起報錯；任一列有錯誤時「儲存」停用。
+    private var endpointProblems: [UUID: String] {
+        var out: [UUID: String] = [:]
+        var seen = Set<String>()
+        for row in endpointRows {
+            var msgs: [String] = []
+            if let p = AIConfigValidation.endpointProblem(name: row.name, baseURL: row.baseURL) {
+                msgs.append(p)
+            }
+            if !row.name.isEmpty, seen.contains(row.name) {
+                msgs.append("端點名稱「\(row.name)」重複")
+            }
+            seen.insert(row.name)
+            if !msgs.isEmpty { out[row.id] = msgs.joined(separator: "；") }
+        }
+        return out
     }
 
     private var endpointsPath: String {
@@ -963,6 +1034,7 @@ struct AITab: View {
     /// 寫 ai-endpoints.json：API key 寫 Keychain（account endpoint/<名稱>）、
     /// JSON 只放 keyAccount 參照。key 留空＝沿用鑰匙圈舊值不清除。
     private func saveEndpoints() {
+        guard endpointProblems.isEmpty else { endpointStatus = "尚有錯誤，未儲存"; return }
         // 既有名稱若刪列也要清鑰匙圈
         var old: Set<String> = []
         if let data = FileManager.default.contents(atPath: endpointsPath),
@@ -974,7 +1046,7 @@ struct AITab: View {
             AIKeychain.delete(account: "endpoint/\(gone)")
         }
         var dict: [String: Any] = [:]
-        for row in endpointRows where !row.name.isEmpty && !row.baseURL.isEmpty {
+        for row in endpointRows {
             var entry: [String: Any] = ["baseURL": row.baseURL]
             if !row.model.isEmpty { entry["model"] = row.model }
             if !row.apiKey.isEmpty {
@@ -991,7 +1063,7 @@ struct AITab: View {
             (try? data.write(to: URL(fileURLWithPath: endpointsPath), options: .atomic)) != nil
         else { endpointStatus = "寫入失敗"; return }
         endpointDirty = false
-        endpointStatus = "已儲存 — IM 端自動重讀"
+        endpointStatus = "已儲存 \(endpointRows.count) 筆，IM 端會自動重讀"
         store.postChange()
     }
 
@@ -1013,17 +1085,18 @@ struct AITab: View {
     }
 
     private func exportBundle() {
-        var commands: Any = [:]
-        var endpoints: Any = [:]
-        if let d = FileManager.default.contents(atPath: commandsPath),
-           let o = try? JSONSerialization.jsonObject(with: d) { commands = o }
-        if let d = FileManager.default.contents(atPath: endpointsPath),
-           let o = try? JSONSerialization.jsonObject(with: d) { endpoints = o }
+        guard let commandsObj = Self.readObjectFile(commandsPath),
+              let endpointsObj = Self.readObjectFile(endpointsPath)
+        else { backupStatus = "匯出失敗：commands.json 或 ai-endpoints.json 不是 JSON 物件"; return }
+        // 匯出前移除明文 apiKey：commands.json 可能被使用者手寫過 key，不能原樣帶出（R-06）
+        let cmd = AIConfigValidation.sanitizeForExport(commandsObj)
+        let ep = AIConfigValidation.sanitizeEndpointsForExport(endpointsObj)
+        let removedKeys = cmd.removedPlaintextKeys + ep.removedPlaintextKeys
         let bundle: [String: Any] = [
             "version": 1,
             "exportedAt": ISO8601DateFormatter().string(from: Date()),
-            "commands": commands,
-            "endpoints": endpoints,
+            "commands": cmd.commands,
+            "endpoints": ep.endpoints,
             "settings": [
                 "aiMode": store.aiMode, "aiCommand": store.aiCommand,
                 "aiBaseURL": store.aiBaseURL, "aiModel": store.aiModel,
@@ -1040,28 +1113,82 @@ struct AITab: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try data.write(to: url, options: .atomic)
-            backupStatus = "已匯出（不含 key）"
+            backupStatus = removedKeys > 0
+                ? "已匯出（已移除 \(removedKeys) 個明文 key）"
+                : "已匯出（不含 key）"
         } catch { backupStatus = "寫檔失敗" }
+    }
+
+    /// 讀取 JSON 物件檔。檔案不存在視為空物件；存在但讀不到或不是物件則回傳 nil。
+    private static func readObjectFile(_ path: String) -> [String: Any]? {
+        guard FileManager.default.fileExists(atPath: path) else { return [:] }
+        guard let d = FileManager.default.contents(atPath: path),
+              let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+        else { return nil }
+        return obj
     }
 
     private func importBundle() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url,
-              let data = try? Data(contentsOf: url),
+        guard panel.runModal() == .OK, let url = panel.url else { backupStatus = "匯入已取消"; return }
+        guard let data = try? Data(contentsOf: url),
               let bundle = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { backupStatus = "匯入取消或檔案無效"; return }
-        if let commands = bundle["commands"],
-           let d = try? JSONSerialization.data(withJSONObject: commands,
-                                               options: [.prettyPrinted, .sortedKeys]) {
-            try? d.write(to: URL(fileURLWithPath: commandsPath), options: .atomic)
+        else { backupStatus = "匯入失敗：檔案不是 JSON 物件，未寫入任何檔案"; return }
+        // 寫入前先驗證版本與形狀，不通過就什麼都不寫
+        if let problem = AIConfigValidation.bundleProblem(bundle) {
+            backupStatus = "匯入失敗：\(problem)，未寫入任何檔案"
+            return
         }
-        if let endpoints = bundle["endpoints"],
-           let d = try? JSONSerialization.data(withJSONObject: endpoints,
-                                               options: [.prettyPrinted, .sortedKeys]) {
-            try? d.write(to: URL(fileURLWithPath: endpointsPath), options: .atomic)
+        guard let commands = bundle["commands"] as? [String: Any],
+              let endpoints = bundle["endpoints"] as? [String: Any],
+              let commandsData = try? JSONSerialization.data(
+                  withJSONObject: commands, options: [.prettyPrinted, .sortedKeys]),
+              let endpointsData = try? JSONSerialization.data(
+                  withJSONObject: endpoints, options: [.prettyPrinted, .sortedKeys])
+        else { backupStatus = "匯入失敗：無法編碼設定包內容，未寫入任何檔案"; return }
+        // D-4：鍵必須符合與存檔相同的規則，且不可與快捷碼同碼。有任何違規就整包不寫入。
+        let keyProblems = AIConfigValidation.bundleKeyProblems(
+            commands,
+            cinCodes: ShortcutTab.cinCodesIfAvailable(),
+            shortcutCodes: ShortcutTab.shortcutCodesOnDisk())
+        if !keyProblems.isEmpty {
+            backupStatus = "匯入失敗：設定包有不合規的鍵（最多列 5 個）：" +
+                keyProblems.joined(separator: "；") + "。未寫入任何檔案"
+            return
         }
+        // shell 條目會經 /bin/zsh -c 執行，寫入前請使用者確認
+        let shellCount = AIConfigValidation.shellEntryCount(commands)
+        if shellCount > 0 {
+            let alert = NSAlert()
+            alert.messageText = "匯入設定包？"
+            alert.informativeText = "這個設定包含 \(shellCount) 個 shell 指令，會經 /bin/zsh -c 執行。匯入會取代目前的 commands.json 與 ai-endpoints.json。"
+            alert.addButton(withTitle: "匯入")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                backupStatus = "已取消匯入"
+                return
+            }
+        }
+        // 逐檔寫入並檢查結果。commands.json 寫失敗就不碰端點與設定；每個檔案寫成功後才重新載入它的畫面資料。
+        let dir = (commandsPath as NSString).deletingLastPathComponent
+        do {
+            try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try commandsData.write(to: URL(fileURLWithPath: commandsPath), options: .atomic)
+        } catch {
+            backupStatus = "匯入失敗：無法寫入 commands.json，未變更任何檔案"
+            return
+        }
+        loadPresets()
+        store.postChange()
+        do {
+            try endpointsData.write(to: URL(fileURLWithPath: endpointsPath), options: .atomic)
+        } catch {
+            backupStatus = "部分匯入：指令已寫入 \(commands.count) 筆，ai-endpoints.json 寫入失敗（端點與連線設定未變更）"
+            return
+        }
+        loadEndpoints()
         if let s = bundle["settings"] as? [String: Any] {
             if let v = s["aiMode"] as? String { store.aiMode = v }
             if let v = s["aiCommand"] as? String { store.aiCommand = v }
@@ -1069,8 +1196,26 @@ struct AITab: View {
             if let v = s["aiModel"] as? String { store.aiModel = v }
             if let v = s["aiAPIMode"] as? String { store.aiAPIMode = v }
         }
-        loadPresets(); loadEndpoints()
         store.postChange()
-        backupStatus = "已匯入（key 請到各端點重填）"
+        backupStatus = "已匯入：指令 \(commands.count) 筆、端點 \(endpoints.count) 筆（key 請到各端點重填）"
+    }
+}
+
+/// runCLITest 的輸出緩衝。readability handler 與 termination handler 在不同執行緒寫入，以鎖保護。
+/// 以 Data 累積、最後才解碼，避免多位元組 UTF-8 字元被切在兩個 chunk 之間時遺失。
+private final class OutputBuffer {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func append(_ chunk: Data) {
+        lock.lock()
+        defer { lock.unlock() }
+        data.append(chunk)
+    }
+
+    var text: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return String(decoding: data, as: UTF8.self)
     }
 }
