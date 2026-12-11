@@ -12,6 +12,8 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidShowCodeHint(_ text: String, duration: Double)
     func engineDidDeleteBack()
     func engineDidSuggest(_ suggestions: [String])
+    /// AFM 背景補全請求（context = 最近送出文字）；platform 端 debounce 1.2s 後呼叫模型，完成時組字仍空才回 engineDidSuggest。預設 no-op。
+    func engineDidAFMSuggest(context: String)
     func engineDidPasteText(_ text: String)
     /// `,,AI <prompt>`：請平台非同步呼叫本機 LLM（macOS: /usr/bin/fm respond）。
     /// engine 不等待；完成後平台自行 commit 或 fallback 到剪貼簿。
@@ -28,6 +30,7 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidOpenPrefs()
 }
 extension InputEngineDelegate {
+    func engineDidAFMSuggest(context: String) {}
     func engineDidRequestLLM(_ prompt: String) {}
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
@@ -1004,6 +1007,10 @@ final class InputEngine {
             if !results.isEmpty {
                 delegate?.engineDidSuggest(results)
             }
+        }
+        // AFM 背景補全（預設關）：platform 端 debounce 1.2s 後呼叫，組字仍空才顯示。
+        if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode {
+            delegate?.engineDidAFMSuggest(context: _recentCommitted)
         }
         #endif
     }

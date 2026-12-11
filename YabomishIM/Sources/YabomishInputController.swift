@@ -1,3 +1,6 @@
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import Cocoa
 import InputMethodKit
 
@@ -1196,6 +1199,7 @@ extension YabomishInputController: InputEngineDelegate {
     }
 
     func engineDidDeleteBack() {
+        afmRearmIfNeeded()
         guard let client = engineClient else { return }
         let sel = client.selectedRange()
         // 刪除單位以最後送出字的 UTF-16 長度計算，避免刪除代理對（emoji 等）的一半
@@ -1561,6 +1565,79 @@ extension YabomishInputController: InputEngineDelegate {
         }
         guard !stdout.isEmpty else { return .failure("fm 無輸出") }
         return .success(stdout)
+    }
+
+    // MARK: - AFM background completion (macOS-only, default off)
+
+    private static var _afmGen = 0
+    private static var afmPendingWork: DispatchWorkItem?
+    /// 最近一次 AFM 建議（供退格至空 re-arm，不重呼模型）；30 秒過期。
+    private static var afmLastSuggestion: String?
+    private static var afmLastContext: String = ""
+    private static var afmLastTime: Date = .distantPast
+
+    func engineDidAFMSuggest(context: String) {
+        #if canImport(FoundationModels)
+        guard YabomishPrefs.afmSuggest, !context.isEmpty else { return }
+        Self._afmGen += 1
+        let gen = Self._afmGen
+        let promptCtx = String(context.suffix(64))
+        Self.afmPendingWork?.cancel()
+        Self.afmLastSuggestion = nil
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            Task { await self.afmComplete(gen: gen, context: promptCtx) }
+        }
+        Self.afmPendingWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+        #endif
+    }
+
+    @MainActor
+    private func afmComplete(gen: Int, context: String) async {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) { await afmComplete26(gen: gen, context: context) }
+        #endif
+    }
+    // (afmComplete26 is @available(macOS 26.0)-gated at its declaration below)
+
+    @MainActor
+    @available(macOS 26.0, *)
+    private func afmComplete26(gen: Int, context: String) async {
+        #if canImport(FoundationModels)
+        guard gen == Self._afmGen, engine.composing.isEmpty, YabomishPrefs.afmSuggest else { return }
+        let model = SystemLanguageModel.default
+        guard model.availability == .available else { return }
+        do {
+            let nextMode = YabomishPrefs.afmNextSentence
+            let session = LanguageModelSession(
+                model: model,
+                instructions: nextMode
+                    ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
+                    : "你只續寫最後一段繁體中文，不加解釋，不換行，最多 12 字，只輸出續寫部分。")
+            let resp = try await session.respond(
+                to: context,
+                options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12))
+            let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard gen == Self._afmGen, engine.composing.isEmpty, !text.isEmpty else { return }
+            let clean = String(text.prefix(12))
+            Self.afmLastSuggestion = clean
+            Self.afmLastContext = context
+            Self.afmLastTime = Date()
+            engineDidSuggest([clean])
+        } catch {
+            DebugLog.log("AFM completion skipped: \(error.localizedDescription)")
+            return
+        }
+        #endif
+    }
+
+    /// Re-arm：組字退至空時重顯快取建議（不重呼模型）。由 engineDidDeleteBack 呼叫。
+    func afmRearmIfNeeded() {
+        guard YabomishPrefs.afmSuggest, engine.composing.isEmpty,
+              let cached = Self.afmLastSuggestion, !cached.isEmpty,
+              Date().timeIntervalSince(Self.afmLastTime) < 30 else { return }
+        engineDidSuggest([cached])
     }
 
     func engineDidSuggest(_ suggestions: [String]) {

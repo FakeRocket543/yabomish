@@ -55,6 +55,8 @@ struct YabomishPrefs {
         var homophoneMultiReading = false
         var homophoneAutoExit = false
         var suggestEnabled = true
+        var afmSuggest = false  // Apple Foundation Models 停頓補全（預設關，macOS 26+）
+        var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
         var fuzzyMatch = true
         var suggestStrategy = "general"
         var wordCorpus = "wiki"
@@ -130,6 +132,8 @@ struct YabomishPrefs {
         s.homophoneMultiReading = defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
+        s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
+        s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
         s.fuzzyMatch = defaults.object(forKey: "fuzzyMatch") as? Bool ?? true
         s.suggestStrategy = defaults.string(forKey: "suggestStrategy") ?? "general"
         s.wordCorpus = defaults.string(forKey: "wordCorpus") ?? "wiki"
@@ -608,6 +612,17 @@ struct YabomishPrefs {
             defaults.set(newValue, forKey: "suggestEnabled")
             refreshSnapshot()
         }
+    }
+
+    /// AFM 背景補全（停頓 1.2s 觸發，預設關；需 macOS 26 + FoundationModels）。
+    static var afmSuggest: Bool {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmSuggest }
+        set { defaults.set(newValue, forKey: "afmSuggest"); refreshSnapshot() }
+    }
+    /// AFM 模式：false = 續寫最後一段；true = 建議下一句開頭（同開時下一句優先）。
+    static var afmNextSentence: Bool {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmNextSentence }
+        set { defaults.set(newValue, forKey: "afmNextSentence"); refreshSnapshot() }
     }
 
     /// Fuzzy match: try adjacent-key substitution when no candidates found

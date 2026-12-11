@@ -72,6 +72,14 @@ import Foundation
     }
     /// 聯想列預先反白第一個候選（預設關）。關閉時聯想顯示不反白，
     /// 數字鍵仍可選詞、方向鍵從第一個候選開始導航
+    var afmSuggest: Bool {
+        get { access(keyPath: \.afmSuggest); return ud.object(forKey: "afmSuggest") as? Bool ?? false }
+        set { withMutation(keyPath: \.afmSuggest) { ud.set(newValue, forKey: "afmSuggest") }; postChange() }
+    }
+    var afmNextSentence: Bool {
+        get { access(keyPath: \.afmNextSentence); return ud.object(forKey: "afmNextSentence") as? Bool ?? false }
+        set { withMutation(keyPath: \.afmNextSentence) { ud.set(newValue, forKey: "afmNextSentence") }; postChange() }
+    }
     var suggestPreselect: Bool {
         get { access(keyPath: \.suggestPreselect); return ud.object(forKey: "suggestPreselect") as? Bool ?? false }
         set { withMutation(keyPath: \.suggestPreselect) { ud.set(newValue, forKey: "suggestPreselect") }; postChange() }
