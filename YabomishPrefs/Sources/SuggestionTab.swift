@@ -43,6 +43,12 @@ struct SuggestionTab: View {
                               desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
                               on: $store.afmNextSentence)
                     InsetDivider()
+                    InsetDivider()
+                    SegmentedRow("AFM 候選數", selection: Binding(
+                        get: { String(store.afmCandidateCount) },
+                        set: { store.afmCandidateCount = Int($0) ?? 2 }),
+                        options: [("1", "1 條"), ("2", "2 條"), ("3", "3 條")])
+                    InsetDivider()
                     SegmentedRow("AFM 停頓秒數", selection: Binding(
                         get: { store.afmPauseSeconds <= 0.9 ? "0.6" : (store.afmPauseSeconds <= 1.6 ? "1.2" : "2.0") },
                         set: { store.afmPauseSeconds = Double($0) ?? 1.2 }),
