@@ -1589,7 +1589,7 @@ extension YabomishInputController: InputEngineDelegate {
             Task { await self.afmComplete(gen: gen, context: promptCtx) }
         }
         Self.afmPendingWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + YabomishPrefs.afmPauseSeconds, execute: work)
         #endif
     }
 
@@ -1621,10 +1621,18 @@ extension YabomishInputController: InputEngineDelegate {
             let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard gen == Self._afmGen, engine.composing.isEmpty, !text.isEmpty else { return }
             let clean = String(text.prefix(12))
+            // 多候選：第二次以 temperature 采样取另一條（去重後併列；失敗不擋第一條）
+            var suggestions = [clean]
+            if let resp2 = try? await session.respond(
+                to: context + "\n（換個說法）",
+                options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12)) {
+                let clean2 = String(resp2.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+                if !clean2.isEmpty, clean2 != clean { suggestions.append(clean2) }
+            }
             Self.afmLastSuggestion = clean
             Self.afmLastContext = context
             Self.afmLastTime = Date()
-            engineDidSuggest([clean])
+            engineDidSuggest(suggestions)
         } catch {
             DebugLog.log("AFM completion skipped: \(error.localizedDescription)")
             return
