@@ -33,6 +33,16 @@ struct SuggestionTab: View {
                 ToggleRow(label: "聯想預先反白", icon: "highlighter",
                           desc: "反白聯想列第一個候選（預設關）",
                           on: $store.suggestPreselect)
+                InsetDivider()
+                ToggleRow(label: "AFM 停頓補全", icon: "sparkles",
+                          desc: "停頓 1.2 秒後由系統小模型續寫（預設關；需 macOS 26，僅本機）",
+                          on: $store.afmSuggest)
+                if store.afmSuggest {
+                    InsetDivider()
+                    ToggleRow(label: "AFM 下一句建議", icon: "text.append",
+                              desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
+                              on: $store.afmNextSentence)
+                }
             }
 
             SettingsSection(title: "語境切換",

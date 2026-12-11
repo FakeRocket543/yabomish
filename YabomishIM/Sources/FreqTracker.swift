@@ -34,6 +34,9 @@ final class FreqTracker {
 
     private var prefsObserver: Any?
     private var reloadWorkItem: DispatchWorkItem?
+    /// 個人管線閒置重建：送出後 30s 無新記錄才把 pending 批次落盤（解低頻詞卡 pending）。
+    private var idleRebuildWorkItem: DispatchWorkItem?
+    private var dirtySinceIdle = false
 
     init(dir: String? = nil) {
         // SQLite DB always in local App Support (never in iCloud/sync folder —
@@ -66,6 +69,7 @@ final class FreqTracker {
     }
 
     deinit {
+        idleRebuildWorkItem?.cancel()
         #if os(macOS)
         if let prefsObserver {
             DistributedNotificationCenter.default().removeObserver(prefsObserver)
@@ -160,6 +164,7 @@ final class FreqTracker {
 
     func record(code: String, char: String) {
         guard !suppressRecording else { return }
+        scheduleIdleRebuild()
         // Cache updates synchronously (read-your-writes on the typing thread);
         // SQLite persistence stays batched on bgQueue.
         cacheLock.lock()
@@ -176,6 +181,7 @@ final class FreqTracker {
 
     func recordBigram(prev: String, char: String) {
         guard !suppressRecording, !prev.isEmpty else { return }
+        scheduleIdleRebuild()
         cacheLock.lock()
         bigramCache[prev, default: [:]][char, default: 0] += 1
         cacheLock.unlock()
@@ -217,7 +223,27 @@ final class FreqTracker {
         pendingBigram.removeAll(keepingCapacity: true)
     }
 
-    func flushAll() { bgQueue.sync { flushFreq(); flushBigram() } }
+    /// 閒置重建排程（30s debounce）：pending 超過批次門檻會在 record 時直接 flush；
+    /// 此排程保證低頻個人詞（<50 筆）也在閒置後落盤。
+    private func scheduleIdleRebuild() {
+        dirtySinceIdle = true
+        idleRebuildWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.dirtySinceIdle else { return }
+            self.dirtySinceIdle = false
+            self.bgQueue.async { [weak self] in
+                guard let self else { return }
+                self.flushFreq(); self.flushBigram()
+            }
+        }
+        idleRebuildWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: item)
+    }
+
+    func flushAll() {
+        idleRebuildWorkItem?.cancel(); idleRebuildWorkItem = nil; dirtySinceIdle = false
+        bgQueue.sync { flushFreq(); flushBigram() }
+    }
 
     // MARK: - Query (pure in-memory; no SQLite, no queue hop)
 
@@ -440,6 +466,7 @@ final class FreqTracker {
     }
 
     func reset() {
+        idleRebuildWorkItem?.cancel(); idleRebuildWorkItem = nil; dirtySinceIdle = false
         bgQueue.sync {
             pendingFreq.removeAll(keepingCapacity: true)
             pendingBigram.removeAll(keepingCapacity: true)

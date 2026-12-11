@@ -19,6 +19,8 @@ protocol IMEPreferences {
     func domainPriority(_ key: String) -> Int
     var punctuationPairing: Bool { get }
     var homophoneAutoExit: Bool { get }
+    var afmSuggest: Bool { get }
+    var afmNextSentence: Bool { get }
 }
 
 /// Bridges the static YabomishPrefs into an instance conforming to IMEPreferences.
@@ -39,4 +41,6 @@ final class DefaultPreferences: IMEPreferences {
     func domainPriority(_ key: String) -> Int { YabomishPrefs.domainPriority(key) }
     var punctuationPairing: Bool { YabomishPrefs.punctuationPairing }
     var homophoneAutoExit: Bool { YabomishPrefs.homophoneAutoExit }
+    var afmSuggest: Bool { YabomishPrefs.afmSuggest }
+    var afmNextSentence: Bool { YabomishPrefs.afmNextSentence }
 }
