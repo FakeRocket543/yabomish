@@ -298,9 +298,13 @@ class YabomishInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         let menu = NSMenu()
-        let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
-        prefsItem.target = self
-        menu.addItem(prefsItem)
+        // nano 變體無偏好設定程式（suite 隔離，stable 那支調了也不影響 nano），不放入口避免誤導。
+        let isNano = (Bundle.main.bundleIdentifier ?? "").contains("Nano")
+        if !isNano {
+            let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
+            prefsItem.target = self
+            menu.addItem(prefsItem)
+        }
         return menu
     }
 
@@ -308,6 +312,7 @@ class YabomishInputController: IMKInputController {
         // 依 bundle ID 選偏好程式：dev 變體開 ~/Applications/YabomishDevPrefs.app
         //（寫 dev suite），stable 開 /Applications/YabomishPrefs.app。
         // 寫錯 suite 的話 IM 的偏好快照永遠看不到（這就是「調了沒反應」）。
+        if (Bundle.main.bundleIdentifier ?? "").contains("Nano") { return }  // nano 無設定程式（與選單閘門一致）
         let isDev = (Bundle.main.bundleIdentifier ?? "").contains("Dev")
         let appPath = isDev
             ? NSHomeDirectory() + "/Applications/YabomishDevPrefs.app"
@@ -478,6 +483,7 @@ class YabomishInputController: IMKInputController {
                                      replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             }
         }
+        Self.afmSessionStyle = nil  // AFM 會話語境隨切 app 失效（不落盤）
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
         resetEnglishSuggestState()
         panel.hide()
@@ -1569,6 +1575,8 @@ extension YabomishInputController: InputEngineDelegate {
 
     // MARK: - AFM background completion (macOS-only, default off)
 
+    /// 會話級 AFM 語境（`,,AFM<文字>` 設定；deactivate 清除，不落盤）。
+    private static var afmSessionStyle: String? = nil
     private static var _afmGen = 0
     private static var afmPendingWork: DispatchWorkItem?
     /// 最近一次 AFM 建議（供退格至空 re-arm，不重呼模型）；30 秒過期。
@@ -1593,6 +1601,11 @@ extension YabomishInputController: InputEngineDelegate {
         #endif
     }
 
+    func engineDidAFMSetStyle(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        Self.afmSessionStyle = trimmed.isEmpty ? nil : String(trimmed.prefix(60))
+    }
+
     @MainActor
     private func afmComplete(gen: Int, context: String) async {
         #if canImport(FoundationModels)
@@ -1610,24 +1623,30 @@ extension YabomishInputController: InputEngineDelegate {
         guard model.availability == .available else { return }
         do {
             let nextMode = YabomishPrefs.afmNextSentence
-            let session = LanguageModelSession(
-                model: model,
-                instructions: nextMode
-                    ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
-                    : "你只續寫最後一段繁體中文，不加解釋，不換行，最多 12 字，只輸出續寫部分。")
+            let baseInstr = nextMode
+                ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
+                : "你只續寫最後一段繁體中文，不加解釋，不換行，最多 12 字，只輸出續寫部分。"
+            let stylePrefix = Self.afmSessionStyle.map { "\($0)。 " } ?? ""
+            let session = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
             let resp = try await session.respond(
                 to: context,
                 options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12))
             let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard gen == Self._afmGen, engine.composing.isEmpty, !text.isEmpty else { return }
             let clean = String(text.prefix(12))
-            // 多候選：第二次以 temperature 采样取另一條（去重後併列；失敗不擋第一條）
+            // 多候選：afmCandidateCount 條（每次換 prompt 變體，去重併列；失敗不擋前面已得）
             var suggestions = [clean]
-            if let resp2 = try? await session.respond(
-                to: context + "\n（換個說法）",
-                options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12)) {
-                let clean2 = String(resp2.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
-                if !clean2.isEmpty, clean2 != clean { suggestions.append(clean2) }
+            let wantTotal = min(3, max(1, YabomishPrefs.afmCandidateCount))
+            var variant = 2
+            while suggestions.count < wantTotal, variant <= 3 {
+                let suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
+                if let respN = try? await session.respond(
+                    to: context + suffix,
+                    options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12)) {
+                    let cleanN = String(respN.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+                    if !cleanN.isEmpty, !suggestions.contains(cleanN) { suggestions.append(cleanN) }
+                }
+                variant += 1
             }
             Self.afmLastSuggestion = clean
             Self.afmLastContext = context

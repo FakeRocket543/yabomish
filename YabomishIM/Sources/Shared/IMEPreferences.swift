@@ -22,6 +22,7 @@ protocol IMEPreferences {
     var afmSuggest: Bool { get }
     var afmNextSentence: Bool { get }
     var afmPauseSeconds: Double { get }
+    var afmCandidateCount: Int { get }
 }
 
 /// Bridges the static YabomishPrefs into an instance conforming to IMEPreferences.
@@ -45,4 +46,5 @@ final class DefaultPreferences: IMEPreferences {
     var afmSuggest: Bool { YabomishPrefs.afmSuggest }
     var afmNextSentence: Bool { YabomishPrefs.afmNextSentence }
     var afmPauseSeconds: Double { YabomishPrefs.afmPauseSeconds }
+    var afmCandidateCount: Int { YabomishPrefs.afmCandidateCount }
 }

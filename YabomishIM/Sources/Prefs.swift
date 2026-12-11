@@ -56,6 +56,7 @@ struct YabomishPrefs {
         var homophoneAutoExit = false
         var suggestEnabled = true
         var afmSuggest = false  // Apple Foundation Models 停頓補全（預設關，macOS 26+）
+        var afmCandidateCount: Int = 2  // AFM 候選數（1...3）
         var afmPauseSeconds: Double = 1.2  // AFM 停頓觸發秒數（0.6/1.2/2.0 三段）
         var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
         var fuzzyMatch = true
@@ -135,6 +136,7 @@ struct YabomishPrefs {
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
         s.afmPauseSeconds = defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2
+        s.afmCandidateCount = defaults.object(forKey: "afmCandidateCount") as? Int ?? 2
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
         s.fuzzyMatch = defaults.object(forKey: "fuzzyMatch") as? Bool ?? true
         s.suggestStrategy = defaults.string(forKey: "suggestStrategy") ?? "general"
@@ -620,6 +622,11 @@ struct YabomishPrefs {
     static var afmSuggest: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmSuggest }
         set { defaults.set(newValue, forKey: "afmSuggest"); refreshSnapshot() }
+    }
+    /// AFM 候選數（1...3，越界夾限；每次額外一條多一次 respond，停頓非同步）。
+    static var afmCandidateCount: Int {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmCandidateCount }
+        set { defaults.set(min(3, max(1, newValue)), forKey: "afmCandidateCount"); refreshSnapshot() }
     }
     /// AFM 停頓秒數（0.6/1.2/2.0 三段，越界夾限）。
     static var afmPauseSeconds: Double {

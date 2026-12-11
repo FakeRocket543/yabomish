@@ -14,6 +14,8 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidSuggest(_ suggestions: [String])
     /// AFM 背景補全請求（context = 最近送出文字）；platform 端 debounce 1.2s 後呼叫模型，完成時組字仍空才回 engineDidSuggest。預設 no-op。
     func engineDidAFMSuggest(context: String)
+    /// `,,AFM<文字>` / `,,AFMR`：設定/清除會話級 AFM 語境（空字串 = 回預設）；platform 記憶體保存，deactivate 失效。預設 no-op。
+    func engineDidAFMSetStyle(_ text: String)
     func engineDidPasteText(_ text: String)
     /// `,,AI <prompt>`：請平台非同步呼叫本機 LLM（macOS: /usr/bin/fm respond）。
     /// engine 不等待；完成後平台自行 commit 或 fallback 到剪貼簿。
@@ -31,6 +33,7 @@ protocol InputEngineDelegate: AnyObject {
 }
 extension InputEngineDelegate {
     func engineDidAFMSuggest(context: String) {}
+    func engineDidAFMSetStyle(_ text: String) {}
     func engineDidRequestLLM(_ prompt: String) {}
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
@@ -610,6 +613,23 @@ final class InputEngine {
                 // 未知碼 → 開選單當 fallback（比吐一行錯誤有用——清單本身就是答案）
                 delegate?.engineDidShowToast("無此 preset：\(sub)")
                 delegate?.engineDidOpenPresetPicker(CommaCommandRunner.presets)
+            }
+            return
+        }
+        // ,,AFMR / ,,AFM<文字>：會話級 AFM 語境（platform 記憶體保存，deactivate 失效）。
+        // inline 組字只能收 ASCII，中文語境需以 ,,AFM 開窗輸入（見 engineDidOpenLLMPrompt 路徑之外的專用提示）。
+        if cmd == "afmr" {
+            delegate?.engineDidAFMSetStyle("")
+            delegate?.engineDidShowToast("AFM 語境已回預設")
+            return
+        }
+        if cmd.hasPrefix("afm") {
+            let inline = String(raw.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+            if !inline.isEmpty {
+                delegate?.engineDidAFMSetStyle(inline)
+                delegate?.engineDidShowToast("AFM 語境：\(String(inline.prefix(20)))")
+            } else {
+                delegate?.engineDidShowToast("AFM 語境：打 ,,AFM<文字> 設定（中文請用浮動窗 ,,AI 路徑輸入後貼上），,,AFMR 回預設")
             }
             return
         }
