@@ -83,6 +83,8 @@ final class InputEngine {
     var _lastCommittedText: String { _lastCommitted }
     private var _prevCommitted = ""
     private var _recentCommitted = ""
+    /// AFM 專用語境：保留最近 2 句（最多 64 字），句號不清、換行才清（與 trigram 的 _recentCommitted 分離）。
+    private var _afmContext = ""
 
     // Same-sound
     private var _isSameSoundMode = false
@@ -324,6 +326,7 @@ final class InputEngine {
         }
         if _composing.isEmpty {
             if !_recentCommitted.isEmpty { _recentCommitted = String(_recentCommitted.dropLast()) }
+            if !_afmContext.isEmpty { _afmContext = String(_afmContext.dropLast()) }
             if !_currentCandidates.isEmpty { _currentCandidates = []; _notifyCandidates() }
             delegate?.engineDidDeleteBack()
             return
@@ -974,6 +977,9 @@ final class InputEngine {
         if _recentCommitted.count > 10 { _recentCommitted = String(_recentCommitted.suffix(10)) }
         let sentenceEnders: Set<Character> = ["。", "！", "？", ".", "!", "?", "\n", "；", ";"]
         if let last = text.last, sentenceEnders.contains(last) { _recentCommitted = "" }
+        // AFM 語境：跨句保留（句號不清），僅換行清空，上限 64 字。
+        if text.contains("\n") { _afmContext = "" } else { _afmContext += text }
+        if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
 
         _composing = ""; _currentCandidates = []
         _isWildcard = false
@@ -1010,7 +1016,7 @@ final class InputEngine {
         }
         // AFM 背景補全（預設關）：platform 端 debounce 1.2s 後呼叫，組字仍空才顯示。
         if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode {
-            delegate?.engineDidAFMSuggest(context: _recentCommitted)
+            delegate?.engineDidAFMSuggest(context: _afmContext)
         }
         #endif
     }
@@ -1039,6 +1045,8 @@ final class InputEngine {
         _lastCommitted = text.isEmpty ? "" : String(text.suffix(1))
         _recentCommitted += text
         if _recentCommitted.count > 10 { _recentCommitted = String(_recentCommitted.suffix(10)) }
+        if text.contains("\n") { _afmContext = "" } else { _afmContext += text }
+        if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
     }
     #endif
 

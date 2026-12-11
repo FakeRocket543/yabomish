@@ -21,6 +21,7 @@ protocol IMEPreferences {
     var homophoneAutoExit: Bool { get }
     var afmSuggest: Bool { get }
     var afmNextSentence: Bool { get }
+    var afmPauseSeconds: Double { get }
 }
 
 /// Bridges the static YabomishPrefs into an instance conforming to IMEPreferences.
@@ -43,4 +44,5 @@ final class DefaultPreferences: IMEPreferences {
     var homophoneAutoExit: Bool { YabomishPrefs.homophoneAutoExit }
     var afmSuggest: Bool { YabomishPrefs.afmSuggest }
     var afmNextSentence: Bool { YabomishPrefs.afmNextSentence }
+    var afmPauseSeconds: Double { YabomishPrefs.afmPauseSeconds }
 }

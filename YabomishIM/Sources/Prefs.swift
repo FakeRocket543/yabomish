@@ -56,6 +56,7 @@ struct YabomishPrefs {
         var homophoneAutoExit = false
         var suggestEnabled = true
         var afmSuggest = false  // Apple Foundation Models 停頓補全（預設關，macOS 26+）
+        var afmPauseSeconds: Double = 1.2  // AFM 停頓觸發秒數（0.6/1.2/2.0 三段）
         var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
         var fuzzyMatch = true
         var suggestStrategy = "general"
@@ -133,6 +134,7 @@ struct YabomishPrefs {
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
+        s.afmPauseSeconds = defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
         s.fuzzyMatch = defaults.object(forKey: "fuzzyMatch") as? Bool ?? true
         s.suggestStrategy = defaults.string(forKey: "suggestStrategy") ?? "general"
@@ -618,6 +620,11 @@ struct YabomishPrefs {
     static var afmSuggest: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmSuggest }
         set { defaults.set(newValue, forKey: "afmSuggest"); refreshSnapshot() }
+    }
+    /// AFM 停頓秒數（0.6/1.2/2.0 三段，越界夾限）。
+    static var afmPauseSeconds: Double {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmPauseSeconds }
+        set { defaults.set(min(2.0, max(0.6, newValue)), forKey: "afmPauseSeconds"); refreshSnapshot() }
     }
     /// AFM 模式：false = 續寫最後一段；true = 建議下一句開頭（同開時下一句優先）。
     static var afmNextSentence: Bool {

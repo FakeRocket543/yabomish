@@ -76,6 +76,10 @@ import Foundation
         get { access(keyPath: \.afmSuggest); return ud.object(forKey: "afmSuggest") as? Bool ?? false }
         set { withMutation(keyPath: \.afmSuggest) { ud.set(newValue, forKey: "afmSuggest") }; postChange() }
     }
+    var afmPauseSeconds: Double {
+        get { access(keyPath: \.afmPauseSeconds); return ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2 }
+        set { withMutation(keyPath: \.afmPauseSeconds) { ud.set(min(2.0, max(0.6, newValue)), forKey: "afmPauseSeconds") }; postChange() }
+    }
     var afmNextSentence: Bool {
         get { access(keyPath: \.afmNextSentence); return ud.object(forKey: "afmNextSentence") as? Bool ?? false }
         set { withMutation(keyPath: \.afmNextSentence) { ud.set(newValue, forKey: "afmNextSentence") }; postChange() }

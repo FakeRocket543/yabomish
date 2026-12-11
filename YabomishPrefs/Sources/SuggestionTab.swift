@@ -42,6 +42,11 @@ struct SuggestionTab: View {
                     ToggleRow(label: "AFM 下一句建議", icon: "text.append",
                               desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
                               on: $store.afmNextSentence)
+                    InsetDivider()
+                    SegmentedRow("AFM 停頓秒數", selection: Binding(
+                        get: { store.afmPauseSeconds <= 0.9 ? "0.6" : (store.afmPauseSeconds <= 1.6 ? "1.2" : "2.0") },
+                        set: { store.afmPauseSeconds = Double($0) ?? 1.2 }),
+                        options: [("0.6", "0.6 秒"), ("1.2", "1.2 秒"), ("2.0", "2.0 秒")])
                 }
             }
 
