@@ -483,7 +483,8 @@ class YabomishInputController: IMKInputController {
                                      replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             }
         }
-        Self.afmSessionStyle = nil  // AFM 會話語境隨切 app 失效（不落盤）
+        Self.afmSessionStyle = nil
+        Self._afmGen += 1; Self.afmPendingWork?.cancel(); Self.afmPendingWork = nil; Self.afmLastSuggestion = nil  // AFM 跨 session 清理：作廢在途工作與快取  // AFM 會話語境隨切 app 失效（不落盤）
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
         resetEnglishSuggestState()
         panel.hide()
@@ -1591,7 +1592,7 @@ extension YabomishInputController: InputEngineDelegate {
         let gen = Self._afmGen
         let promptCtx = String(context.suffix(64))
         Self.afmPendingWork?.cancel()
-        Self.afmLastSuggestion = nil
+        // 不在此清 afmLastSuggestion：re-arm 顯示最近成功建議直到新成功覆寫或過期（30s 閘門在 afmRearmIfNeeded）
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             Task { await self.afmComplete(gen: gen, context: promptCtx) }
@@ -1639,6 +1640,7 @@ extension YabomishInputController: InputEngineDelegate {
             let wantTotal = min(3, max(1, YabomishPrefs.afmCandidateCount))
             var variant = 2
             while suggestions.count < wantTotal, variant <= 3 {
+                guard gen == Self._afmGen, engine.composing.isEmpty else { return }  // 過期/已組字：不燒模型、不寫快取
                 let suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
                 if let respN = try? await session.respond(
                     to: context + suffix,
@@ -1648,6 +1650,7 @@ extension YabomishInputController: InputEngineDelegate {
                 }
                 variant += 1
             }
+            guard gen == Self._afmGen, engine.composing.isEmpty else { return }
             Self.afmLastSuggestion = clean
             Self.afmLastContext = context
             Self.afmLastTime = Date()
