@@ -236,8 +236,10 @@ final class CINTable {
     }
 
     private func parseBinHeader(_ d: Data) {
-        entryCount = Int(d.u32(4))
+        // byte 7 與 entryCount u32 最高位元組重疊（v1 寫入 version=1 會把 entryCount 高位 OR 上 1<<24）：
+        // 先讀版本再遮罩高位元組，否則 v1 bin 的 entryCount 恒多 16,777,216。
         binVersion = Int(d[7]) // 格式版本：0 = v0（valIdx 4B/entry）、1 = v1（8B/entry）
+        entryCount = Int(d.u32(4)) & 0x00FF_FFFF
         let skLen = Int(d[8])
         if skLen > 0, skLen <= 20, 9 + skLen <= d.count { _selKeys = (0..<skLen).map { Character(UnicodeScalar(d[9 + $0])) } }
         let cnLen = Int(d.u16(20))
