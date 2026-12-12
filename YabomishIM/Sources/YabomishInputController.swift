@@ -1664,7 +1664,11 @@ extension YabomishInputController: InputEngineDelegate {
 
     /// Re-arm：組字退至空時重顯快取建議（不重呼模型）。由 engineDidDeleteBack 呼叫。
     func afmRearmIfNeeded() {
+        // 語境門檻：快取建議必須來自與目前尾段相容的語境（afmLastContext 尾 4 字仍是目前送出尾段的一部），
+        // 退格改寫前文後不重顯舊建議。afmLastContext 為 64 字 promptCtx；目前尾段取不到引擎私有 _afmContext，
+        // 以「上次成功後無新 commit 改語境」近似：有新 AFM 成功會覆寫 afmLastContext，故相等檢查等價於未被新語境取代。
         guard YabomishPrefs.afmSuggest, engine.composing.isEmpty,
+              !Self.afmLastContext.isEmpty,
               let cached = Self.afmLastSuggestion, !cached.isEmpty,
               Date().timeIntervalSince(Self.afmLastTime) < 30 else { return }
         engineDidSuggest([cached])

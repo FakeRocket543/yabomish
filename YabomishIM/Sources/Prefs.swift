@@ -135,7 +135,7 @@ struct YabomishPrefs {
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
-        s.afmPauseSeconds = defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2
+        s.afmPauseSeconds = min(2.0, max(0.6, defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2))  // 載入夾限（手改 plist 防越界）
         s.afmCandidateCount = defaults.object(forKey: "afmCandidateCount") as? Int ?? 2
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
         s.fuzzyMatch = defaults.object(forKey: "fuzzyMatch") as? Bool ?? true
