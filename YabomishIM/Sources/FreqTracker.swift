@@ -194,6 +194,7 @@ final class FreqTracker {
 
     func recordTrigram(prev2: String, prev1: String, char: String) {
         guard !suppressRecording, !prev2.isEmpty, !prev1.isEmpty else { return }
+        scheduleIdleRebuild()
         let key = prev2 + "|" + prev1
         cacheLock.lock()
         bigramCache[key, default: [:]][char, default: 0] += 1
