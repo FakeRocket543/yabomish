@@ -123,6 +123,8 @@ final class InputEngine {
     // MARK: - Thread-safe public accessors
 
     var composing: String { sync { _composing } }
+    /// AFM 只讀語境尾段（供 controller re-arm 精確比對；與 afmLastContext 同為 64 字上限）
+    var afmContextText: String { sync { _afmContext } }
     var currentCandidates: [String] { sync { _currentCandidates } }
     var isEnglishMode: Bool { sync { _isEnglishMode } }
     var isZhuyinMode: Bool { sync { _isZhuyinMode } }
@@ -409,6 +411,9 @@ final class InputEngine {
             _recordLookup(mode: "to", query: _sameSoundBase, char: char, codes: codes)
             DebugLog.log("YabomishKB: sameSound selectCandidate autoExit=\(prefs.homophoneAutoExit) base='\(_sameSoundBase)' char='\(char)'")
             delegate?.engineDidCommit(char)
+            // 同音 step 2 只更新 AFM 語境、不觸發 AFM：同音候選是反查結果而非連續組字，
+            // 以其續寫會汙染語境（且 _commitText 路徑同樣以 !_isSameSoundMode 排除觸發）。
+            recordCommitForAFM(char)
             if !codes.isEmpty { delegate?.engineDidShowCodeHint("\(char) → \(codes.joined(separator: " / "))", duration: 3.0) }
             _sameSoundBase = ""; _composing = ""; _currentCandidates = []
             if prefs.homophoneAutoExit {
@@ -524,6 +529,8 @@ final class InputEngine {
         let entry = _currentCandidates[index]
         let char = String(entry.prefix(1))
         delegate?.engineDidCommit(char)
+        // 拼音反查選字只更新 AFM 語境、不觸發 AFM（理由同同音 step 2：反查字非連續組字結果）。
+        recordCommitForAFM(char)
         let codes = cinTable.reverseLookup(char)
         _recordLookup(mode: _pinyinSimplified ? "pys" : "pyt", query: _composing, char: char, codes: codes)
         if !codes.isEmpty { delegate?.engineDidShowToast("\(char) → \(codes.joined(separator: " / "))") }
@@ -619,11 +626,18 @@ final class InputEngine {
         // ,,AFMR / ,,AFM<文字>：會話級 AFM 語境（platform 記憶體保存，deactivate 失效）。
         // inline 組字只能收 ASCII，中文語境需以 ,,AFM 開窗輸入（見 engineDidOpenLLMPrompt 路徑之外的專用提示）。
         if cmd == "afmr" {
+            // AFM 未開啟時明確提示（不靜默重置——,,AFMR 在未啟用時本無效果，toast 讓使用者知道要先去設定開啟）
+            guard prefs.afmSuggest else {
+                delegate?.engineDidShowToast("AFM 未開啟（設定 → 聯想）"); return
+            }
             delegate?.engineDidAFMSetStyle("")
             delegate?.engineDidShowToast("AFM 語境已回預設")
             return
         }
         if cmd.hasPrefix("afm") {
+            guard prefs.afmSuggest else {
+                delegate?.engineDidShowToast("AFM 未開啟（設定 → 聯想）"); return
+            }
             let inline = String(raw.dropFirst(3)).trimmingCharacters(in: .whitespaces)
             if !inline.isEmpty {
                 delegate?.engineDidAFMSetStyle(inline)
@@ -657,7 +671,9 @@ final class InputEngine {
             for (i, e) in entries.enumerated() {
                 lines.append("\(i + 1). \(e.char) \(e.code)" + (e.query.isEmpty ? "" : " ←\(e.query)"))
             }
-            delegate?.engineDidCommit(lines.joined(separator: "\n"))
+            let dumpText = lines.joined(separator: "\n")
+            delegate?.engineDidCommit(dumpText)
+            recordCommitForAFM(dumpText)  // 多行傾倒含換行 → AFM 語境依規則清空
             return
         }
         if cmd == "rh" { freqTracker.clearLookups(); delegate?.engineDidShowToast("查字歷史已清除"); return }
@@ -758,7 +774,9 @@ final class InputEngine {
             #else
             let suggestCommands = true
             #endif
-            delegate?.engineDidCommit(CommaCommandHelp.helpText(suggestCommands: suggestCommands))
+            let helpText = CommaCommandHelp.helpText(suggestCommands: suggestCommands)
+            delegate?.engineDidCommit(helpText)
+            recordCommitForAFM(helpText)  // 多行說明含換行 → AFM 語境依規則清空
             return
         }
         if cmd == "pys" || cmd == "pyt" {
@@ -953,6 +971,22 @@ final class InputEngine {
         DebugLog.log("YabomishKB: lookupHistory \(mode) '\(query)' → \(char) \(codes.joined(separator: "/"))")
     }
 
+    /// AFM 語境記帳（所有送字路徑共用同一規則）：跨句保留（句號不清），僅換行清空，上限 64 字。
+    private func recordCommitForAFM(_ text: String) {
+        if text.contains("\n") { _afmContext = "" } else { _afmContext += text }
+        if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
+    }
+
+    /// AFM 觸發閘門：與 _commitText 原有條件一致，另排除英文模式（英文直送不經引擎組字，
+    /// 語境已與文件脫節，續寫建議無意義）。必須在引擎鎖內呼叫。
+    private func maybeTriggerAFM() {
+        #if !MINIMAL
+        if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode && !_isEnglishMode {
+            delegate?.engineDidAFMSuggest(context: _afmContext)
+        }
+        #endif
+    }
+
     private func _commitText(_ text: String) {
         DebugLog.log("YabomishKB: commitText='\(text)' composing='\(_composing)' sameSound=\(_isSameSoundMode ? 1 : 0)")
         // Same-sound step 2 via Space/VRSF — 這條路不經過 selectCandidate 分支，補記查字歷史
@@ -997,9 +1031,7 @@ final class InputEngine {
         if _recentCommitted.count > 10 { _recentCommitted = String(_recentCommitted.suffix(10)) }
         let sentenceEnders: Set<Character> = ["。", "！", "？", ".", "!", "?", "\n", "；", ";"]
         if let last = text.last, sentenceEnders.contains(last) { _recentCommitted = "" }
-        // AFM 語境：跨句保留（句號不清），僅換行清空，上限 64 字。
-        if text.contains("\n") { _afmContext = "" } else { _afmContext += text }
-        if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
+        recordCommitForAFM(text)
 
         _composing = ""; _currentCandidates = []
         _isWildcard = false
@@ -1034,10 +1066,8 @@ final class InputEngine {
                 delegate?.engineDidSuggest(results)
             }
         }
-        // AFM 背景補全（預設關）：platform 端 debounce 1.2s 後呼叫，組字仍空才顯示。
-        if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode {
-            delegate?.engineDidAFMSuggest(context: _afmContext)
-        }
+        // AFM 背景補全（預設關）：platform 端 debounce 後呼叫，組字仍空才顯示。
+        maybeTriggerAFM()
         #endif
     }
 
@@ -1065,8 +1095,10 @@ final class InputEngine {
         _lastCommitted = text.isEmpty ? "" : String(text.suffix(1))
         _recentCommitted += text
         if _recentCommitted.count > 10 { _recentCommitted = String(_recentCommitted.suffix(10)) }
-        if text.contains("\n") { _afmContext = "" } else { _afmContext += text }
-        if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
+        // Snippet 送字與一般送字同一 AFM 記帳：更新語境並觸發（觸發會 bump gen，
+        // 使前一筆送字排程的 AFM 以新語境重排，不以舊語境誤觸發）。
+        recordCommitForAFM(text)
+        maybeTriggerAFM()
     }
     #endif
 

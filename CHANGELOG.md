@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### 修正
+
+- **語料下載退避死鎖（`DataDownloader`，0.4.15 引入）**：退避期早退路徑漏解非遞迴 `downloadLock`——首次進入退避後鎖永久持有，下一次 `isInBackoff`/`ensureData` 呼叫在主執行緒永遠卡住，輸入法整個無回應（語料未就緒的機器必現）。另補：退避公式改單一實作（原測試只驗到測試副本）、`isDownloadInProgress` 外露避免下載進行中重複彈「下載聯想語料中…」toast
+- **AFM 跨 session 漏出（0.4.14 引入）**：AFM 狀態原為 static 且只在作用中 session 的 deactivate 分支清理——A app 在途的補全可在 B app 彈出候選窗、A 的快取建議可在 B 退格 re-arm、`,,AFM` 語境跨 app 殘留。改為 per-instance（僅作廢計數 `_afmGen` 保持靜態），activate/deactivate 所有分支一律作廢清理，送出前加 `activeSession === self` 守衛
+- **AFM 多道守衛**：密碼欄位（Secure Event Input）不再觸發/顯示/快取 AFM 建議（此前會把密碼語境送模型並在安全欄位彈窗）；英文模式不再觸發與顯示；re-arm 改要求語境完全相符（此前語境已變仍可能重顯舊建議，一個數字鍵就誤送）；snippets／同音／注音／`,,H`/`,,LH` 傾倒等送字路徑補齊語境記帳
+- **權限對話框反覆重問——改用穩定簽名**：所有二進位原為 ad-hoc 簽名，TCC/鑰匙圈授權以 cdhash 記憶，每次 build 視為全新 app，螢幕錄製／自動化／鑰匙圈 ACL 每裝一次版就重問。`yabomish.sh` 改在 build 尾端以使用者鑰匙圈的 Developer ID（自動偵測，`DEVELOPER_ID` 可覆寫）簽署 IM 與設定程式，安裝僅複製驗簽、不再 sudo 重簽 ad-hoc；`tools/all_platforms.sh` 同步移除 ad-hoc 重簽並修正 `.appbuild` 路徑
+- **`FreqTracker` 閒置排程收斂**：unigram/bigram/trigram 三條路徑原各自由 cancel+重配 DispatchWorkItem（每字元 3 次配置），改單一自排程工作項依最後記錄時間觸發，flush 語意不變
+- **AFM 設定小修**：`afm` 列入保留前綴（preset/text 自訂不再被內建吃掉或吃不掉）；AFM 未開啟時 `,,AFM`/`,,AFMR` 提示而未存語境；`afmCandidateCount` 載入與 PrefsStore getter 補夾限；聯想頁移除重複分隔線
+- **`release.sh` 資源檢查補強**：`-f` 改 `-s`（0 byte 檔不再誤過）＋補 `tables/` 目錄檢查
+
 ## [0.4.15] - 2026-12-14
 
 ### 修正

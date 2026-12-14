@@ -84,6 +84,17 @@ class YabomishInputController: IMKInputController {
     private static weak var activeSession: YabomishInputController?
     private static var yabomishWasActive = false
 
+    // AFM per-instance 狀態（宣告放在主 class 本體：extension 不得含 stored property）。
+    // 與 engine 同為 per-client 生命週期；僅 _afmGen 保持靜態，作為跨 session 作廢計數——
+    // 任一 session 的啟用／停用 bump 後，其他 session 的在途 completion 皆因 gen 不符而失效。
+    private var afmSessionStyle: String? = nil
+    private static var _afmGen = 0
+    private var afmPendingWork: DispatchWorkItem?
+    /// 最近一次 AFM 建議（供退格至空 re-arm，不重呼模型）；30 秒過期。
+    private var afmLastSuggestion: String?
+    private var afmLastContext: String = ""
+    private var afmLastTime: Date = .distantPast
+
     /// App 啟動後的一次性背景任務：字頻同步資料夾合併（syncFolder ↔ freq.db）。
     /// 於背景執行緒觸發，避免 FreqTracker 首次建立時的 SQLite／JSON I/O 落在主執行緒。
     static func startBackgroundTasks() {
@@ -312,6 +323,10 @@ class YabomishInputController: IMKInputController {
         // 依 bundle ID 選偏好程式：dev 變體開 ~/Applications/YabomishDevPrefs.app
         //（寫 dev suite），stable 開 /Applications/YabomishPrefs.app。
         // 寫錯 suite 的話 IM 的偏好快照永遠看不到（這就是「調了沒反應」）。
+        // 追查「設定程式不定時自行跳出」：每次觸發都記呼叫鏈——
+        // 若是 ,,P 誤觸會看到引擎 dispatch 幀；若是選單則是 IMK 幀。
+        let frames = Thread.callStackSymbols.suffix(14).joined(separator: " | ")
+        DebugLog.log("YabomishIM: openPrefs triggered — \(frames)")
         if (Bundle.main.bundleIdentifier ?? "").contains("Nano") { return }  // nano 無設定程式（與選單閘門一致）
         let isDev = (Bundle.main.bundleIdentifier ?? "").contains("Dev")
         let appPath = isDev
@@ -383,6 +398,9 @@ class YabomishInputController: IMKInputController {
             }
         }
         Self.activeSession = self
+        // 新 session 啟用：bump 靜態 gen 作廢其他 session 的在途 AFM，並清本實例快取
+        // （re-arm 建議不得跨 app 存活到下一個 session）。
+        invalidateAFMSession()
         panel.onCandidateSelected = { [weak self] text in
             guard let self else { return }
             if self.engine.isEnglishMode, !self.engCandidates.isEmpty,
@@ -418,7 +436,7 @@ class YabomishInputController: IMKInputController {
         #if !MINIMAL
         // 網路版（dl）安裝：首次啟用自動下載語料。完成後即時重載，不需重啟輸入法。
         // 失敗時靜默（僅記錄），下次啟用自動重試；離線時打字／查碼不受影響。
-        if !DataDownloader.isDataAvailable && !DataDownloader.isInBackoff {
+        if !DataDownloader.isDataAvailable && !DataDownloader.isInBackoff && !DataDownloader.isDownloadInProgress {
             showModeToast("下載聯想語料中…")
             DataDownloader.ensureData { [weak self] ok in
                 DispatchQueue.main.async {
@@ -465,6 +483,9 @@ class YabomishInputController: IMKInputController {
                 client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                                      replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             }
+            // 過期 session 同樣清本實例 AFM（不 bump gen：遲到的 deactivate 不得誤殺
+            // 新 session 在途 completion；本 session 結果由 activeSession 守衛擋下）。
+            invalidateAFMSession(bumpGen: false)
             resetEnglishSuggestState()
             super.deactivateServer(sender)
             return
@@ -483,8 +504,7 @@ class YabomishInputController: IMKInputController {
                                      replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             }
         }
-        Self.afmSessionStyle = nil
-        Self._afmGen += 1; Self.afmPendingWork?.cancel(); Self.afmPendingWork = nil; Self.afmLastSuggestion = nil  // AFM 跨 session 清理：作廢在途工作與快取  // AFM 會話語境隨切 app 失效（不落盤）
+        invalidateAFMSession()  // AFM 跨 session 清理：bump gen 作廢在途工作、清本實例快取與會話語境（不落盤）
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
         resetEnglishSuggestState()
         panel.hide()
@@ -1576,35 +1596,46 @@ extension YabomishInputController: InputEngineDelegate {
 
     // MARK: - AFM background completion (macOS-only, default off)
 
-    /// 會話級 AFM 語境（`,,AFM<文字>` 設定；deactivate 清除，不落盤）。
-    private static var afmSessionStyle: String? = nil
-    private static var _afmGen = 0
-    private static var afmPendingWork: DispatchWorkItem?
-    /// 最近一次 AFM 建議（供退格至空 re-arm，不重呼模型）；30 秒過期。
-    private static var afmLastSuggestion: String?
-    private static var afmLastContext: String = ""
-    private static var afmLastTime: Date = .distantPast
+    /// 會話級 AFM 語境（`,,AFM<文字>` 設定；deactivate 清除，不落盤）。狀態宣告在主 class 本體
+    /// （per-instance；僅 _afmGen 靜態），此處 extension 只放操作它們的方法。
+    /// 作廢全部在途 AFM 結果並清本實例狀態（activate／deactivate 兩路徑共用）。
+    /// bumpGen=false：過期 deactivate 分支用——本實例工作照樣取消、狀態照樣清，
+    /// 但不動全域 gen（否則遲到的 stale deactivate 會誤殺「新」session 已在途的 completion；
+    /// 本實例 completion 反正被 activeSession === self 守衛擋下，不需靠 gen）。
+    private func invalidateAFMSession(bumpGen: Bool = true) {
+        if bumpGen { Self._afmGen += 1 }
+        afmPendingWork?.cancel(); afmPendingWork = nil
+        afmLastSuggestion = nil; afmLastContext = ""; afmLastTime = .distantPast
+        afmSessionStyle = nil
+    }
 
     func engineDidAFMSuggest(context: String) {
         #if canImport(FoundationModels)
         guard YabomishPrefs.afmSuggest, !context.isEmpty else { return }
+        guard Self.activeSession === self else { return }
+        // Secure Event Input（密碼欄）：語境即密碼本文，不送模型、不排程、不顯示面板；
+        // bump gen 並取消本實例在途工作，連同進場前排程的 completion 一併作廢。
+        if IsSecureEventInputEnabled() {
+            Self._afmGen += 1; afmPendingWork?.cancel(); afmPendingWork = nil; return
+        }
+        guard !engine.isEnglishMode else { return }
         Self._afmGen += 1
         let gen = Self._afmGen
         let promptCtx = String(context.suffix(64))
-        Self.afmPendingWork?.cancel()
+        afmPendingWork?.cancel()
         // 不在此清 afmLastSuggestion：re-arm 顯示最近成功建議直到新成功覆寫或過期（30s 閘門在 afmRearmIfNeeded）
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             Task { await self.afmComplete(gen: gen, context: promptCtx) }
         }
-        Self.afmPendingWork = work
+        afmPendingWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + YabomishPrefs.afmPauseSeconds, execute: work)
         #endif
     }
 
     func engineDidAFMSetStyle(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        Self.afmSessionStyle = trimmed.isEmpty ? nil : String(trimmed.prefix(60))
+        afmSessionStyle = trimmed.isEmpty ? nil : String(trimmed.prefix(60))
     }
 
     @MainActor
@@ -1619,7 +1650,8 @@ extension YabomishInputController: InputEngineDelegate {
     @available(macOS 26.0, *)
     private func afmComplete26(gen: Int, context: String) async {
         #if canImport(FoundationModels)
-        guard gen == Self._afmGen, engine.composing.isEmpty, YabomishPrefs.afmSuggest else { return }
+        guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
+              !engine.isEnglishMode, !IsSecureEventInputEnabled(), YabomishPrefs.afmSuggest else { return }
         let model = SystemLanguageModel.default
         guard model.availability == .available else { return }
         do {
@@ -1627,20 +1659,22 @@ extension YabomishInputController: InputEngineDelegate {
             let baseInstr = nextMode
                 ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
                 : "你只續寫最後一段繁體中文，不加解釋，不換行，最多 12 字，只輸出續寫部分。"
-            let stylePrefix = Self.afmSessionStyle.map { "\($0)。 " } ?? ""
+            let stylePrefix = afmSessionStyle.map { "\($0)。 " } ?? ""
             let session = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
             let resp = try await session.respond(
                 to: context,
                 options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12))
             let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard gen == Self._afmGen, engine.composing.isEmpty, !text.isEmpty else { return }
+            guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
+                  !engine.isEnglishMode, !text.isEmpty else { return }
             let clean = String(text.prefix(12))
             // 多候選：afmCandidateCount 條（每次換 prompt 變體，去重併列；失敗不擋前面已得）
             var suggestions = [clean]
             let wantTotal = min(3, max(1, YabomishPrefs.afmCandidateCount))
             var variant = 2
             while suggestions.count < wantTotal, variant <= 3 {
-                guard gen == Self._afmGen, engine.composing.isEmpty else { return }  // 過期/已組字：不燒模型、不寫快取
+                guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
+                      !engine.isEnglishMode else { return }  // 過期/已組字/已切 session：不燒模型、不寫快取
                 let suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
                 if let respN = try? await session.respond(
                     to: context + suffix,
@@ -1650,10 +1684,15 @@ extension YabomishInputController: InputEngineDelegate {
                 }
                 variant += 1
             }
-            guard gen == Self._afmGen, engine.composing.isEmpty else { return }
-            Self.afmLastSuggestion = clean
-            Self.afmLastContext = context
-            Self.afmLastTime = Date()
+            // 顯示前最後檢查：gen 未過期、仍是目前 session、英文模式未開啟、非安全輸入欄位。
+            // 另加語境相等：生成期間若有「只記語境不重排程」的送字（同音/注音/snippets 傾倒等），
+            // 舊語境產生的建議已與文件脫節，不得顯示（_afmContext 上限 64 字，與觸發時所見相同，故可直接相等比對）。
+            guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
+                  !engine.isEnglishMode, !IsSecureEventInputEnabled(),
+                  engine.afmContextText == context else { return }
+            afmLastSuggestion = clean
+            afmLastContext = context
+            afmLastTime = Date()
             engineDidSuggest(suggestions)
         } catch {
             DebugLog.log("AFM completion skipped: \(error.localizedDescription)")
@@ -1664,13 +1703,16 @@ extension YabomishInputController: InputEngineDelegate {
 
     /// Re-arm：組字退至空時重顯快取建議（不重呼模型）。由 engineDidDeleteBack 呼叫。
     func afmRearmIfNeeded() {
-        // 語境門檻：快取建議必須來自與目前尾段相容的語境（afmLastContext 尾 4 字仍是目前送出尾段的一部），
-        // 退格改寫前文後不重顯舊建議。afmLastContext 為 64 字 promptCtx；目前尾段取不到引擎私有 _afmContext，
-        // 以「上次成功後無新 commit 改語境」近似：有新 AFM 成功會覆寫 afmLastContext，故相等檢查等價於未被新語境取代。
-        guard YabomishPrefs.afmSuggest, engine.composing.isEmpty,
-              !Self.afmLastContext.isEmpty,
-              let cached = Self.afmLastSuggestion, !cached.isEmpty,
-              Date().timeIntervalSince(Self.afmLastTime) < 30 else { return }
+        // 語境門檻：快取建議產生時的語境（afmLastContext，64 字尾段）必須與引擎目前
+        // AFM 語境精確相等——退格逐字刪語境尾巴時，刪回同值才重顯；送出新字改了
+        // 語境、或快取來自舊語境，一律不重顯（舊文案的「無新 commit」近似並不成立）。
+        // 另：僅目前 session、英文模式未開啟、非 Secure Event Input 才可重顯。
+        guard YabomishPrefs.afmSuggest, Self.activeSession === self,
+              !engine.isEnglishMode, !IsSecureEventInputEnabled(),
+              engine.composing.isEmpty,
+              !afmLastContext.isEmpty, engine.afmContextText == afmLastContext,
+              let cached = afmLastSuggestion, !cached.isEmpty,
+              Date().timeIntervalSince(afmLastTime) < 30 else { return }
         engineDidSuggest([cached])
     }
 

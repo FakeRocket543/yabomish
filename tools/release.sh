@@ -47,8 +47,10 @@ verify_core_resources() {
         if [ "$mode" = "nano" ] && { [ "$f" = "icon.tiff" ] || [ "$f" = "icon.icns" ]; }; then
             continue
         fi
-        [ -f "$IM_APP/Contents/Resources/$f" ] || missing="$missing $f"
+        # -s 排除 0 byte 檔（cp 截斷或損壞時 -f 仍過）；tables/ 目錄另外檢
+        [ -s "$IM_APP/Contents/Resources/$f" ] || missing="$missing $f"
     done
+    [ -d "$IM_APP/Contents/Resources/tables" ] || missing="$missing tables/"
     if [ -n "$missing" ]; then
         err "核心資源缺失，略過打包（$mode）：$missing"
     fi

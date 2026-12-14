@@ -53,6 +53,40 @@ PREFS_DIR="$ROOT/YabomishPrefs"
 PREFS_APP="$PREFS_DIR/YabomishPrefs.app"
 USER_DIR_LEGACY="$HOME/Library/YabomishIM"
 
+# 穩定簽名身分（TCC/鑰匙圈授權持久化的關鍵）：
+# ad-hoc 簽名（codesign -s -）的「指定需求」是 cdhash——每次 build 二進位變、cdhash 變，
+# macOS 視為全新 app，螢幕錄製／自動化／鑰匙圈 ACL 等授權全部重問（「不斷跳出權限對話框」）。
+# 用 Developer ID（或自建開發憑證）簽署後，指定需求 = 憑證鏈＋identifier，跨 build 不變、權限只問一次。
+# 必須在「使用者情境」簽署（私鑰在 login keychain；sudo 成 root 摸不到會失敗），
+# 所以一律在 build 尾端簽好，安裝僅複製、不重簽。
+resolve_signing_identity() {
+    if [ -n "${DEVELOPER_ID:-}" ]; then echo "$DEVELOPER_ID"; return 0; fi
+    local detected
+    detected=$(security find-identity -v -p codesigning 2>/dev/null | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.+)"/\1/')
+    if [ -n "$detected" ]; then echo "$detected"; return 0; fi
+    return 1
+}
+SIGNING_IDENTITY="$(resolve_signing_identity || true)"
+SIGNING_WARNED=0
+
+# sign_app <app 路徑> <簽章 identifier>：使用者情境簽署；無憑證時退回 ad-hoc 並只警告一次。
+# --timestamp=none：本機開發簽章不需要 Apple 時間戳伺服器——離線/網路不穩時
+# 預設的 secure timestamp 會讓 codesign 整個失敗退回 ad-hoc（timestamp 只對公證發佈有必要，release.sh 保留）。
+sign_app() {
+    local target="$1" ident="$2"
+    if [ -n "$SIGNING_IDENTITY" ]; then
+        if codesign -s "$SIGNING_IDENTITY" --force --deep --timestamp=none --identifier "$ident" "$target" 2>&1; then
+            return 0
+        fi
+        [ "$SIGNING_WARNED" = "0" ] && SIGNING_WARNED=1 && \
+            warn "正式簽章失敗（原因見上行 stderr），本輪退回 ad-hoc——TCC/鑰匙圈授權將在每次 build 後重問"
+    elif [ "$SIGNING_WARNED" = "0" ]; then
+        SIGNING_WARNED=1
+        warn "鑰匙圈無 Developer ID 憑證（或以 DEVELOPER_ID 環境變數指定自建憑證），退回 ad-hoc 簽名"
+    fi
+    codesign -s - --force --deep --identifier "$ident" "$target" 2>&1 || true
+}
+
 check_xcode() {
     if ! xcode-select -p &>/dev/null; then
         warn "需要 Xcode Command Line Tools，正在安裝..."
@@ -157,6 +191,10 @@ build_im() {
         -o "$IM_APP/Contents/MacOS/$IM_APP_NAME" \
         "${SRCS[@]}"
 
+    # macOS 27 要求簽章 Identifier 與 Info.plist Bundle ID 一致，否則 IMK 拒絕 XPC endpoint（issue #16）。
+    # 在使用者情境簽署（私鑰在 login keychain）；安裝只複製不重簽。
+    sign_app "$IM_APP" "$IM_BUNDLE_ID"
+
     ok "$IM_APP_NAME.app [$MODE] (build $STAMP.$HASH, $(du -sh "$IM_APP" | cut -f1))"
 }
 
@@ -212,6 +250,7 @@ build_prefs() {
         "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
+    sign_app "$PREFS_APP" "com.yabomish.prefs"
     ok "YabomishPrefs.app"
 }
 
@@ -233,16 +272,16 @@ install_im() {
     [ -d "$INSTALL_DIR/$IM_APP_NAME.app" ] && $SUDO mv "$INSTALL_DIR/$IM_APP_NAME.app" "$USER_DIR/$IM_APP_NAME.app.prev"
     $SUDO mv "$INSTALL_DIR/$IM_APP_NAME.app.new" "$INSTALL_DIR/$IM_APP_NAME.app"
     $SUDO chmod -R a+rX "$INSTALL_DIR/$IM_APP_NAME.app"
-    # macOS 27 要求簽章 Identifier 與 Info.plist Bundle ID 一致，否則 IMK 拒絕 XPC endpoint（issue #16）：
-    # 不帶 --identifier 時曾出現 Identifier=YabomishIM（與 Bundle ID 不一致），導致「看得到圖示、無法輸入」。
-    # 簽署失敗只留 linker 預設 ad-hoc 簽名（Identifier=執行檔名）→ 不吞錯誤，
-    # 失敗時印出 stderr 方便定位（root shell / osascript 環境下曾整個失敗過）
-    if ! $SUDO codesign -s - --force --deep --identifier "$IM_BUNDLE_ID" "$INSTALL_DIR/$IM_APP_NAME.app" 2>&1; then
-        warn "codesign 失敗，改用無 sudo 重試"
-        codesign -s - --force --deep --identifier "$IM_BUNDLE_ID" "$INSTALL_DIR/$IM_APP_NAME.app" 2>&1 || true
-    fi
+    # 簽章在 build 尾端已完成（使用者情境，私鑰在 login keychain）——安裝只複製不重簽：
+    # sudo 下的 root 摸不到使用者鑰匙圈私鑰，重簽只會失敗或退回 ad-hoc，
+    # 而 ad-hoc cdhash 每輪 build 都變 → TCC/鑰匙圈授權全部重問。
+    # 此處僅驗簽：macOS 27 要求簽章 Identifier 與 Info.plist Bundle ID 一致，否則 IMK 拒絕 XPC endpoint（issue #16）。
     local GOT_ID; GOT_ID=$(codesign -dv "$INSTALL_DIR/$IM_APP_NAME.app" 2>&1 | awk -F= '/^Identifier=/{print $2}')
-    [ "$GOT_ID" = "$IM_BUNDLE_ID" ] || warn "簽章 Identifier 異常（$GOT_ID），macOS 27 可能無法輸入；見 issue #16"
+    if [ "$GOT_ID" != "$IM_BUNDLE_ID" ]; then
+        warn "簽章 Identifier 異常（$GOT_ID），macOS 27 可能無法輸入；見 issue #16"
+    elif codesign -dv "$INSTALL_DIR/$IM_APP_NAME.app" 2>&1 | grep -q "^Signature=adhoc"; then
+        warn "目前為 ad-hoc 簽名：權限對話框（螢幕錄製／自動化／鑰匙圈）每次 build 後會重新跳出"
+    fi
 
     # 字表
     mkdir -p "$USER_DIR/tables"
@@ -350,6 +389,9 @@ EOF
 cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $IM_BUNDLE_ID
 EOF
         chmod +x "$WAPP/Contents/MacOS/launch" "$WAPP/Contents/MacOS/YabomishPrefs"
+        # dev prefs 用 wrapper 自己的 bundle ID 重簽：與 stable prefs（com.yabomish.prefs）
+        # 的 TCC／鑰匙圈身分區隔，避免兩個 suite 共用同一份授權記憶
+        sign_app "$WAPP" "${IM_BUNDLE_ID}.prefs"
         ok "偏好設定 app -> ~/Applications/${IM_APP_NAME}Prefs.app（點開即 dev suite）"
         return 0
     fi

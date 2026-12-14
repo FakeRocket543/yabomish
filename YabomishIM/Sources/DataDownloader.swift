@@ -76,6 +76,12 @@ enum DataDownloader {
     private static let downloadLock = NSLock()
     private static var isDownloading = false
 
+    /// 下載是否進行中（呼叫端判斷 toast 用：進行中就不再重複彈「下載中」）。
+    static var isDownloadInProgress: Bool {
+        downloadLock.lock(); defer { downloadLock.unlock() }
+        return isDownloading
+    }
+
     /// 失敗退避（在 downloadLock 內）：連續失敗次數與下次可重試時間（Date）。
     /// Release 尚未發佈等情境回 404 時，不再每切一次視窗就重下＋彈 toast；
     /// 退避 30s 起指數成長、上限 5 分鐘，成功後歸零。行程重啟歸零（可接受）。
@@ -94,7 +100,14 @@ enum DataDownloader {
 
     /// 記錄一次失敗並設定下次重試時間（指數退避：30s × 2^(n-1)，上限 300s）。測試注入用。
     static func recordFailure(now: Date = Date()) {
-        downloadLock.lock(); defer { downloadLock.unlock() }
+        downloadLock.lock()
+        recordFailureLocked(now: now)
+        downloadLock.unlock()
+    }
+
+    /// 失敗計數＋退避排程（呼叫端須已持有 downloadLock）：30s × 2^(n-1)，上限 300s。
+    /// 生產路徑（finish）與測試注入（recordFailure）共用同一份實作，避免兩份公式漂移。
+    private static func recordFailureLocked(now: Date) {
         consecutiveFailures += 1
         let exp = min(consecutiveFailures - 1, 4)  // 30, 60, 120, 240, 300(封頂)
         let delay = min(30.0 * pow(2.0, Double(exp)), 300.0)
@@ -203,6 +216,7 @@ enum DataDownloader {
         // isDownloading 尚未設定（上方重入檢查已通過），此為正常路徑，僅回 false。
         if let next = nextRetryDate, next > Date() {
             let remain = Int(next.timeIntervalSince(Date()))
+            downloadLock.unlock()  // 必須先解鎖：NSLock 非遞迴，漏解會讓下次 isInBackoff/ensureData 永遠卡住主執行緒
             DebugLog.log("YabomishIM: 語料下載退避中（尚餘 \(remain) 秒），略過重試")
             completion(false); return
         }
@@ -213,11 +227,7 @@ enum DataDownloader {
             if ok {
                 consecutiveFailures = 0; nextRetryDate = nil
             } else {
-                consecutiveFailures += 1
-                let exp = min(consecutiveFailures - 1, 4)
-                let delay = min(30.0 * pow(2.0, Double(exp)), 300.0)
-                nextRetryDate = Date().addingTimeInterval(delay)
-                DebugLog.log("YabomishIM: 語料下載失敗（第 \(consecutiveFailures) 次），\(Int(delay)) 秒後可重試")
+                recordFailureLocked(now: Date())
             }
             downloadLock.unlock()
             completion(ok)
