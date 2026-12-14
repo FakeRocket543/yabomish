@@ -16,6 +16,55 @@ func checkEqual<T: Equatable>(_ a: T, _ b: T, _ msg: String = "", file: String =
 
 // === Tests ===
 
+func testDataDownloaderBackoff() {
+    // 退避：30s 起指數成長（30/60/120/240）、300s 封頂；成功歸零；退避期略過。
+    // 以現在時間為軸（isInBackoff 用真實 Date()，假 2023 時間會誤判已到期）。
+    let t0 = Date()
+    DataDownloader.resetBackoff()
+    check(!DataDownloader.isInBackoff, "backoff initially off")
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 0, "backoff remaining 0 initially")
+
+    DataDownloader.recordFailure(now: t0)  // 1st: +30s
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 30, "backoff 1st failure = 30s")
+    check(DataDownloader.isInBackoff, "backoff on after failure")
+
+    DataDownloader.recordFailure(now: t0)  // 2nd: +60s
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 60, "backoff 2nd failure = 60s")
+
+    DataDownloader.recordFailure(now: t0)  // 3rd: +120s
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 120, "backoff 3rd failure = 120s")
+
+    DataDownloader.recordFailure(now: t0)  // 4th: +240s
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 240, "backoff 4th failure = 240s")
+
+    DataDownloader.recordFailure(now: t0)  // 5th: capped 300s
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 300, "backoff 5th failure capped = 300s")
+
+    DataDownloader.recordFailure(now: t0)  // 6th: still capped
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 300, "backoff 6th failure stays capped = 300s")
+
+    // 退避到期後可重試
+    checkEqual(DataDownloader.backoffRemaining(now: t0.addingTimeInterval(301)), 0, "backoff expired after window")
+
+    // 成功歸零
+    DataDownloader.resetBackoff()
+    check(!DataDownloader.isInBackoff, "backoff cleared after success")
+    checkEqual(DataDownloader.backoffRemaining(now: t0), 0, "backoff remaining 0 after reset")
+
+    // ensureData 在退避期直接回 false（不發網路請求、不誤報成功）。
+    // 若開發機已下載語料，isDataAvailable 會先回 true（與退避無關）——此時改驗退避狀態本身。
+    if DataDownloader.isDataAvailable {
+        DataDownloader.setBackoffForTesting(failures: 1, nextRetry: Date().addingTimeInterval(60))
+        check(DataDownloader.isInBackoff, "backoff active (data already available, ensureData short-circuits true)")
+    } else {
+        DataDownloader.setBackoffForTesting(failures: 1, nextRetry: Date().addingTimeInterval(60))
+        var got: Bool? = nil
+        DataDownloader.ensureData { got = $0 }
+        checkEqual(got, false, "ensureData returns false during backoff")
+    }
+    DataDownloader.resetBackoff()
+}
+
 func testHarness() {
     check(true, "true is true")
     check(!false, "not-false is true")
@@ -1376,5 +1425,6 @@ testSuggestionLayerMergeFEAT004()
 testContextProfileLayerOrderDecodesOldFiles()
 testDefaultPresetKeysAreEmptyCodes()
 testFourLetterPresetDispatchesThroughEngine()
+testDataDownloaderBackoff()
 print("\n\(passed) passed, \(failed) failed")
 exit(failed > 0 ? 1 : 0)

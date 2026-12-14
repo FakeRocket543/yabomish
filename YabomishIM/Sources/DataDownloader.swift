@@ -76,6 +76,46 @@ enum DataDownloader {
     private static let downloadLock = NSLock()
     private static var isDownloading = false
 
+    /// 失敗退避（在 downloadLock 內）：連續失敗次數與下次可重試時間（Date）。
+    /// Release 尚未發佈等情境回 404 時，不再每切一次視窗就重下＋彈 toast；
+    /// 退避 30s 起指數成長、上限 5 分鐘，成功後歸零。行程重啟歸零（可接受）。
+    private static var consecutiveFailures = 0
+    private static var nextRetryDate: Date? = nil
+
+    /// 目前是否處於退避期（測試／呼叫端查詢用；now 可注入）。
+    static var isInBackoff: Bool { backoffRemaining(now: Date()) > 0 }
+
+    /// 距下次可重試的剩餘秒數（0 = 可立即重試）。測試注入用。
+    static func backoffRemaining(now: Date) -> TimeInterval {
+        downloadLock.lock(); defer { downloadLock.unlock() }
+        guard let next = nextRetryDate else { return 0 }
+        return max(0, next.timeIntervalSince(now))
+    }
+
+    /// 記錄一次失敗並設定下次重試時間（指數退避：30s × 2^(n-1)，上限 300s）。測試注入用。
+    static func recordFailure(now: Date = Date()) {
+        downloadLock.lock(); defer { downloadLock.unlock() }
+        consecutiveFailures += 1
+        let exp = min(consecutiveFailures - 1, 4)  // 30, 60, 120, 240, 300(封頂)
+        let delay = min(30.0 * pow(2.0, Double(exp)), 300.0)
+        nextRetryDate = now.addingTimeInterval(delay)
+        DebugLog.log("YabomishIM: 語料下載失敗（第 \(consecutiveFailures) 次），\(Int(delay)) 秒後可重試")
+    }
+
+    /// 成功後清除退避狀態。測試注入用。
+    static func resetBackoff() {
+        downloadLock.lock(); defer { downloadLock.unlock() }
+        consecutiveFailures = 0
+        nextRetryDate = nil
+    }
+
+    /// 測試注入：直接設定退避狀態（模擬退避期）。
+    static func setBackoffForTesting(failures: Int, nextRetry: Date?) {
+        downloadLock.lock(); defer { downloadLock.unlock() }
+        consecutiveFailures = failures
+        nextRetryDate = nextRetry
+    }
+
     static var isDataAvailable: Bool {
         // Check App Support first, then bundle Resources
         if FileManager.default.fileExists(atPath: supportDir + "/" + marker) { return true }
@@ -159,10 +199,27 @@ enum DataDownloader {
             DebugLog.log("YabomishIM: 語料下載進行中，略過重複觸發")
             completion(false); return
         }
+        // 退避期：略過重試（僅記 log，不彈 toast——呼叫端以 isInBackoff 判斷）。
+        // isDownloading 尚未設定（上方重入檢查已通過），此為正常路徑，僅回 false。
+        if let next = nextRetryDate, next > Date() {
+            let remain = Int(next.timeIntervalSince(Date()))
+            DebugLog.log("YabomishIM: 語料下載退避中（尚餘 \(remain) 秒），略過重試")
+            completion(false); return
+        }
         isDownloading = true
         downloadLock.unlock()
         let finish: (Bool) -> Void = { ok in
-            downloadLock.lock(); isDownloading = false; downloadLock.unlock()
+            downloadLock.lock(); isDownloading = false
+            if ok {
+                consecutiveFailures = 0; nextRetryDate = nil
+            } else {
+                consecutiveFailures += 1
+                let exp = min(consecutiveFailures - 1, 4)
+                let delay = min(30.0 * pow(2.0, Double(exp)), 300.0)
+                nextRetryDate = Date().addingTimeInterval(delay)
+                DebugLog.log("YabomishIM: 語料下載失敗（第 \(consecutiveFailures) 次），\(Int(delay)) 秒後可重試")
+            }
+            downloadLock.unlock()
             completion(ok)
         }
 
@@ -172,6 +229,13 @@ enum DataDownloader {
         let task = URLSession.shared.downloadTask(with: url) { tmpURL, response, error in
             guard let tmpURL = tmpURL, error == nil else {
                 DebugLog.log("YabomishIM: 下載失敗 — \(error?.localizedDescription ?? "unknown")")
+                finish(false)
+                return
+            }
+            // HTTP 檢查：404（Release 未發佈／manifest 指向不存在的資產）等
+            // 不可當 zip 繼續驗 SHA——先以 status 排除，訊息不再誤導為「雜湊不符」。
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                DebugLog.log("YabomishIM: 下載 HTTP \(http.statusCode)（\(url.absoluteString)）")
                 finish(false)
                 return
             }
