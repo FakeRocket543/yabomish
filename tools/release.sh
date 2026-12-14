@@ -34,6 +34,27 @@ check_xcode() {
     xcode-select -p &>/dev/null || err "Xcode Command Line Tools required"
 }
 
+# 核心資源單一清單（所有版本都包含：打字、查碼、繁簡轉換、英數聯想、語料下載）
+# 與 yabomish.sh 的核心複製清單保持一致；build_im 複製後、create_installer 打包前
+# 由 verify_core_resources 逐項核驗，缺任一項即中止——避免再次出現單邊漏抄（#26）。
+CORE_RES="icon.tiff icon_en.tiff icon.icns zhuyin_data.json pinyin_data.json t2s.json s2t.json char_freq.json corpus_manifest.json english_10k.txt"
+
+# 資源完整性檢查：$IM_APP/Contents/Resources 須含 CORE_RES 每項（nano 複製後
+# 已刻意移除 icon.tiff/icon.icns，故 nano variant 豁免這兩項；其餘含 english_10k.txt 一律必備）
+verify_core_resources() {
+    local mode="${1:-lite}" f missing=""
+    for f in $CORE_RES; do
+        if [ "$mode" = "nano" ] && { [ "$f" = "icon.tiff" ] || [ "$f" = "icon.icns" ]; }; then
+            continue
+        fi
+        [ -f "$IM_APP/Contents/Resources/$f" ] || missing="$missing $f"
+    done
+    if [ -n "$missing" ]; then
+        err "核心資源缺失，略過打包（$mode）：$missing"
+    fi
+    ok "核心資源完整性檢查通過 [$mode]"
+}
+
 # Universal binary：兩個 -target 各編譯一次後以 lipo 合併（codesign 會對所有 slice 簽署）
 # YABOMISH_ARCH=arm64|x86_64 可只編譯單一架構以縮短編譯時間（預設 universal）
 swiftc_universal() {
@@ -74,10 +95,8 @@ build_im() {
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" "$IM_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VER}.${STAMP}.${HASH}" "$IM_APP/Contents/Info.plist"
 
-    # Core resources
-    for f in icon.tiff icon_en.tiff icon.icns \
-             zhuyin_data.json pinyin_data.json t2s.json s2t.json \
-             char_freq.json corpus_manifest.json; do
+    # Core resources（須與 yabomish.sh 核心清單一致；設 CORE_RES 單一來源，見 verify_core_resources）
+    for f in $CORE_RES; do
         [ -f "$ROOT/YabomishIM/Resources/$f" ] && cp "$ROOT/YabomishIM/Resources/$f" "$IM_APP/Contents/Resources/"
     done
     [ -d "$ROOT/YabomishIM/Resources/tables" ] && cp -R "$ROOT/YabomishIM/Resources/tables" "$IM_APP/Contents/Resources/"
@@ -128,6 +147,8 @@ build_im() {
             [ -f "$f" ] && cp "$f" "$IM_APP/Contents/Resources/"
         done
     fi
+
+    verify_core_resources "$mode"
 
     local flags=""
     if [ "$mode" = "min" ] || [ "$mode" = "nano" ]; then flags="-DMINIMAL"; fi

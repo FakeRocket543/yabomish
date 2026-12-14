@@ -24,7 +24,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 雙擊「安裝 Yabomish.app」→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料在首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。
 
-**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。
+**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。nano 輸入法選單不提供「偏好設定⋯」入口（無設定程式，suite 隔離下也無效）。
 
 ### 方式二：原始碼安裝（開發者）
 
@@ -135,6 +135,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,XI` | 顯示當前語境 |
 | `,,XRS` | 重置語境（= ,,XDF） |
 | `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處（後端於設定→AI 選：本機指令預設 `fm`/API 端點/已存端點/本機 agent；首進分頁有偵測精靈） |
+| `,,AFM〈文字〉` / `,,AFMR` | AFM 會話語境（記憶體保存、不落盤、切 app 即失效，上限 60 字）：`,,AFM〈文字〉` + Enter 設定語境、`,,AFMR` 回預設；單打 `,,AFM` 僅顯示用法說明（toast），不清除語境；中文語境請經浮動窗貼上 |
 | `,,INSG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,INSG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
@@ -154,6 +155,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - 晶晶體（台式中英夾雜）為獨立聯想池
 - Emoji 聯想（依前一字自動建議；卡片可調排序或關閉）
 - 虛詞結尾自動停止聯想
+- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取。需 macOS 26 以上；極簡／nano 版不含。未開啟時零行為變化
 
 ### 智慧排序
 - **Unigram** — 字頻學習（SQLite，每 500 次自動 decay）
@@ -199,7 +201,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **輸入** — 選字窗模式（含 demo 預覽）、聯想輸入、聯想預先反白（預設關）、Shift＋數字鍵輸出、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、密碼欄位放行選項
 - **英數** — 英文模式聯想輸入開關與行為
-- **聯想** — 語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換
+- **聯想** — 語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、候選數（1–3）、停頓秒數（0.6／1.2／2.0）
 - **一般詞庫／專業詞庫** — 詞庫啟用與排序、28 專業詞典分類管理
 - **快捷碼**：空碼綁定自訂文字／指令，固定 4 碼；新增與匯入時自動檢查碼長度、字表、一鍵指令與其他指令的衝突
 - **候選窗** — 字體（系統／圓體／明體／黑體）、字色、描邊與描邊色（與模式提示共用）、游標模式顯示選項

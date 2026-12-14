@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.14] - 2026-12-14
+
+### 新增
+
+- **AFM 停頓補全（自動成句，預設關）**：設定程式「聯想」頁開啟「AFM 停頓補全」後，停頓片刻（可選 0.6／1.2／2.0 秒，預設 1.2）若組字已空，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭，候選以聯想列顯示、數字鍵選用。候選數可選 1–3 條（預設 2）；「AFM 下一句建議」開啟時改建議下一句開頭（12 字內）；退格刪至空字時 30 秒內依快取重顯建議，不重呼模型。需 **macOS 26 以上**且模型可用；未開啟零行為變化。極簡／nano 版（`-DMINIMAL`）不含此功能
+- **會話語境指令 `,,AFM〈文字〉`／`,,AFMR`**：`InputEngine` 新增 `,,AFM` 會話級語境設定（僅個人記憶體保存，不落盤，上限 60 字；切換 app／window 即失效，`,,AFMR` 回預設）。inline 組字只能收 ASCII，中文語境需經浮動窗貼上，空指令時 toast 說明用法
+
+### 修正
+
+- **DMG 漏抄 `english_10k.txt`（issue #26）**：`tools/release.sh` 核心資源清單漏列 `english_10k.txt`，v0.4.13 Full／Lite／nano 三包 DMG 內皆缺檔，英文聯想讀不到詞表、只剩 `+前綴` 虛候選；原始碼安裝（`yabomish.sh`）不受影響。現兩支腳本清單對齊，並於打包前加資源完整性檢查，缺任一核心資源即中止建置
+- **CINM v1 `entryCount` 遮罩（`82a5cf6`）**：header 第 7 byte 同為 version 與 `entryCount` u32 最高位元組，v1 bin 讀回恒多 16,777,216 條並被界限 clamp；解析時先讀版本再遮罩高位元組。v0 bin 不受影響
+- **AFM 跨 session 清理與快取保留（`69383b6`、`4279051`）**：切 app 時作廢在途 AFM 工作並清快取與會話語境，避免 A app 建議跳進 B app；`engineDidAFMSuggest` 不再預清快取，「退格 re-arm」才真正生效；變體迴圈每輪與寫快取前複檢代次與組字狀態；`afmPauseSeconds` 載入夾限 0.6–2.0 秒；trigram 記錄補齊閒置重建排程，低頻個人詞不再卡在 pending 未落盤
+- **字頻閒置重建（`FreqTracker`）**：送出後 30 秒無新記錄即把 pending 批次落盤（debounce）；unigram／bigram／trigram 三條記錄路徑一致，改善低頻詞（如剛學的新詞）延遲生效
+
+### 變更
+
+- **nano 選單移除「偏好設定⋯」入口（`2cd6936`）**：nano 無偏好設定程式且與 stable suite 隔離，輸入法選單不再放入口（`menu()` 與 `openPrefs()` 雙閘門），避免點擊無效或誤寫其他 suite
+
 ## [0.4.13] - 2026-12-03
 
 ### 新增
