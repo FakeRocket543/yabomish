@@ -29,9 +29,10 @@ macos_build() {
     && ok "macOS: build full" || fail "macOS build"
 }
 macos_install() {
+  # build 尾端已用穩定身分簽好（yabomish.sh sign_app）——複製即保留，
+  # 不再 ad-hoc 重簽（cdhash 每輪變 → TCC/鑰匙圈授權全數重問）。
   rm -rf ~/Library/Input\ Methods/YabomishIM.app
-  cp -R "$MACOS/YabomishIM/build/YabomishIM.app" ~/Library/Input\ Methods/
-  codesign -s - --force --deep --identifier com.yabomishim.inputmethod.YabomishIM ~/Library/Input\ Methods/YabomishIM.app 2>/dev/null
+  cp -R "$MACOS/YabomishIM/build/YabomishIM.appbuild" ~/Library/Input\ Methods/YabomishIM.app
   killall YabomishIM 2>/dev/null || true
   ok "macOS: installed to ~/Library/Input Methods"
 }

@@ -77,11 +77,11 @@ import Foundation
         set { withMutation(keyPath: \.afmSuggest) { ud.set(newValue, forKey: "afmSuggest") }; postChange() }
     }
     var afmCandidateCount: Int {
-        get { access(keyPath: \.afmCandidateCount); return ud.object(forKey: "afmCandidateCount") as? Int ?? 2 }
+        get { access(keyPath: \.afmCandidateCount); return min(3, max(1, ud.object(forKey: "afmCandidateCount") as? Int ?? 2)) }
         set { withMutation(keyPath: \.afmCandidateCount) { ud.set(min(3, max(1, newValue)), forKey: "afmCandidateCount") }; postChange() }
     }
     var afmPauseSeconds: Double {
-        get { access(keyPath: \.afmPauseSeconds); return ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2 }
+        get { access(keyPath: \.afmPauseSeconds); return min(2.0, max(0.6, ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2)) }
         set { withMutation(keyPath: \.afmPauseSeconds) { ud.set(min(2.0, max(0.6, newValue)), forKey: "afmPauseSeconds") }; postChange() }
     }
     var afmNextSentence: Bool {

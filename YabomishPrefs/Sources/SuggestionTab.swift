@@ -43,7 +43,6 @@ struct SuggestionTab: View {
                               desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
                               on: $store.afmNextSentence)
                     InsetDivider()
-                    InsetDivider()
                     SegmentedRow("AFM 候選數", selection: Binding(
                         get: { String(store.afmCandidateCount) },
                         set: { store.afmCandidateCount = Int($0) ?? 2 }),

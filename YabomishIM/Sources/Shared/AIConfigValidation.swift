@@ -17,7 +17,7 @@ enum AIConfigValidation {
         return codes
     }()
     /// 與 CommaCommandRunner.reservedPrefixes 相同（同樣由測試比對）。
-    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin"]
+    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin", "afm"]
 
     /// 一鍵指令觸發碼長度：4 至 16 個小寫英文字母。
     static let presetKeyLength = 4...16

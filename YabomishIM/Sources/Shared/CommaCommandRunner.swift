@@ -238,7 +238,8 @@ enum CommaCommandRunner {
         return codes
     }()
     /// 保留前綴：由內建分支處理。只有 pr、ai 讓位給完整名精確命中的 text／shell／open／hermes 條目（見 customOverridesBuiltin）。
-    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin"]
+    /// afm 家族（`,,AFM<文字>`／`,,AFMR`）為內建前綴：GUI 驗證據此拒絕 afm 開頭的自訂鍵（見 AIConfigValidation 副本）。
+    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin", "afm"]
 
     /// token 是否恰為保留碼或保留前綴（精確比對；prod 這類以前綴開頭的自訂名不算）。
     static func isReservedToken(_ token: String) -> Bool {
