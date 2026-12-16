@@ -345,7 +345,8 @@ features:
     nano: custom
     guard: if-minimal
     notes: >
-      v3 已實施:nano 選單自給三項=匯入字表⋯/輸出簡體中文/自動送字(後兩項附 toast),
+      v3 已實施:nano 選單=偏好設定⋯/匯入字表⋯/輸出簡體中文/自動送字+灰階提示項
+      (右鍵點候選窗:字級·位置調整;2026-12-16 設定程式接通後首項為活路徑)。
       引導文案 variant 分岔。stable 選單僅「偏好設定⋯」一項不變。
       ⚠️ 殘留:openPrefs 內 runtime-bid dev 偵測屬 dev-variant 辨識非 nano 辨識,刻意保留。
 
@@ -361,11 +362,13 @@ features:
     name: 管理程式
     compile_unit: [YabomishPrefs/**]
     stable: in
-    nano: out
+    nano: in
     guard: packaging
     notes: >
-      nano 無管理程式=打包線不產出安裝,非編譯排除。
-      共享管理程式+capability 顯示=另案;前置 isDev 三處泛化(§8-2)
+      nano 共享管理程式(2026-12-16 接通,使用者決策):MINIMAL 編譯變體——
+      源碼 #if MINIMAL 分頁(無聯想/詞庫/專業詞庫頁),wrapper 以 -prefsSuite
+      指 nano suite,使用者層 ~/Applications/YabomishNanoPrefs.app(dev 同模式)。
+      build nano 鏈已含 build_prefs min;dataDirName 加 Nano 分支。
 
 # ── 開放問題 ───────────────────────────────────────
 open_questions: []

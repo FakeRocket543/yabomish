@@ -4,6 +4,8 @@
 
 ### 變更
 
+- **nano 接通偏好設定程式（MINIMAL 編譯變體）**：共享管理程式回歸——`YabomishPrefs` 源碼既有 `#if MINIMAL` 分頁（聯想／詞庫／專業詞庫整頁不顯示），比照 dev wrapper 模式安裝至 `~/Applications/YabomishNanoPrefs.app`，launch 以 `-prefsSuite` 指 nano suite；nano 選單加「偏好設定⋯」、`,,P` 在 nano 同步復活。候選窗字級修復一併入列：右鍵字體大小依模式寫 `fontSize`/`fixedFontSize` 對應鍵（修 cursor 模式調整無效）
+
 - **nano 恢復統一編譯線（`tools/release.sh nano`／`yabomish.sh build nano`，`-DMINIMAL`＋身分替換，版號隨 stable）**：同批補邊界紀律：controller `menu()` 編譯期分岔（nano 自給 匯入字表⋯／輸出簡體中文／自動送字）、`outputSimplified` 全鏈（IMEPreferences＋Prefs Snapshot＋遷移鍵＋static accessor）、`InputEngine._commitText` 輸出層 t2s（只轉送出文字，學習／字頻留原字空間）、引導文案 variant 分岔、閘門由 runtime-bid 遷移至編譯期 `#if MINIMAL`。種子已降為收成參考（`.research/nano-seed-20261216/`），不再是出貨線
 - **邊界收束：LLM 指令（`,,AI`／`,,PR`／preset）、注音／拼音／同音字／七模式切換在 MINIMAL 編譯期剔除（契約 `tools/variant-matrix.yaml` v3）；nano 資源豁免 zhuyin_data/pinyin_data/char_freq 三份 JSON（-610KB）；`,,H` 說明隨變體分岔**
 

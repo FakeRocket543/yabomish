@@ -10,10 +10,12 @@ import Foundation
         UserDefaults.standard.string(forKey: "prefsSuite")
         ?? "com.yabomishim.inputmethod.YabomishIM") ?? .standard
 
-    /// IM 端 AppConstants.sharedDir 對應的資料目錄名（dev suite → YabomishDev）。
+    /// IM 端 AppConstants.sharedDir 對應的資料目錄名（dev suite → YabomishDev、nano → YabomishNano）。
     var dataDirName: String {
-        (UserDefaults.standard.string(forKey: "prefsSuite") ?? "").contains("Dev")
-            ? "YabomishDev" : "Yabomish"
+        let s = UserDefaults.standard.string(forKey: "prefsSuite") ?? ""
+        if s.contains("Dev") { return "YabomishDev" }
+        if s.contains("Nano") { return "YabomishNano" }
+        return "Yabomish"
     }
 
     // MARK: - Suggestion

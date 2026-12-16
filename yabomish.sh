@@ -32,7 +32,7 @@ else
     INSTALL_DIR="/Library/Input Methods"
     SUDO="sudo"
 fi
-# nano 產品線變體：極簡身分（YabomishNano）與 stable 並存、描線版圖示、無偏好設定程式。
+# nano 產品線變體：極簡身分（YabomishNano）與 stable 並存、描線版圖示;設定程式為 MINIMAL 編譯變體。
 # 安裝層級與 stable 相同（/Library/Input Methods）；版號同 stable（release 線，非 dev 實驗）。
 apply_nano_variant() {
     IM_APP_NAME="YabomishNano"
@@ -50,7 +50,12 @@ fi
 # 註冊成另一個同名輸入法來源，Settings 與輸入法選單會長出重複的 YabomishDev。
 IM_APP="$IM_BUILD/$IM_APP_NAME.appbuild"
 PREFS_DIR="$ROOT/YabomishPrefs"
-PREFS_APP="$PREFS_DIR/YabomishPrefs.app"
+# nano 的設定程式是 MINIMAL 編譯變體,產出到獨立路徑避免覆蓋 stable 的 full build
+if [ "${YABOMISH_NANO:-0}" = "1" ]; then
+    PREFS_APP="$PREFS_DIR/YabomishNanoPrefs.app"
+else
+    PREFS_APP="$PREFS_DIR/YabomishPrefs.app"
+fi
 USER_DIR_LEGACY="$HOME/Library/YabomishIM"
 
 # 穩定簽名身分（TCC/鑰匙圈授權持久化的關鍵）：
@@ -221,9 +226,9 @@ build_prefs() {
 
     local HASH; HASH=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
     local STAMP; STAMP=$(date +%Y%m%d.%H%M)
-    # 同 build_im：dev 偏好設定版號也要跳一版（YabomishDevPrefs 關於頁顯示用）
+    # 同 build_im：dev 偏好設定版號也要跳一版（YabomishDevPrefs 關於頁顯示用;nano 是正規變體不跳）
     local SHOW_VER="$VER"
-    if [ "$IM_APP_NAME" != "YabomishIM" ]; then
+    if [ "${YABOMISH_DEV:-0}" = "1" ]; then
         local MAJ MIN PAT
         IFS='.' read -r MAJ MIN PAT <<< "$VER"
         SHOW_VER="${MAJ}.${MIN}.$((PAT + 1))-dev"
@@ -353,7 +358,42 @@ do_rollback() {
 
 install_prefs() {
     if [ "${YABOMISH_NANO:-0}" = "1" ]; then
-        ok "nano 版不安裝偏好設定程式"
+        # nano 變體:MINIMAL 編譯的設定程式,比照 dev wrapper 模式——
+        # 內嵌本輪 build 的 min binary,launch 以 -prefsSuite 指 nano suite。
+        # 使用者層安裝免 sudo;UI 只顯示 nano 有效設定(源碼 #if MINIMAL 分頁)。
+        [ ! -d "$PREFS_APP" ] && err "請先編譯(./yabomish.sh build nano)"
+        local WAPP="$HOME/Applications/YabomishNanoPrefs.app"
+        local NANO_BID="com.yabomishim.inputmethod.YabomishIMNano"
+        rm -rf "$WAPP"
+        mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
+        cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
+        cp -R "$PREFS_APP/Contents/Resources" "$WAPP/Contents/" 2>/dev/null || true
+        cat > "$WAPP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>${NANO_BID}.prefs</string>
+	<key>CFBundleName</key><string>YabomishNanoPrefs</string>
+	<key>CFBundleDisplayName</key><string>Yabomish nano 偏好設定</string>
+	<key>CFBundleExecutable</key><string>launch</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+</dict>
+</plist>
+EOF
+        local PVER PBLD
+        PVER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PREFS_APP/Contents/Info.plist" 2>/dev/null || true)
+        PBLD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PREFS_APP/Contents/Info.plist" 2>/dev/null || true)
+        [ -n "$PVER" ] && /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $PVER" "$WAPP/Contents/Info.plist"
+        [ -n "$PBLD" ] && /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $PBLD" "$WAPP/Contents/Info.plist"
+        cat > "$WAPP/Contents/MacOS/launch" <<EOF
+#!/bin/bash
+cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $NANO_BID
+EOF
+        chmod +x "$WAPP/Contents/MacOS/launch" "$WAPP/Contents/MacOS/YabomishPrefs"
+        sign_app "$WAPP" "${NANO_BID}.prefs"
+        ok "nano 偏好設定 app -> ~/Applications/YabomishNanoPrefs.app"
         return 0
     fi
     if [ "${YABOMISH_DEV:-0}" = "1" ]; then
@@ -599,8 +639,12 @@ case "${1:-}" in
         case "$MODE" in
             full|lite|min) ;;
             nano)
-                # nano：極簡二進位＋獨立身分（YabomishNano）、無偏好設定程式
+                # nano：極簡二進位＋獨立身分（YabomishNano）＋MINIMAL 編譯的偏好設定變體
                 apply_nano_variant
+                # CLI 路徑在腳本頂部常數定死後才套用 variant——IM_APP/PREFS_APP 都要重指
+                #（YABOMISH_NANO=1 env 路徑在頂部就套用,本來就對）
+                IM_APP="$IM_BUILD/$IM_APP_NAME.appbuild"
+                PREFS_APP="$PREFS_DIR/YabomishNanoPrefs.app"
                 MODE="min"
                 ;;
             *) usage; exit 2;;
@@ -608,7 +652,7 @@ case "${1:-}" in
         check_xcode
         fetch_corpus "$MODE"
         build_im "$MODE"
-        if [ "$IM_APP_NAME" != "YabomishNano" ]; then build_prefs "$MODE"; fi
+        build_prefs "$MODE"
         exit 0
         ;;
     install)

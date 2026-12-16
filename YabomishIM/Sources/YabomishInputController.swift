@@ -314,8 +314,12 @@ class YabomishInputController: IMKInputController {
     override func menu() -> NSMenu! {
         let menu = NSMenu()
         #if MINIMAL
-        // nano 自給選單（無管理程式;variant-matrix im-menu:nano=custom）
+        // nano 選單(variant-matrix im-menu:nano=custom):MINIMAL 設定程式+自給切換項
         // 編譯期分岔取代舊 runtime bundle-id 字串偵測——變體是編譯事實,不是字串猜測
+        let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
+        prefsItem.target = self
+        menu.addItem(prefsItem)
+        menu.addItem(.separator())
         let importItem = NSMenuItem(title: "匯入字表⋯", action: #selector(importTableFromMenu), keyEquivalent: "")
         importItem.target = self
         menu.addItem(importItem)
@@ -366,11 +370,17 @@ class YabomishInputController: IMKInputController {
         // 若是 ,,P 誤觸會看到引擎 dispatch 幀；若是選單則是 IMK 幀。
         let frames = Thread.callStackSymbols.suffix(14).joined(separator: " | ")
         DebugLog.log("YabomishIM: openPrefs triggered — \(frames)")
-        if (Bundle.main.bundleIdentifier ?? "").contains("Nano") { return }  // nano 無設定程式（與選單閘門一致）
+        #if MINIMAL
+        // nano 設定程式:MINIMAL 編譯變體+wrapper 以 -prefsSuite 指向 nano suite。
+        // 使用者層安裝(與 dev 同模式),不存在則提示先跑 yabomish.sh。
+        let appPath = NSHomeDirectory() + "/Applications/YabomishNanoPrefs.app"
+        #else
+        // nano 必然是 MINIMAL 編譯——非 MINIMAL binary 不可能是 nano,無需 runtime 判斷
         let isDev = (Bundle.main.bundleIdentifier ?? "").contains("Dev")
         let appPath = isDev
             ? NSHomeDirectory() + "/Applications/YabomishDevPrefs.app"
             : "/Applications/YabomishPrefs.app"
+        #endif
         guard FileManager.default.fileExists(atPath: appPath) else {
             let a = NSAlert()
             a.messageText = "找不到設定程式"

@@ -17,14 +17,13 @@ enum CommaCommandHelp {
         let modeHelp = ""
         let queryHelp = ""
         let llmHelp = ""
-        let prefsHelp = ""
         #else
         let modeHelp = "• ,,T 繁體  ,,S 簡體  ,,J 日文\n• ,,SP 速打  ,,SL 慢打\n• ,,TS 繁→簡  ,,ST 簡→繁\n"
         let queryHelp = "• ,,ZH 注音查碼  ,,TO 同音字\n• ,,PYS 拼音(簡)  ,,PYT 拼音(繁)\n"
         let llmHelp = "• ,,AI 開 AI 輸入窗(Enter 送出)/,,AI〈prompt〉直送\n• ,,PR 預設 prompt 選擇器/,,IG 等 preset 碼直接啟用\n"
-        // nano 無設定程式,不宣傳死指令(variant-matrix im-menu)
-        let prefsHelp = "• ,,P 打開設定程式\n"
         #endif
+        // nano/stable 雙變體皆有設定程式(nano 為 MINIMAL 編譯變體),,,P 兩邊都是活指令
+        let prefsHelp = "• ,,P 打開設定程式\n"
         return """
         【Yabomish 輸入法 使用指南】
 
