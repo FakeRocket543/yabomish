@@ -188,7 +188,7 @@ features:
     nano: out
     guard: if-minimal
     prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence]
-    notes: 自動路徑早已閘;2026-12-16 手動 ,,AFM/,,AFMR 指令派送同閘(誤導 toast 消除)
+    notes: 手動 ,,AFM/,,AFMR 派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)

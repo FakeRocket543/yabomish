@@ -324,6 +324,12 @@ class YabomishInputController: IMKInputController {
         autoItem.target = self
         autoItem.state = YabomishPrefs.autoCommit ? .on : .off
         menu.addItem(autoItem)
+        menu.addItem(.separator())
+        // 發現性提示:候選窗右鍵選單(字級/透明度/對齊/固定↔跟隨)雙模式通用但無任何
+        // 可見入口——使用者回報「什麼都不能調」。灰階資訊項是零行為風險的導引。
+        let hintItem = NSMenuItem(title: "右鍵點候選窗:字級·位置調整", action: nil, keyEquivalent: "")
+        hintItem.isEnabled = false
+        menu.addItem(hintItem)
         #else
         let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
         prefsItem.target = self
