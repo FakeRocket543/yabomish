@@ -604,9 +604,11 @@ final class InputEngine {
             }
             return
         }
+        #if !MINIMAL
         // ,,PR → prompt preset 選擇器；,,PR<key><input> 直接解析 preset。
         // 注意要先於 ,,AI 判斷（"pr…" 不含 "ai" 前綴，但順序可讀性為重），
         // 也先於 ,,P（cmd=="p" 是精確比對，不衝突）。
+        // variant-matrix llm-commands: nano 離線承諾,LLM/preset/AFM 語境家族編譯期剔除。
         if cmd.hasPrefix("pr") {
             let sub = String(raw.dropFirst(2))
             if sub.isEmpty {
@@ -660,7 +662,10 @@ final class InputEngine {
             }
             return
         }
+        #endif
+        #if !MINIMAL
         let modeMap = CommaCommandHelp.modeMap
+        #endif
         if cmd == "rs" { freqTracker.reset(); delegate?.engineDidShowToast("字頻已重置"); return }
         if cmd == "lh" {
             let entries = freqTracker.recentLookups(limit: 20)
@@ -758,6 +763,8 @@ final class InputEngine {
             delegate?.engineDidOpenPrefs()
             return
         }
+        #if !MINIMAL
+        // variant-matrix zhuyin-input: nano 單一嘸蝦米焦點,注音模式編譯期剔除。
         if cmd == "zh" {
             _isZhuyinMode.toggle()
             if _isZhuyinMode {
@@ -768,6 +775,7 @@ final class InputEngine {
             if !_isZhuyinMode { _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates() }
             return
         }
+        #endif
         if cmd == "h" {
             #if MINIMAL
             let suggestCommands = false
@@ -779,6 +787,8 @@ final class InputEngine {
             recordCommitForAFM(helpText)  // 多行說明含換行 → AFM 語境依規則清空
             return
         }
+        #if !MINIMAL
+        // variant-matrix pinyin-input: 拼音模式編譯期剔除。
         if cmd == "pys" || cmd == "pyt" {
             let entering = !_isPinyinMode || (cmd == "pys") != _pinyinSimplified
             if entering {
@@ -795,6 +805,9 @@ final class InputEngine {
             }
             return
         }
+        #endif
+        #if !MINIMAL
+        // variant-matrix same-sound: 同音字模式(依賴 ZhuyinLookup)編譯期剔除。
         if cmd == "to" {
             _isSameSoundMode.toggle()
             if _isSameSoundMode {
@@ -811,8 +824,11 @@ final class InputEngine {
             }
             return
         }
+        #endif
         // ── 模式碼 t/s/sp/sl/ts/st/j：先於 commands.json 與 preset。
         // 自訂條目無法覆蓋：text 條目 t 不會蓋掉 ,,T，preset s 不會吃掉 ,,SP。
+        #if !MINIMAL
+        // variant-matrix input-modes-7: 七模式切換編譯期剔除(nano 單一模式)。
         if let mode = modeMap[cmd] {
             // 清除所有查詢模式旗標
             _isZhuyinMode = false; _clearZhuyinSlots()
@@ -824,6 +840,7 @@ final class InputEngine {
             delegate?.engineDidShowToast(_modeLabel(for: mode))
             return
         }
+        #endif
         // ── 外部指令 commands.json 的 text／shell／open／hermes：不以 x、unpin 開頭的非保留名稱已在早期分派處理。
         // MINIMAL 編譯沒有 x 家族內建，x 開頭的同名條目在這裡派送（完整版的 x 分支一律先回傳，走不到這裡）。
         if !CommaCommandRunner.isReservedToken(cmd), CommaCommandRunner.isExecutableEntry(cmd) {
@@ -832,8 +849,10 @@ final class InputEngine {
             }
             return
         }
+        #if !MINIMAL
         // ── 這裡只剩 preset 型別：,,IG 或 ,,IG〈補打〉，最長 key 前綴比對、殘餘代入 {input}。
         // 保留字不做前綴比對，preset "s" 不會吃掉 ,,SP。
+        // variant-matrix llm-commands: preset fallback 亦屬 LLM 家族,編譯期剔除。
         if !CommaCommandRunner.isReservedToken(cmd),
            let hit = CommaCommandRunner.resolvePreset(cmd),
            let template = hit.command.prompt {
@@ -842,6 +861,7 @@ final class InputEngine {
             delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: hit.command.ai)
             return
         }
+        #endif
         // 指令存在但殘缺（preset 缺 prompt、未知型別）→ 報錯
         if !CommaCommandRunner.isReservedToken(cmd), CommaCommandRunner.commands[cmd] != nil {
             delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤"); return
@@ -1006,11 +1026,20 @@ final class InputEngine {
             }
         }
 
+        // 輸出簡體（variant-matrix output-conversion）：只轉送出層,
+        // 內部候選/頻率/語境追蹤一律留在原字空間——學習與字表一致。
+        let outText: String
+        if prefs.outputSimplified {
+            let t2s = cinTable.t2s
+            outText = text.map { t2s[String($0)] ?? String($0) }.joined()
+        } else {
+            outText = text
+        }
         // Punctuation pairing: iOS default on, macOS default off
         if prefs.punctuationPairing, text.count == 1, let right = Self.punctuationPairs[text] {
-            delegate?.engineDidCommitPair(text, right)
+            delegate?.engineDidCommitPair(outText, right)
         } else {
-            delegate?.engineDidCommit(text)
+            delegate?.engineDidCommit(outText)
         }
         if !_composing.isEmpty && !_isSameSoundMode {
             freqTracker.record(code: _composing, char: text)

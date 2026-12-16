@@ -59,6 +59,7 @@ struct YabomishPrefs {
         var afmCandidateCount: Int = 2  // AFM 候選數（1...3）
         var afmPauseSeconds: Double = 1.2  // AFM 停頓觸發秒數（0.6/1.2/2.0 三段）
         var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
+        var outputSimplified = false  // 繁體送出前轉簡體（預設關；variant-matrix output-conversion）
         var fuzzyMatch = true
         var suggestStrategy = "general"
         var wordCorpus = "wiki"
@@ -138,6 +139,7 @@ struct YabomishPrefs {
         s.afmPauseSeconds = min(2.0, max(0.6, defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2))  // 載入夾限（手改 plist 防越界）
         s.afmCandidateCount = min(3, max(1, defaults.object(forKey: "afmCandidateCount") as? Int ?? 2))  // 載入夾限（手改 plist 防越界），與 setter 一致
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
+        s.outputSimplified = defaults.object(forKey: "outputSimplified") as? Bool ?? false
         s.fuzzyMatch = defaults.object(forKey: "fuzzyMatch") as? Bool ?? true
         s.suggestStrategy = defaults.string(forKey: "suggestStrategy") ?? "general"
         s.wordCorpus = defaults.string(forKey: "wordCorpus") ?? "wiki"
@@ -237,6 +239,18 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(newValue, forKey: "cursorHorizontal")
+            refreshSnapshot()
+        }
+    }
+
+    /// 繁體送出前轉簡體（variant-matrix output-conversion；預設關）
+    static var outputSimplified: Bool {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.outputSimplified
+        }
+        set {
+            defaults.set(newValue, forKey: "outputSimplified")
             refreshSnapshot()
         }
     }
@@ -578,7 +592,7 @@ struct YabomishPrefs {
                 "emojiSuggest", "emojiFirst", "suggestPreselect", "corpusVariant", "shiftDigitOutput",
                 "englishToggleKey", "allowSecureInput", "englishSuggest", "visualEffects",
                 "punctuationPairing", "debugMode", "highContrast", "syncFolder", "currentContext",
-                "domainOrder", "suggestLayerOrder"
+                "domainOrder", "suggestLayerOrder", "outputSimplified"
             ]
             for key in knownKeys {
                 if defaults.object(forKey: key) == nil, let value = _standard.object(forKey: key) {

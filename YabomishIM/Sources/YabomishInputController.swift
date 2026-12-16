@@ -309,15 +309,44 @@ class YabomishInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         let menu = NSMenu()
-        // nano 變體無偏好設定程式（suite 隔離，stable 那支調了也不影響 nano），不放入口避免誤導。
-        let isNano = (Bundle.main.bundleIdentifier ?? "").contains("Nano")
-        if !isNano {
-            let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
-            prefsItem.target = self
-            menu.addItem(prefsItem)
-        }
+        #if MINIMAL
+        // nano 自給選單（無管理程式;variant-matrix im-menu:nano=custom）
+        // 編譯期分岔取代舊 runtime bundle-id 字串偵測——變體是編譯事實,不是字串猜測
+        let importItem = NSMenuItem(title: "匯入字表⋯", action: #selector(importTableFromMenu), keyEquivalent: "")
+        importItem.target = self
+        menu.addItem(importItem)
+        menu.addItem(.separator())
+        let convItem = NSMenuItem(title: "輸出簡體中文", action: #selector(toggleOutputSimplified), keyEquivalent: "")
+        convItem.target = self
+        convItem.state = YabomishPrefs.outputSimplified ? .on : .off
+        menu.addItem(convItem)
+        let autoItem = NSMenuItem(title: "自動送字", action: #selector(toggleAutoCommit), keyEquivalent: "")
+        autoItem.target = self
+        autoItem.state = YabomishPrefs.autoCommit ? .on : .off
+        menu.addItem(autoItem)
+        #else
+        let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
+        prefsItem.target = self
+        menu.addItem(prefsItem)
+        #endif
         return menu
     }
+
+    #if MINIMAL
+    @objc private func importTableFromMenu() {
+        Self.promptImportCIN()
+    }
+
+    @objc private func toggleOutputSimplified() {
+        YabomishPrefs.outputSimplified = !YabomishPrefs.outputSimplified
+        showModeToast(YabomishPrefs.outputSimplified ? "輸出：簡體" : "輸出：繁體")
+    }
+
+    @objc private func toggleAutoCommit() {
+        YabomishPrefs.autoCommit = !YabomishPrefs.autoCommit
+        showModeToast(YabomishPrefs.autoCommit ? "自動送字：開" : "自動送字：關")
+    }
+    #endif
 
     @objc private func openPrefs() {
         // 依 bundle ID 選偏好程式：dev 變體開 ~/Applications/YabomishDevPrefs.app
@@ -384,7 +413,11 @@ class YabomishInputController: IMKInputController {
         }
         if Self.cinTable.isEmpty && !CINImportCoordinator.hasPromptedImport {
             CINImportCoordinator.hasPromptedImport = true
+            #if MINIMAL
+            panel.showGuide("尚未匯入字表 — 輸入法選單 → 匯入字表⋯")
+            #else
             panel.showGuide("尚未匯入字表 — 右鍵狀態列圖示 → 偏好設定 → 匯入字表")
+            #endif
             DispatchQueue.main.async { Self.promptImportCIN() }
         }
         let fromOtherIM = !Self.yabomishWasActive
@@ -393,7 +426,10 @@ class YabomishInputController: IMKInputController {
             DispatchQueue.global(qos: .userInitiated).async {
                 _ = WikiCorpus.shared
                 _ = BigramSuggest.shared
+                #if !MINIMAL
+                // variant-matrix zhuyin-input: nano 無注音/拼音/同音字,不付三份 JSON 解析成本。
                 ZhuyinLookup.shared.preheat()
+                #endif
                 _ = Self.cinTable.shortestCodesTable
             }
         }
@@ -420,10 +456,13 @@ class YabomishInputController: IMKInputController {
         // 讀走（讀後即移除）；於此消費（讀後即清），比照 ,,X<code> 套用輸入模式。
         // 點語境 chip 必先使 Prefs app 取得焦點（本 session 已 deactivate），
         // 故暫態值的消費點即下次 activateServer。
+        #if !MINIMAL
+        // variant-matrix input-modes-7: 語境列握手消費點亦屬模式切換家族,nano 編譯期剔除。
         if let mode = YabomishPrefs.pendingInputMode {
             YabomishPrefs.pendingInputMode = nil
             engine.switchToMode(mode)
         }
+        #endif
         if fromOtherIM && YabomishPrefs.showActivateToast {
             showModeToast(engine.currentModeLabel)
         }
@@ -505,7 +544,9 @@ class YabomishInputController: IMKInputController {
             }
         }
         invalidateAFMSession()  // AFM 跨 session 清理：bump gen 作廢在途工作、清本實例快取與會話語境（不落盤）
+        #if !MINIMAL
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
+        #endif
         resetEnglishSuggestState()
         panel.hide()
         Self.freqTracker.flushAll()
@@ -1281,6 +1322,9 @@ extension YabomishInputController: InputEngineDelegate {
         }
     }
 
+    #if !MINIMAL
+    // variant-matrix llm-commands: LLM 浮窗/preset/runFM/runAI 家族整區編譯期剔除——
+    // nano 離線承諾,不編入可達網路或 spawn 行程的 LLM 路徑(protocol 有預設 no-op)。
     /// `,,AI` 裸指令：開獨立浮動輸入窗（nonactivating，client 焦點不動），
     /// 可打中文/空白/任意輸入法內容；Enter 送出 → engineDidRequestLLM。
     /// prefill 為 preset 樣板展開結果。開窗當下讀一次剪貼簿快照，窗內 {clip} 與送出共用它。
@@ -1593,6 +1637,7 @@ extension YabomishInputController: InputEngineDelegate {
         guard !stdout.isEmpty else { return .failure("fm 無輸出") }
         return .success(stdout)
     }
+    #endif  // !MINIMAL (llm-commands)
 
     // MARK: - AFM background completion (macOS-only, default off)
 

@@ -144,6 +144,10 @@ build_im() {
              char_freq.json corpus_manifest.json english_10k.txt; do
         [ -f "$IM_RES/$f" ] && cp "$IM_RES/$f" "$IM_APP/Contents/Resources/"
     done
+    # variant-matrix: MINIMAL 編譯剔除注音/拼音模式後,三份 JSON 成死重(610KB)——與 release.sh 同步豁免
+    if [ "$MODE" = "min" ]; then
+        rm -f "$IM_APP/Contents/Resources/zhuyin_data.json" "$IM_APP/Contents/Resources/pinyin_data.json" "$IM_APP/Contents/Resources/char_freq.json"
+    fi
     # nano：描線 template 下 stable 彩色蝦圖示用不到——核心資源複製後移除省體積
     #（放這裡而非變體分支：複製循環會把 icon.tiff/icns 蓋回來）
     [ "${IM_ICON:-}" = "icon_nano" ] && rm -f "$IM_APP/Contents/Resources/icon.tiff" "$IM_APP/Contents/Resources/icon.icns"

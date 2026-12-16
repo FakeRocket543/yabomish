@@ -33,10 +33,13 @@ order: 1
 |--------|------|------------|
 | **Yabomish-0.4.3-lite.dmg** | 輸入法＋設定程式（聯想語料首次啟動自 GitHub 下載） | 約 15MB |
 | **Yabomish-0.4.3-full.dmg** | 同上＋全量語料與 28 部專業詞典 | 約 100MB |
+| **Yabomish-<V>-nano.dmg** | 輸入法 only（-DMINIMAL 變體：無聯想、無設定程式，描線圖示） | 無下載 |
 
 流程：雙擊「安裝 Yabomish.app」→ 管理員授權 → 自動安裝輸入法與設定程式、重啟輸入法，並**自動開啟系統設定的輸入方式列表**（直接按 + 加入 Yabomish）。安裝訊息依系統語言顯示繁中／簡中／英文。
 
 語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。
+
+另有 nano 變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，有 DMG 發佈），與極簡安裝同旗標、不同身分。
 
 ### 方式二：原始碼安裝（開發者）
 
