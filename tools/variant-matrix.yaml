@@ -9,7 +9,7 @@
 #   stable = 單一 binary;lite/full 僅 installer 焙入 corpusVariant defaults 鍵
 #            (release.sh sed __BAKED_VARIANT__),決定下載範圍。
 #            功能全集完全相同,故本表不分 lite/full 欄——唯二差異點在行內註記。
-#   nano   = -DMINIMAL 編譯變體 + 身分替換,離線、無管理程式(首版)。
+#   nano   = -DMINIMAL 編譯變體 + 身分替換,離線、帶 nano prefs(#if MINIMAL 分頁)。
 #
 # guard 機制語義(v3 修正——OQ4 實證):
 #   if-minimal        = 檔內 #if MINIMAL 區段或 stub(主機制)
@@ -276,8 +276,8 @@ features:
     notes: >
       OQ-4 解答:fontSize=游標模式(CandidatePanel.swift:557)、
       fixedFontSize=固定模式(:700,模式標籤 :774 取 0.65 倍)。
-      ⚠️ 已知缺口:面板右鍵字體選單只寫 fixedFontSize(:995-999),
-      游標模式字級在 nano 無 UI(defaults write 可達)。
+      2026-12-16 修復:右鍵字體選單寫對應模式鍵(isFixedMode 分派
+      fixedFontSize/fontSize)並即時重建,兩模式各自記憶(f2b1cfd)。
 
   secure-input:
     name: 密碼場域允許輸入
@@ -404,5 +404,5 @@ harvest_backlog:
   - ContextProfile 破壞性覆寫修復
   - 共享管理程式 capability 顯示(依本表 nano 欄驅動)
   - autoCommit 管理程式暴露(stable 已有引擎消費點,只缺 UI)
-  - nano 游標模式字級 UI(右鍵選單目前只寫 fixedFontSize)
+  - ~~nano 游標模式字級 UI~~(2026-12-16 已修:右鍵寫對應模式鍵,f2b1cfd)
   - LLMPromptPanel 整檔 #if !MINIMAL 包裹(目前類 inert 仍編入,可再省)
