@@ -44,7 +44,8 @@ CORE_RES="icon.tiff icon_en.tiff icon.icns zhuyin_data.json pinyin_data.json t2s
 verify_core_resources() {
     local mode="${1:-lite}" f missing=""
     for f in $CORE_RES; do
-        if [ "$mode" = "nano" ] && { [ "$f" = "icon.tiff" ] || [ "$f" = "icon.icns" ]; }; then
+        if [ "$mode" = "nano" ] && { [ "$f" = "icon.tiff" ] || [ "$f" = "icon.icns" ] ||
+           [ "$f" = "zhuyin_data.json" ] || [ "$f" = "pinyin_data.json" ] || [ "$f" = "char_freq.json" ]; }; then
             continue
         fi
         # -s 排除 0 byte 檔（cp 截斷或損壞時 -f 仍過）；tables/ 目錄另外檢
@@ -123,6 +124,8 @@ build_im() {
         cp "$ROOT/YabomishIM/Resources/icon_nano.tiff" "$ROOT/YabomishIM/Resources/icon_nano.icns" "$IM_APP/Contents/Resources/"
         # 描線 template 下 stable 彩色蝦圖示用不到——移除省體積；英文模式沿用 icon_en.tiff
         rm -f "$IM_APP/Contents/Resources/icon.tiff" "$IM_APP/Contents/Resources/icon.icns"
+        # variant-matrix zhuyin-input/pinyin-input: 模式編譯期剔除後,三份 JSON 成死重(610KB),nano 不帶
+        rm -f "$IM_APP/Contents/Resources/zhuyin_data.json" "$IM_APP/Contents/Resources/pinyin_data.json" "$IM_APP/Contents/Resources/char_freq.json"
         if [ -f "$IM_APP/Contents/Resources/InfoPlist.loctable" ]; then
             sed -e "s/com.yabomishim.inputmethod.YabomishIM/$NANO_BID/g" \
                 -e "s/>Yabomish</>$NANO_DISPLAY</g" \

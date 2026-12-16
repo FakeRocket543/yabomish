@@ -50,3 +50,8 @@ tools/e2e_live.app/
 
 # 使用者 WIP 設計文件（先ignore，之後要納入再移除本行）
 docs/design/
+
+# ralph workflow run artifacts(本地證據,不入庫)
+.workflow-runs/
+# nano e2e harness(本地測試工具生成物)
+.nano-e2e/NanoE2E.app

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 變更
+
+- **nano 恢復統一編譯線（`tools/release.sh nano`／`yabomish.sh build nano`，`-DMINIMAL`＋身分替換，版號隨 stable）**：同批補邊界紀律：controller `menu()` 編譯期分岔（nano 自給 匯入字表⋯／輸出簡體中文／自動送字）、`outputSimplified` 全鏈（IMEPreferences＋Prefs Snapshot＋遷移鍵＋static accessor）、`InputEngine._commitText` 輸出層 t2s（只轉送出文字，學習／字頻留原字空間）、引導文案 variant 分岔、閘門由 runtime-bid 遷移至編譯期 `#if MINIMAL`。種子已降為收成參考（`.research/nano-seed-20261216/`），不再是出貨線
+- **邊界收束：LLM 指令（`,,AI`／`,,PR`／preset）、注音／拼音／同音字／七模式切換在 MINIMAL 編譯期剔除（契約 `tools/variant-matrix.yaml` v3）；nano 資源豁免 zhuyin_data/pinyin_data/char_freq 三份 JSON（-610KB）；`,,H` 說明隨變體分岔**
+
 ### 修正
 
 - **語料下載退避死鎖（`DataDownloader`，0.4.15 引入）**：退避期早退路徑漏解非遞迴 `downloadLock`——首次進入退避後鎖永久持有，下一次 `isInBackoff`/`ensureData` 呼叫在主執行緒永遠卡住，輸入法整個無回應（語料未就緒的機器必現）。另補：退避公式改單一實作（原測試只驗到測試副本）、`isDownloadInProgress` 外露避免下載進行中重複彈「下載聯想語料中…」toast

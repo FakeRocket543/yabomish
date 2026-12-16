@@ -1,0 +1,405 @@
+# Yabomish variant matrix — 功能與變體契約 v3(單一事實源)
+# 用途:
+#   1. 編譯邊界依據:nano: out 的行,compile_unit 必須以 guard 欄機制排除
+#   2. 介面 affordance 依據:選單/右鍵/管理程式按本表顯示,不得各自猜測
+#   3. 漂移檢查:tools/check-variant-matrix.rb 雙向比對本表與程式碼
+# 維護紀律:加功能先加行,再寫碼。行與碼不符=bug,以本表為準修正碼。
+#
+# 變體拓撲(v2 修正,實證):
+#   stable = 單一 binary;lite/full 僅 installer 焙入 corpusVariant defaults 鍵
+#            (release.sh sed __BAKED_VARIANT__),決定下載範圍。
+#            功能全集完全相同,故本表不分 lite/full 欄——唯二差異點在行內註記。
+#   nano   = -DMINIMAL 編譯變體 + 身分替換,離線、無管理程式(首版)。
+#
+# guard 機制語義(v3 修正——OQ4 實證):
+#   if-minimal        = 檔內 #if MINIMAL 區段或 stub(主機制)
+#   if-minimal(stub)  = 整檔級 stub 型別(MINIMAL 下編入但空轉)
+#   callsite          = 呼叫端閘(類別本身編入但唯一啟動點被閘)
+#   packaging         = 包裝線排除(release/yabomish 腳本不產出,非編譯機制)
+#   none              = 無需守衛(核心共有)
+#   ⚠️ file-list 機制不存在:build 是 find-glob 全編譯(release.sh:158-159/
+#      yabomish.sh:187-192),排除只能靠檔內 #if/stub 或呼叫端閘。
+#      歷史機制 runtime-bid 已於 2026-12-16 全數遷移 if-minimal。
+#
+# 資源豁免(2026-12-16 實施):nano 不打包 zhuyin_data.json/pinyin_data.json/
+#   char_freq.json(共 610KB 死重;release.sh:127-128、yabomish.sh:147-150 同步)。
+
+version: 3
+variants:
+  nano:
+    compile_flags: ["-DMINIMAL"]
+    bundle_id: com.yabomishim.inputmethod.YabomishIMNano
+    display: Yabo nano
+    offline: true
+    prefs_app: false
+  stable:
+    compile_flags: []
+    bundle_id: com.yabomishim.inputmethod.YabomishIM
+    display: Yabomish
+    offline: false
+    prefs_app: true
+    packaging_tiers:
+      lite: 語料 ~15MB 線上下載(corpusVariant=lite)
+      full: 全量語料+28 領域詞典 ~100MB(corpusVariant=full)
+
+features:
+
+  # ── 核心輸入層(共有,語意不得分歧)─────────────────
+  core-input:
+    name: 組字/候選/送字核心
+    compile_unit: [InputEngine.swift, YabomishInputController.swift]
+    stable: in
+    nano: in
+    guard: none
+
+  cin-table:
+    name: CIN 字表(bin 編譯+mmap)
+    compile_unit: [CINTable.swift, Shared/CINCompiler.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: 收成項=NanoIM 直接解析 .cin 免 bin;恢復階段先保 bin 一致
+
+  import-flow:
+    name: 字表匯入引導
+    compile_unit: [CINImportCoordinator.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: nano 無字表=全機無用,必要功能
+
+  auto-commit:
+    name: 自動送字(唯一候選+不可加長+碼長≥2)
+    compile_unit: [InputEngine.swift appendInput ~L244]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [autoCommit]
+    notes: >
+      stable 引擎早有消費點且在遷移鍵清單——「已有未暴露」,只差管理程式 UI;
+      nano 種子語意相同。預設關(純嘸蝦米節奏)。
+
+  freq-learning:
+    name: 字頻學習+個人 ngram 持久化
+    compile_unit: [FreqTracker.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      v3 新增行(OQ4 補遺):CHANGELOG 明記極簡版保留字頻——by design。
+      範圍含 freq.db 個人 bigram/trigram、查字歷史;syncFolder 有值時
+      freq.json 匯出至該資料夾(若為 iCloud/Dropbox 即出機——使用前請知情)。
+
+  # ── 輸入模式群 ─────────────────────────────────────
+  input-modes-7:
+    name: 七模式(繁中/簡中/速/慢/繁→簡/簡→繁/日)
+    compile_unit: [Shared/InputEngine.swift]
+    stable: in
+    nano: out
+    guard: if-minimal
+    notes: >
+      2026-12-16 補閘完成:modeMap 派送(InputEngine.swift)編譯期剔除,
+      pendingInputMode 消費點(controller)同閘。nano=單一繁中+輸出簡體切換。
+
+  zhuyin-input:
+    name: 注音輸入
+    compile_unit: [ZhuyinLookup.swift, Shared/InputEngine.swift, Resources/zhuyin_data.json]
+    stable: in
+    nano: out
+    guard: if-minimal
+    notes: >
+      2026-12-16 補閘完成:,,ZH 派送+controller preheat(controller:429 區)
+      編譯期剔除;zhuyin_data.json 資源 nano 豁免。OQ-1 定案:不帶。
+
+  pinyin-input:
+    name: 拼音輸入
+    compile_unit: [Shared/InputEngine.swift, Resources/pinyin_data.json]
+    stable: in
+    nano: out
+    guard: if-minimal
+    notes: 2026-12-16 補閘完成:,,PYS/,,PYT 派送編譯期剔除;pinyin_data.json 資源豁免。
+
+  same-sound:
+    name: 同音字查詢模式
+    compile_unit: [Shared/InputEngine.swift, ZhuyinLookup.swift]
+    stable: in
+    nano: out
+    guard: if-minimal
+    notes: 2026-12-16 補閘完成:,,TO 派送編譯期剔除(依賴 ZhuyinLookup 同閘)。OQ-2 定案:不帶。
+
+  wildcard-lookup:
+    name: 萬用字元查碼
+    compile_unit: [CINTable.swift, Shared/InputEngine.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      v3 定案:nano 保留——萬用字元是 cinTable 直查的「查碼」核心行為,
+      無外部依賴、零額外資源,合 nano「打字、查碼」承諾。OQ-3 定案:帶。
+
+  reverse-hint:
+    name: 查碼提示 toast
+    compile_unit: [CINTable reverse, controller toast]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [showCodeHint]
+
+  # ── 智能聯想層 ───────────────────────────────────
+  suggest-engines:
+    name: 聯想詞引擎(trigram/bigram)
+    compile_unit: [Shared/SuggestionEngine.swift, Shared/BigramSuggest.swift]
+    stable: in
+    nano: out
+    guard: if-minimal(stub)
+    notes: 兩檔 MINIMAL 下編入 stub 空轉;commit 聯想段整段 #if !MINIMAL
+
+  wiki-corpus:
+    name: Wiki 語料聯想
+    compile_unit: [Shared/WikiCorpus.swift]
+    stable: in
+    nano: out
+    guard: if-minimal(stub)
+    notes: stub:init 空、suggestDomainTerms 回 []、reloadDomains 空
+
+  context-profile:
+    name: 前後文情境引擎
+    compile_unit: [Shared/ContextProfileCommands.swift, Shared/ContextProfile.swift, Prefs.swift]
+    stable: in
+    nano: out
+    guard: if-minimal
+    notes: >
+      兩檔整檔 #if !MINIMAL;Prefs currentContext 欄位閘內。
+      破壞性覆寫修復待辦(stable 側另案)
+
+  domain-order:
+    name: 領域詞典排序
+    compile_unit: [DomainOrderManager.swift, Resources/terms_*.bin]
+    stable: in
+    nano: out
+    guard: if-minimal
+    tier_note: lite=dormant(無 terms 資料);full=in —— lite/full 唯二差異之一
+    notes: 整檔 #if !MINIMAL;CandidateRanker 領域路徑經 WikiCorpus stub 間接閘
+
+  afm:
+    name: AFM 停頓補全
+    compile_unit: [Shared/InputEngine.swift, FreqTracker.swift]
+    stable: in
+    nano: out
+    guard: if-minimal
+    prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence]
+    notes: 手動 ,,AFM/,,AFMR 派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
+
+  llm-commands:
+    name: LLM 指令(,,AI/,,PR/preset)
+    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, YabomishInputController.swift]
+    stable: in
+    nano: out
+    guard: if-minimal
+    notes: >
+      ⚠️ v3 重大修正:OQ4 實證原 guard 記載不實——派送/浮窗/runFM/runAI
+      全活可達網路,直接違反離線承諾。2026-12-16 補閘完成:engine ,,PR/,,AI/
+      preset fallback 三處派送 + controller LLM 整區(:1323-1638)編譯期剔除。
+      LLMPromptPanel 類仍編入但無實例化路徑(inert)。
+
+  snippets:
+    name: 使用者片段
+    compile_unit: [Shared/UserSnippets.swift, AppDelegate.swift]
+    stable: in
+    nano: out
+    guard: if-minimal
+
+  english-suggest:
+    name: 英文單字聯想
+    compile_unit: [Shared/EnglishTrie.swift, Shared/UserEnglishDict.swift, Resources/english_10k.txt]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [englishSuggest]
+    notes: >
+      v3 定案(OQ-4 解答):nano 保留——English 模式是 ASCII 通道必要面;
+      EnglishTrie lazy 載入零啟動成本,全離線。資源 english_10k.txt 本就在
+      CORE_RES 必備。無守衛需求。
+
+  emoji-suggest:
+    name: emoji 聯想候選
+    compile_unit: [Shared/WikiCorpus.swift, Resources/emoji_char_map.json, Shared/SuggestionEngine.swift]
+    stable: in
+    nano: out
+    guard: if-minimal(stub)
+    notes: 雙重死:WikiCorpus/SuggestionEngine stub + emoji_char_map.json 不打包(release.sh:138-142)
+
+  emoji-table:
+    name: emoji 字表(em*** 打字)
+    compile_unit: [Resources/tables/emoji.txt]
+    stable: in
+    nano: dormant
+    guard: none
+    notes: >
+      OQ-4 實證:bundle 內 tables/ 不被 CINTable 讀取(loadExtras 只讀
+      sharedDir/tables);使用者手動部署 emoji.txt 至 YabomishNano/tables/ 即活。
+      離線字表行為,不違 nano 承諾——dormant 保留。
+
+  corpus-download:
+    name: 語料自動下載
+    compile_unit: [DataDownloader.swift]
+    stable: in
+    nano: out
+    guard: callsite
+    tier_note: lite/full 差異之二:下載範圍由 corpusVariant 決定
+    notes: >
+      DataDownloader 類編入但唯一呼叫端(controller:469-487)整段 #if !MINIMAL。
+      corpusVariant 在 nano suite=no-op 三重隔離(suite 隔離/消費者被閘/stub 吞);
+      installer 不寫 nano suite 為刻意不變量——勿「修」成對齊。
+
+  # ── 輸出與顯示層 ─────────────────────────────────
+  output-conversion:
+    name: 繁簡輸出切換
+    compile_unit: [Resources/s2t.json, Resources/t2s.json, Shared/InputEngine.swift]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [outputSimplified]
+    notes: >
+      OQ-5 定案(2026-12-16):統一走 outputSimplified 鍵——stable 引擎
+      _commitText 消費點已建(轉換只在送出層,學習/字頻留原字空間),
+      nano 選單勾選直寫同鍵。stable 舊 ts/st 模式仍保留為相容路徑。
+      預設關。live 雙態驗證通過(2026-12-16,見 resolved OQ-5)。
+
+  candidate-panel:
+    name: 選字窗
+    compile_unit: [CandidatePanel.swift]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [panelPosition, fixedAlignment, fixedAlpha, fixedYOffset, fontSize, fixedFontSize, showActivateToast]
+    notes: >
+      OQ-4 解答:fontSize=游標模式(CandidatePanel.swift:557)、
+      fixedFontSize=固定模式(:700,模式標籤 :774 取 0.65 倍)。
+      ⚠️ 已知缺口:面板右鍵字體選單只寫 fixedFontSize(:995-999),
+      游標模式字級在 nano 無 UI(defaults write 可達)。
+
+  secure-input:
+    name: 密碼場域允許輸入
+    compile_unit: [controller secure handling]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [allowSecureInput]
+
+  feedback-sound:
+    name: 音效回饋
+    compile_unit: [controller sound paths]
+    stable: in
+    nano: dormant
+    guard: none
+    notes: nano 僅系統嗶聲
+
+  activate-toast:
+    name: 啟用提示 toast
+    compile_unit: [controller toast]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [showActivateToast]
+
+  # ── 系統與自訂層 ─────────────────────────────────
+  text-replace:
+    name: 剪貼簿貼上家族(,,V/,,VT/,,VS)
+    compile_unit: [Shared/InputEngine.swift, Shared/ClipboardProcessor.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      v3 修正(OQ-4 實證):派送無守衛本就活——屬 comma-commands 工具家族,
+      純本機無網路,合 nano 哲學。契約改判 in 符實。
+
+  shortcut-custom:
+    name: 鍵位行為自訂
+    compile_unit: [YabomishInputController.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      v3 修正(OQ-4 實證):無檔案型快捷鍵載入器;實際可調面=
+      englishToggleKey(controller:1031-1043)/shiftDigitOutput(:657-664)
+      defaults 鍵,兩變體皆活。「nano 鍵位寫死」舊註不實。
+
+  comma-commands:
+    name: 逗碼外部指令(commands.json 三平台契約)
+    compile_unit: [Shared/CommaCommandRunner.swift, Shared/AIConfigValidation.swift, Shared/CommaCommandHelp.swift, AppDelegate.swift]
+    stable: in
+    nano: in
+    guard: none
+    sub_gates: true  # sg 子指令 #if !MINIMAL;行本身 nano in
+    notes: >
+      使用者自訂文字展開,離線輕量,合 nano 哲學——契約標 in,sg 閘保留。
+      hermes/agentReply 限 loopback(:428-433);shell/open 為本機執行面,
+      與離線承諾的邊界:loopback-only,無外網。
+
+  # ── 介面骨架(兩個選單面!)─────────────────────────
+  im-menu:
+    name: 輸入法選單(系統輸入選單下拉)
+    compile_unit: [YabomishInputController menu() ~L310]
+    stable: minimal
+    nano: custom
+    guard: if-minimal
+    notes: >
+      v3 已實施:nano 選單自給三項=匯入字表⋯/輸出簡體中文/自動送字(後兩項附 toast),
+      引導文案 variant 分岔。stable 選單僅「偏好設定⋯」一項不變。
+      ⚠️ 殘留:openPrefs 內 runtime-bid dev 偵測屬 dev-variant 辨識非 nano 辨識,刻意保留。
+
+  panel-context-menu:
+    name: 選字窗右鍵選單
+    compile_unit: [CandidatePanel.swift:930-980]
+    stable: in
+    nano: in
+    guard: none
+    notes: 對齊/透明度/字體大小/固定⇄跟隨——nano 面板管理主要通道,首版直接繼承
+
+  prefs-app:
+    name: 管理程式
+    compile_unit: [YabomishPrefs/**]
+    stable: in
+    nano: out
+    guard: packaging
+    notes: >
+      nano 無管理程式=打包線不產出安裝,非編譯排除。
+      共享管理程式+capability 顯示=另案;前置 isDev 三處泛化(§8-2)
+
+# ── 開放問題 ───────────────────────────────────────
+open_questions: []
+
+# ── 已決問題(存檔)─────────────────────────────────
+resolved:
+  - id: OQ-1
+    q: nano 是否帶嘸蝦米速/慢/日模式?
+    a: 不帶(2026-12-16 補閘完成)
+  - id: OQ-2
+    q: nano 是否收同音字查詢?
+    a: 不帶(依賴 ZhuyinLookup,同閘)
+  - id: OQ-3
+    q: nano 是否收萬用字元查碼?
+    a: 帶——cinTable 直查屬「查碼」核心承諾,無外部依賴
+  - id: OQ-4
+    q: english-suggest/emoji 舊邊界實際切法?fontSize vs fixedFontSize 分工?
+    a: english-suggest 活且保留(ASCII 通道必要面);emoji 拆兩行(聯想死/字表 dormant);
+       fontSize=游標模式、fixedFontSize=固定模式
+  - id: OQ-5
+    q: 繁簡輸出收斂:stable 模式制 vs nano 鍵切換,統一哪套?
+    a: >
+       統一 outputSimplified 鍵(送出層轉換,學習留原字空間)。
+       live 雙態驗證通過(2026-12-16 儀器探針+真鍵事件):
+       ON: oscp|true|t2s=3553|錢=钱 → INSERT 钱;
+       OFF: oscp|false → INSERT 錢。E2E 早前四態 FAIL 實為
+       per-app 輸入源記憶陷阱——舊 stable binary(Dec14,無轉換碼)代打所致。
+
+# ── 收成積壓(不在恢復階段)──────────────────────────
+harvest_backlog:
+  - NanoIM 種子:直接解析 .cin 免 bin 編譯層
+  - NanoIM 種子:品味簡化選字窗視覺層(毛玻璃/階層字級)移植 stable 面板
+  - ContextProfile 破壞性覆寫修復
+  - 共享管理程式 capability 顯示(依本表 nano 欄驅動)
+  - autoCommit 管理程式暴露(stable 已有引擎消費點,只缺 UI)
+  - nano 游標模式字級 UI(右鍵選單目前只寫 fixedFontSize)
+  - LLMPromptPanel 整檔 #if !MINIMAL 包裹(目前類 inert 仍編入,可再省)

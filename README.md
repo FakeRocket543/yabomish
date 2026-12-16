@@ -20,11 +20,11 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 |--------|------|------------|
 | **Yabomish-lite.dmg** | 輸入法＋設定程式＋基礎聯想（萌典／維基／新聞、成語、兩岸用詞） | 約 15MB |
 | **Yabomish-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
-| **Yabomish-nano.dmg** | 輸入法 only（極簡：無聯想、無設定程式，描線版圖示） | 無下載 |
+| **Yabomish-nano.dmg** | 輸入法 only（同一 codebase 的 -DMINIMAL 變體：無聯想、無設定程式，描線版圖示） | 無下載 |
 
 雙擊「安裝 Yabomish.app」→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料在首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。
 
-**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。nano 輸入法選單不提供「偏好設定⋯」入口（無設定程式，suite 隔離下也無效）。
+**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。nano 是同一 codebase 的 `-DMINIMAL` 編譯變體＋身分替換，版號隨 stable；字表在裝置端編譯為 `.bin`，與 stable 同鏈。首次打字會引導匯入 `liu.cin`，之後可從輸入法選單「匯入字表⋯」更換、「輸出簡體中文」切換出簡體輸出、「自動送字」切換滿碼自動送字。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。
 
 ### 方式二：原始碼安裝（開發者）
 
@@ -39,9 +39,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 完整安裝 | 含聯想語料（28 專業詞典 + bigram/trigram + 詞庫） | ~98MB |
 | 精簡安裝 | 無專業詞典，仍有成語、用語、兩岸用詞聯想 | ~18MB |
 | 極簡安裝 | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
-| nano（`./yabomish.sh build nano`） | 極簡＋獨立身分 YabomishNano（描線版圖示、無設定程式，與 stable 並存；安裝：`YABOMISH_NANO=1 ./yabomish.sh install`） | ~2MB |
+| nano（`./yabomish.sh build nano`） | 同一 codebase 的 -DMINIMAL 變體（獨立身分、無設定程式；安裝 `YABOMISH_NANO=1 ./yabomish.sh install`；打包 `./tools/release.sh nano`） | ~2MB |
 
-> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。
+> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換與是否隨 Release 發佈。
 
 安裝過程會：
 1. 編譯輸入法（YabomishIM.app）和設定程式（YabomishPrefs.app）
@@ -155,7 +155,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - 晶晶體（台式中英夾雜）為獨立聯想池
 - Emoji 聯想（依前一字自動建議；卡片可調排序或關閉）
 - 虛詞結尾自動停止聯想
-- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取。需 macOS 26 以上；極簡／nano 版不含。未開啟時零行為變化
+- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取。需 macOS 26 以上；MINIMAL 變體（極簡安裝與 nano）不含。未開啟時零行為變化
 
 ### 智慧排序
 - **Unigram** — 字頻學習（SQLite，每 500 次自動 decay）
