@@ -55,3 +55,4 @@ docs/design/
 .workflow-runs/
 # nano e2e harness(本地測試工具生成物)
 .nano-e2e/NanoE2E.app
+YabomishPrefs/YabomishNanoPrefs.app
