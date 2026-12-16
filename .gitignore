@@ -56,3 +56,6 @@ docs/design/
 # nano e2e harness(本地測試工具生成物)
 .nano-e2e/NanoE2E.app
 YabomishPrefs/YabomishNanoPrefs.app
+
+# agent 任務追蹤工作狀態(非交付物)
+.agents/
