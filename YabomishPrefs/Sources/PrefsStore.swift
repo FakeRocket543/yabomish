@@ -161,6 +161,23 @@ import Foundation
         get { access(keyPath: \.fixedAlpha); return ud.object(forKey: "fixedAlpha") as? Double ?? 0.85 }
         set { withMutation(keyPath: \.fixedAlpha) { ud.set(newValue, forKey: "fixedAlpha") }; postChange() }
     }
+    // MARK: - 英文候選樣式（中英分色；IM 端同名鍵，空值=逐項沿用中文設定）
+    var englishStyleLinked: Bool {
+        get { access(keyPath: \.englishStyleLinked); return ud.object(forKey: "englishStyleLinked") as? Bool ?? true }
+        set { withMutation(keyPath: \.englishStyleLinked) { ud.set(newValue, forKey: "englishStyleLinked") }; postChange() }
+    }
+    var engTextColor: String {
+        get { access(keyPath: \.engTextColor); return ud.string(forKey: "engTextColor") ?? "" }
+        set { withMutation(keyPath: \.engTextColor) { ud.set(newValue, forKey: "engTextColor") }; postChange() }
+    }
+    var engFontName: String {
+        get { access(keyPath: \.engFontName); return ud.string(forKey: "engFontName") ?? "" }
+        set { withMutation(keyPath: \.engFontName) { ud.set(newValue, forKey: "engFontName") }; postChange() }
+    }
+    var engPanelAlpha: Double {
+        get { access(keyPath: \.engPanelAlpha); return ud.object(forKey: "engPanelAlpha") as? Double ?? 0 }
+        set { withMutation(keyPath: \.engPanelAlpha) { ud.set(newValue, forKey: "engPanelAlpha") }; postChange() }
+    }
     var panelPosition: String {
         get { access(keyPath: \.panelPosition); return ud.string(forKey: "panelPosition") ?? "cursor" }
         set { withMutation(keyPath: \.panelPosition) { ud.set(newValue, forKey: "panelPosition") }; postChange() }

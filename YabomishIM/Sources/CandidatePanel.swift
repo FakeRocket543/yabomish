@@ -72,6 +72,21 @@ final class CandidatePanel: NSPanel {
         return f
     }
 
+    private static var namedFontCache: [String: NSFont] = [:]
+    /// 指名字體快取（英文候選字型開放）；字體名不存在時回落系統字，不炸面板。
+    private static func cachedNamedFont(name: String, size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        let key = "\(name)|\(size)|\(weight.rawValue)"
+        if let f = namedFontCache[key] { return f }
+        let f: NSFont
+        if let named = NSFont(name: name, size: size) {
+            f = weight == .bold ? NSFontManager.shared.convert(named, toHaveTrait: .boldFontMask) : named
+        } else {
+            f = weight == .bold ? NSFont.boldSystemFont(ofSize: size) : NSFont.systemFont(ofSize: size)
+        }
+        namedFontCache[key] = f
+        return f
+    }
+
     /// 使用者明確設過字色才回傳自訂色；否則 nil（走 .labelColor 深淺自適應）。
     /// 預設值 "#FFFFFF" 是 HUD 深色底專用色，直接套用到候選窗會在淺色模式隱形。
     private static func candidateTextColor() -> NSColor? {
@@ -498,6 +513,36 @@ final class CandidatePanel: NSPanel {
 
     private var cursorIsHorizontal: Bool { YabomishPrefs.cursorHorizontal }
 
+    /// 英文候選內容旗標——控制器送英文聯想/英文 AFM 時立起，中文路徑落下。
+    private var englishContentActive = false
+
+    /// 由控制器依內容語言呼叫；狀態翻轉時即時重建（字體/色/透明度立即生效）。
+    func setEnglishContent(_ on: Bool) {
+        guard englishContentActive != on else { return }
+        englishContentActive = on
+        rebuildLabels()
+        rebuildFixedLabel()
+    }
+
+    /// 英文覆寫生效條件：內容是英文 且 使用者解鎖中英樣式。
+    private var englishStyleOn: Bool {
+        englishContentActive && !YabomishPrefs.englishStyleLinked
+    }
+
+    /// 字體覆寫：英文覆寫且 engFontName 非空 → 指名字體；否則回傳 base（原 toastFontStyle 邏輯產物）。
+    private func applyingEnglishFont(base: NSFont, size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        guard englishStyleOn, !YabomishPrefs.engFontName.isEmpty else { return base }
+        return Self.cachedNamedFont(name: YabomishPrefs.engFontName, size: size, weight: weight)
+    }
+
+    /// 字色解析：英文覆寫且 engTextColor 非空 → 該色；否則沿用中文候選色邏輯（含未設色回 nil 自適應）。
+    private func resolveTextColor() -> NSColor? {
+        if englishStyleOn, !YabomishPrefs.engTextColor.isEmpty {
+            return TextStyle.color(YabomishPrefs.engTextColor, fallback: .labelColor)
+        }
+        return Self.candidateTextColor()
+    }
+
     private func showCursor(at origin: NSPoint) {
         switchToCursorLayout()
         rebuildLabels()
@@ -529,7 +574,8 @@ final class CandidatePanel: NSPanel {
             bg = v
         }
         bg.translatesAutoresizingMaskIntoConstraints = false
-        bg.alphaValue = fixed ? YabomishPrefs.fixedAlpha : 1.0
+        let engAlpha = englishStyleOn ? YabomishPrefs.engPanelAlpha : 0
+        bg.alphaValue = fixed ? (engAlpha > 0 ? engAlpha : YabomishPrefs.fixedAlpha) : 1.0
         host.addSubview(bg, positioned: .below, relativeTo: nil)
         NSLayoutConstraint.activate([
             bg.topAnchor.constraint(equalTo: host.topAnchor),
@@ -562,14 +608,15 @@ final class CandidatePanel: NSPanel {
         // 個性化（toastFontStyle/toastTextColor/toastStroke 與 HUD 共用）：
         // hc 維持粗體系統字；system 風格保留 mono 對齊；自訂色僅在明確設定時套用。
         let fontStyle = YabomishPrefs.toastFontStyle
-        let customColor = Self.candidateTextColor()
+        let customColor = resolveTextColor()
         let strokeOn = YabomishPrefs.toastStroke
 
         for i in 0..<pageSize {
             let label = labels[i]
-            label.font = fontStyle == "system"
+            let baseFont = fontStyle == "system"
                 ? (hc ? NSFont.boldSystemFont(ofSize: fontSize) : Self.cachedMonoFont(size: fontSize))
                 : Self.cachedStyledFont(style: fontStyle, size: fontSize, weight: hc ? .bold : .regular)
+            label.font = applyingEnglishFont(base: baseFont, size: fontSize, weight: hc ? .bold : .regular)
             label.shadow = hc ? Self.hcShadow : nil
             if start + i < end {
                 let candIdx = start + i
@@ -700,24 +747,28 @@ final class CandidatePanel: NSPanel {
         let fontSize = YabomishPrefs.fixedFontSize
         // 個性化（與 HUD 共用 toast* 偏好）：system 保留原字體，自訂風格走共享解析
         let fontStyle = YabomishPrefs.toastFontStyle
-        let font = fontStyle == "system"
+        let baseFont = fontStyle == "system"
             ? Self.cachedFont(size: fontSize)
             : Self.cachedStyledFont(style: fontStyle, size: fontSize, weight: .regular)
+        let font = applyingEnglishFont(base: baseFont, size: fontSize, weight: .regular)
         fixedLabel.font = font
-        let customColor = Self.candidateTextColor()
+        let customColor = resolveTextColor()
         let strokeOn = YabomishPrefs.toastStroke
-        let styleSig = "\(fontStyle)|\(customColor != nil ? YabomishPrefs.toastTextColor : "")|\(strokeOn)|\(YabomishPrefs.toastStrokeColor)|\(YabomishPrefs.toastStrokeWidth)"
+        let styleSig = "\(fontStyle)|\(YabomishPrefs.toastTextColor)|\(strokeOn)|\(YabomishPrefs.toastStrokeColor)|\(YabomishPrefs.toastStrokeWidth)|eng\(englishContentActive ? 1 : 0)\(YabomishPrefs.englishStyleLinked ? 1 : 0)\(YabomishPrefs.engFontName)\(YabomishPrefs.engTextColor)"
 
         if cachedFixedFont !== font || cachedHC != YabomishPrefs.highContrast || cachedStyleSig != styleSig {
             cachedFixedFont = font
             let hc = YabomishPrefs.highContrast
             cachedHC = hc
             cachedStyleSig = styleSig
-            let boldFont = hc
+            let baseBold = hc
                 ? (fontStyle == "system"
                     ? NSFont.boldSystemFont(ofSize: fontSize)
                     : Self.cachedStyledFont(style: fontStyle, size: fontSize, weight: .bold))
                 : font
+            let boldFont = hc
+                ? applyingEnglishFont(base: baseBold, size: fontSize, weight: .bold)
+                : baseBold
             var normal: [NSAttributedString.Key: Any] = [.font: boldFont,
                                                        .foregroundColor: customColor ?? NSColor.labelColor]
             if hc { normal[.shadow] = Self.hcShadow }

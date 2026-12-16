@@ -1020,6 +1020,7 @@ extension YabomishInputController {
         }
         panel.modeTag = engine.currentModeLabel
         panel.thumbHintSide = nil   // 英文聯想非組字碼，不顯示拇指提示
+        panel.setEnglishContent(true)
         panel.show(candidates: engCandidates, selKeys: Self.englishSelKeys,
                    at: origin, composing: engPrefix, preselectFirst: false)
     }
@@ -1883,6 +1884,8 @@ extension YabomishInputController: InputEngineDelegate {
         }
 
         panel.modeTag = engine.currentModeLabel
+        // 中英分色：英文模式下的 AFM 續寫也是英文內容，跟英文聯想同樣式。
+        panel.setEnglishContent(engine.isEnglishMode)
         // 拇指提示：左手碼 → .right（右下點）、右手碼 → .left（左下點）；
         // 僅組字中顯示，pref 關時 CandidatePanel 內部自己攔下。
         panel.thumbHintSide = lastKeyHand

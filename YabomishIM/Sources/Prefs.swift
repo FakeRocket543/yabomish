@@ -26,6 +26,12 @@ struct YabomishPrefs {
         var fixedAlignment = "center"
         var fixedAlpha: CGFloat = 0.85
         var fixedYOffset: CGFloat = 8.0
+        // 英文候選樣式(中英分色):linked=true 時全跟中文;解鎖後三鍵各自獨立,
+        // 空值=沿用中文設定(漸進覆寫,不是全有或全無)。
+        var englishStyleLinked = true
+        var engTextColor = ""     // hex,空=沿用
+        var engFontName = ""      // 字體名,空=沿用(系統字)
+        var engPanelAlpha: CGFloat = 0  // 0=沿用 fixedAlpha;0.3-1.0 覆寫(僅固定窗,與 fixedAlpha 同作用域)
         var spaceThumbHint = false
         var spaceThumbHintOpacity: CGFloat = 0.35
         var spaceThumbHintSize: CGFloat = 8.0
@@ -106,6 +112,10 @@ struct YabomishPrefs {
         s.cursorHorizontal = defaults.object(forKey: "cursorHorizontal") as? Bool ?? false
         s.fixedAlignment = defaults.string(forKey: "fixedAlignment") ?? "center"
         s.fixedAlpha = CGFloat(defaults.object(forKey: "fixedAlpha") as? Double ?? 0.85)
+        s.englishStyleLinked = defaults.object(forKey: "englishStyleLinked") as? Bool ?? true
+        s.engTextColor = defaults.string(forKey: "engTextColor") ?? ""
+        s.engFontName = defaults.string(forKey: "engFontName") ?? ""
+        s.engPanelAlpha = CGFloat(defaults.object(forKey: "engPanelAlpha") as? Double ?? 0)
         s.fixedYOffset = CGFloat(defaults.object(forKey: "fixedYOffset") as? Double ?? 8.0)
         s.spaceThumbHint = defaults.object(forKey: "spaceThumbHint") as? Bool ?? false
         s.spaceThumbHintOpacity = CGFloat(defaults.object(forKey: "spaceThumbHintOpacity") as? Double ?? 0.35)
@@ -281,6 +291,29 @@ struct YabomishPrefs {
             defaults.set(Double(newValue), forKey: "fixedAlpha")
             refreshSnapshot()
         }
+    }
+
+    // MARK: - English candidate style(中英分色)
+
+    /// 鎖定(預設開):英文候選樣式全跟中文。解鎖後 eng* 鍵生效,空值逐項沿用。
+    static var englishStyleLinked: Bool {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishStyleLinked }
+        set { defaults.set(newValue, forKey: "englishStyleLinked"); refreshSnapshot() }
+    }
+    /// 英文候選字色 hex,空串=沿用中文設定。
+    static var engTextColor: String {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.engTextColor }
+        set { defaults.set(newValue, forKey: "engTextColor"); refreshSnapshot() }
+    }
+    /// 英文候選字體名(如 "Menlo"/"Avenir Next"),空串=沿用中文設定(系統字)。
+    static var engFontName: String {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.engFontName }
+        set { defaults.set(newValue, forKey: "engFontName"); refreshSnapshot() }
+    }
+    /// 英文固定窗背景透明度覆寫:0=沿用 fixedAlpha;否則 0.3-1.0。
+    static var engPanelAlpha: CGFloat {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.engPanelAlpha }
+        set { defaults.set(Double(newValue), forKey: "engPanelAlpha"); refreshSnapshot() }
     }
 
     // MARK: - Space thumb hint

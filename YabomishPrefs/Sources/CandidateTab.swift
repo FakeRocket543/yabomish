@@ -71,6 +71,70 @@ struct CandidateTab: View {
                 }
             }
 
+            SettingsSection(title: "英文候選",
+                            footnote: "鎖定時英文候選（聯想與 AFM 續寫）全跟中文樣式；解鎖後可逐項覆寫，未覆寫的項目仍沿用中文設定。") {
+                HStack {
+                    Text("中英樣式一致").font(Typo.body)
+                    Spacer()
+                    Toggle("", isOn: $store.englishStyleLinked)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                if !store.englishStyleLinked {
+                    InsetDivider()
+                    HStack {
+                        Text("字色").font(Typo.body)
+                        Spacer()
+                        if !store.engTextColor.isEmpty {
+                            ColorPicker("", selection: $store.engTextColor.asColor(), supportsOpacity: false)
+                                .labelsHidden()
+                        }
+                        Toggle("", isOn: Binding(
+                            get: { !store.engTextColor.isEmpty },
+                            set: { store.engTextColor = $0 ? "#007AFF" : "" }))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    InsetDivider()
+                    HStack {
+                        Text("字體").font(Typo.body)
+                        Spacer()
+                        Picker("", selection: $store.engFontName) {
+                            Text("沿用中文").tag("")
+                            Text("Helvetica Neue").tag("Helvetica Neue")
+                            Text("Avenir Next").tag("Avenir Next")
+                            Text("Menlo").tag("Menlo")
+                            Text("Georgia").tag("Georgia")
+                            Text("Times New Roman").tag("Times New Roman")
+                            Text("Monaco").tag("Monaco")
+                        }
+                        .labelsHidden()
+                        .frame(width: 170)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    InsetDivider()
+                    HStack {
+                        Text("固定窗透明度").font(Typo.body)
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { store.engPanelAlpha > 0 },
+                            set: { store.engPanelAlpha = $0 ? 0.85 : 0 }))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    if store.engPanelAlpha > 0 {
+                        InsetDivider()
+                        sliderRow(label: "透明度", value: $store.engPanelAlpha, in: 0.3...1.0, step: 0.05, format: { "\(Int($0 * 100))%" })
+                    }
+                }
+            }
+
             SettingsSection(title: "固定窗背景") {
                 VStack(spacing: 10) {
                     sliderRow(label: "透明度", value: $store.fixedAlpha, in: 0.3...1.0, step: 0.05, format: { "\(Int($0 * 100))%" })
