@@ -634,18 +634,27 @@ final class CandidatePanel: NSPanel {
                 } else {
                     label.drawsBackground = false
                     label.backgroundColor = .clear
+                    // 選鍵次要色：取候選色降 alpha（自訂字色時同色系變淡不撞色，深淺模式自適應）；
+                    // 反白列維持選取色統一不拆段。兩段 attributed 取代單色 stringValue 路徑。
+                    let rowFont = label.font ?? NSFont.systemFont(ofSize: fontSize)
+                    let candColor = customColor ?? NSColor.labelColor
+                    var keyAttrs: [NSAttributedString.Key: Any] = [
+                        .font: rowFont, .foregroundColor: candColor.withAlphaComponent(0.55)]
+                    var candAttrs: [NSAttributedString.Key: Any] = [
+                        .font: rowFont, .foregroundColor: candColor]
                     if strokeOn {
                         // 字幕式描邊（負 strokeWidth＝填色＋外框並存），同 HUD 手法
-                        label.attributedStringValue = NSAttributedString(string: text, attributes: [
-                            .font: label.font ?? NSFont.systemFont(ofSize: fontSize),
-                            .foregroundColor: customColor ?? .labelColor,
+                        let strokeAttrs: [NSAttributedString.Key: Any] = [
                             .strokeColor: TextStyle.color(YabomishPrefs.toastStrokeColor, fallback: .black),
                             .strokeWidth: TextStyle.strokePercent(px: YabomishPrefs.toastStrokeWidth, fontSize: fontSize),
-                        ])
-                    } else {
-                        label.stringValue = text
-                        label.textColor = customColor ?? .labelColor
+                        ]
+                        keyAttrs.merge(strokeAttrs) { _, new in new }
+                        candAttrs.merge(strokeAttrs) { _, new in new }
                     }
+                    let composed = NSMutableAttributedString()
+                    composed.append(NSAttributedString(string: "\(keyChar) ", attributes: keyAttrs))
+                    composed.append(NSAttributedString(string: candidates[candIdx], attributes: candAttrs))
+                    label.attributedStringValue = composed
                 }
                 // Horizontal mode: add horizontal padding to each label
                 if horizontal {
@@ -806,9 +815,19 @@ final class CandidatePanel: NSPanel {
             }
             let keyIdx = i - start
             let keyChar = keyIdx < selKeys.count ? keyLabel(selKeys[keyIdx]) : " "
-            let text = "\(keyChar) \(candidates[i])"
             let attrs = (i == highlightIndex) ? highlightAttrs : normalAttrs
-            result.append(NSAttributedString(string: text, attributes: attrs))
+            let keyPiece = "\(keyChar) "
+            let text = keyPiece + candidates[i]
+            // 選鍵次要色：與候選同色降 alpha；反白列維持選取色統一不拆段。
+            // 兩段字體相同（僅色異），寬度量測不受分段影響。
+            if i != highlightIndex, let base = attrs[.foregroundColor] as? NSColor {
+                var keyAttrs = attrs
+                keyAttrs[.foregroundColor] = base.withAlphaComponent(0.55)
+                result.append(NSAttributedString(string: keyPiece, attributes: keyAttrs))
+                result.append(NSAttributedString(string: candidates[i], attributes: attrs))
+            } else {
+                result.append(NSAttributedString(string: text, attributes: attrs))
+            }
             let w = NSAttributedString(string: text, attributes: attrs).size().width
             hitRanges.append(FixedHitRange(candIdx: i, start: cursorX, width: w))
             cursorX += w
