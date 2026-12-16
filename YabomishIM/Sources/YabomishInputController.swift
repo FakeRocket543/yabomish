@@ -1703,6 +1703,7 @@ extension YabomishInputController: InputEngineDelegate {
         if IsSecureEventInputEnabled() {
             Self._afmGen += 1; afmPendingWork?.cancel(); afmPendingWork = nil; return
         }
+        DebugLog.log("AFM recv ctx='\(context.suffix(24))' modeAllowed=\(afmModeAllowed) active=\(Self.activeSession === self)")
         guard afmModeAllowed else { return }
         Self._afmGen += 1
         let gen = Self._afmGen
@@ -1723,6 +1724,18 @@ extension YabomishInputController: InputEngineDelegate {
         afmSessionStyle = trimmed.isEmpty ? nil : String(trimmed.prefix(60))
     }
 
+    /// AFM 續寫截斷：中文 12 字元直切(原行為);英文 40 字元內切齊詞界——
+    /// 硬切會斷字(「omniome om h」),回退到最後空白;無空白(單長字)才硬切。
+    private static func capAFMContinuation(_ text: String, english: Bool) -> String {
+        if !english { return String(text.prefix(12)) }
+        guard text.count > 40 else { return text }
+        let head = String(text.prefix(40))
+        if let lastSpace = head.lastIndex(of: " "), lastSpace > head.startIndex {
+            return String(head[..<lastSpace])
+        }
+        return head
+    }
+
     @MainActor
     private func afmComplete(gen: Int, context: String) async {
         #if canImport(FoundationModels)
@@ -1735,24 +1748,39 @@ extension YabomishInputController: InputEngineDelegate {
     @available(macOS 26.0, *)
     private func afmComplete26(gen: Int, context: String) async {
         #if canImport(FoundationModels)
+        DebugLog.log("AFM c26 enter gen=\(gen)/\(Self._afmGen) active=\(Self.activeSession === self) compEmpty=\(engine.composing.isEmpty) mode=\(afmModeAllowed) pfx='\(engPrefix)' afm=\(YabomishPrefs.afmSuggest)")
         guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
               afmModeAllowed, engPrefix.isEmpty, !IsSecureEventInputEnabled(), YabomishPrefs.afmSuggest else { return }
         let model = SystemLanguageModel.default
+        DebugLog.log("AFM model availability=\(model.availability)")
         guard model.availability == .available else { return }
         do {
             let nextMode = YabomishPrefs.afmNextSentence
-            let baseInstr = nextMode
-                ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
-                : "你只續寫最後一段繁體中文，不加解釋，不換行，最多 12 字，只輸出續寫部分。"
+            // 續寫語言由語境「最後一個字母」決定(非輸入模式——中英混打時尾巴才準):
+            // 「你好 hello」續英文、「hello 你好」續中文;無字母(紅數字/標點尾)沿用繁中。
+            let lastLetter = context.last(where: { $0.isLetter })
+            let englishTail = lastLetter.map { $0.isASCII } ?? false
+            let baseInstr: String
+            if englishTail {
+                baseInstr = nextMode
+                    ? "Suggest only the opening of the next sentence in English, consistent with the preceding text. No explanation, no line breaks, at most 8 words, output only the suggestion."
+                    : "Continue the last sentence in English. No explanation, no line breaks, at most 8 words, output only the continuation."
+            } else {
+                baseInstr = nextMode
+                    ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
+                    : "你只續寫最後一段繁體中文，不加解釋，不換行，最多 12 字，只輸出續寫部分。"
+            }
             let stylePrefix = afmSessionStyle.map { "\($0)。 " } ?? ""
             let session = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
+            let maxTokens = englishTail ? 24 : 12
             let resp = try await session.respond(
                 to: context,
-                options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12))
+                options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens))
             let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            DebugLog.log("AFM resp='\(text)' engTail=\(englishTail)")
             guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
                   afmModeAllowed, engPrefix.isEmpty, !text.isEmpty else { return }
-            let clean = String(text.prefix(12))
+            let clean = Self.capAFMContinuation(text, english: englishTail)
             // 多候選：afmCandidateCount 條（每次換 prompt 變體，去重併列；失敗不擋前面已得）
             var suggestions = [clean]
             let wantTotal = min(3, max(1, YabomishPrefs.afmCandidateCount))
@@ -1760,11 +1788,16 @@ extension YabomishInputController: InputEngineDelegate {
             while suggestions.count < wantTotal, variant <= 3 {
                 guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
                       afmModeAllowed, engPrefix.isEmpty else { return }  // 過期/已組字/已切 session：不燒模型、不寫快取
-                let suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
+                let suffix: String
+                if englishTail {
+                    suffix = variant == 2 ? "\n(another way of saying it)" : "\n(yet another phrasing, shorter)"
+                } else {
+                    suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
+                }
                 if let respN = try? await session.respond(
                     to: context + suffix,
-                    options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12)) {
-                    let cleanN = String(respN.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+                    options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)) {
+                    let cleanN = Self.capAFMContinuation(respN.content.trimmingCharacters(in: .whitespacesAndNewlines), english: englishTail)
                     if !cleanN.isEmpty, !suggestions.contains(cleanN) { suggestions.append(cleanN) }
                 }
                 variant += 1

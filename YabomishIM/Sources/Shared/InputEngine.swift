@@ -1010,7 +1010,9 @@ final class InputEngine {
     /// afmInEnglishMode(POC opt-in)開啟時放行。必須在引擎鎖內呼叫。
     private func maybeTriggerAFM() {
         #if !MINIMAL
-        if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode && (!_isEnglishMode || prefs.afmInEnglishMode) {
+        let pass = prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode && (!_isEnglishMode || prefs.afmInEnglishMode)
+        DebugLog.log("AFM trig pass=\(pass) afm=\(prefs.afmSuggest) eng=\(_isEnglishMode) engOK=\(prefs.afmInEnglishMode) zhuyin=\(_isZhuyinMode) ss=\(_isSameSoundMode) ctx='\(_afmContext.suffix(30))'")
+        if pass {
             delegate?.engineDidAFMSuggest(context: _afmContext)
         }
         #endif
