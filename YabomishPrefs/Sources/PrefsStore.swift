@@ -204,6 +204,8 @@ import Foundation
         get { access(keyPath: \.spaceThumbHintRightColor); return ud.string(forKey: "spaceThumbHintRightColor") ?? "#32ADE6" }
         set { withMutation(keyPath: \.spaceThumbHintRightColor) { ud.set(newValue, forKey: "spaceThumbHintRightColor") }; postChange() }
     }
+    // MARK: - AI(整段編譯期排除:nano 離線契約,MINIMAL binary 不留 ai* 鍵路徑與 Keychain 讀寫)
+    #if !MINIMAL
     var aiCommand: String {
         get { access(keyPath: \.aiCommand); return ud.string(forKey: "aiCommand") ?? "/usr/bin/fm respond {prompt}" }
         set { withMutation(keyPath: \.aiCommand) { ud.set(newValue, forKey: "aiCommand") }; postChange() }
@@ -262,6 +264,7 @@ import Foundation
         get { access(keyPath: \.aiSetupDone); return ud.object(forKey: "aiSetupDone") as? Bool ?? false }
         set { withMutation(keyPath: \.aiSetupDone) { ud.set(newValue, forKey: "aiSetupDone") } }
     }
+    #endif
 
     // MARK: - Toggles
 

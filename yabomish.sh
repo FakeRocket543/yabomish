@@ -246,6 +246,11 @@ build_prefs() {
     local SWUI_PLUGIN="$DEV_DIR/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib"
     local PLUGIN_FLAGS=()
     [ -f "$SWUI_PLUGIN" ] && PLUGIN_FLAGS=(-load-plugin-library "$SWUI_PLUGIN")
+    # AIKeychain 只服務 ai* 鍵(MINIMAL 已整段剔除)--min 變體不編入,
+    # binary 不留 SecItem 呼叫碼。AIConfigValidation 留:ShortcutTab 借其
+    # shortcutCodeStatus 驗快捷碼撞碼(命名誤導,與 AI 無關)。
+    local AI_SRCS=()
+    if [ "$MODE" != "min" ]; then AI_SRCS=("$IM_SRC/Shared/AIKeychain.swift"); fi
     swiftc -module-name YabomishPrefs \
         -target "$ARCH-apple-macos14.0" \
         -sdk "$(xcrun --show-sdk-path)" -O $FLAGS \
@@ -254,7 +259,7 @@ build_prefs() {
         -o "$PREFS_APP/Contents/MacOS/YabomishPrefs" \
         "$PREFS_DIR"/Sources/*.swift \
         "$IM_SRC/Shared/UserEnglishDict.swift" \
-        "$IM_SRC/Shared/AIKeychain.swift" \
+        "${AI_SRCS[@]}" \
         "$IM_SRC/Shared/AIConfigValidation.swift" \
         "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
