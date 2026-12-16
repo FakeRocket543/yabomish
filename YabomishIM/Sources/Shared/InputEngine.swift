@@ -1006,15 +1006,24 @@ final class InputEngine {
         if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
     }
 
-    /// AFM 觸發閘門：與 _commitText 原有條件一致，另排除英文模式（英文直送不經引擎組字，
-    /// 語境已與文件脫節，續寫建議無意義）。必須在引擎鎖內呼叫。
+    /// AFM 觸發閘門：與 _commitText 原有條件一致；英數模式預設排除,
+    /// afmInEnglishMode(POC opt-in)開啟時放行。必須在引擎鎖內呼叫。
     private func maybeTriggerAFM() {
         #if !MINIMAL
-        if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode && !_isEnglishMode {
+        if prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode && (!_isEnglishMode || prefs.afmInEnglishMode) {
             delegate?.engineDidAFMSuggest(context: _afmContext)
         }
         #endif
     }
+
+    /// 外部直送記帳（controller 不經引擎的 insertText 路徑：英數模式/暫時英文）。
+    /// 文件一致性修正：混打英文後中文 AFM 語境不再缺字；觸發派送仍由內部閘決定。
+    /// MINIMAL 無 AFM,記帳退化为無效但無害的字串 append(maybeTriggerAFM 自閘)。
+    func recordExternalCommitForAFM(_ text: String) { sync {
+        guard !text.isEmpty else { return }
+        recordCommitForAFM(text)
+        maybeTriggerAFM()
+    } }
 
     private func _commitText(_ text: String) {
         DebugLog.log("YabomishKB: commitText='\(text)' composing='\(_composing)' sameSound=\(_isSameSoundMode ? 1 : 0)")

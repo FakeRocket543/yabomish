@@ -56,6 +56,7 @@ struct YabomishPrefs {
         var homophoneAutoExit = false
         var suggestEnabled = true
         var afmSuggest = false  // Apple Foundation Models 停頓補全（預設關，macOS 26+）
+        var afmInEnglishMode = false  // AFM 英數模式 opt-in(POC;預設關——英數多 exact-string,噪音率不同)
         var afmCandidateCount: Int = 2  // AFM 候選數（1...3）
         var afmPauseSeconds: Double = 1.2  // AFM 停頓觸發秒數（0.6/1.2/2.0 三段）
         var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
@@ -136,6 +137,7 @@ struct YabomishPrefs {
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
+        s.afmInEnglishMode = defaults.object(forKey: "afmInEnglishMode") as? Bool ?? false
         s.afmPauseSeconds = min(2.0, max(0.6, defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2))  // 載入夾限（手改 plist 防越界）
         s.afmCandidateCount = min(3, max(1, defaults.object(forKey: "afmCandidateCount") as? Int ?? 2))  // 載入夾限（手改 plist 防越界），與 setter 一致
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
@@ -651,6 +653,12 @@ struct YabomishPrefs {
     static var afmNextSentence: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmNextSentence }
         set { defaults.set(newValue, forKey: "afmNextSentence"); refreshSnapshot() }
+    }
+    /// AFM 英數模式 opt-in(POC,預設關):開啟後英數模式也觸發/顯示停頓補全。
+    /// 不進遷移鍵清單——與 afm* 家族一致,各 suite 獨立。
+    static var afmInEnglishMode: Bool {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmInEnglishMode }
+        set { defaults.set(newValue, forKey: "afmInEnglishMode"); refreshSnapshot() }
     }
 
     /// Fuzzy match: try adjacent-key substitution when no candidates found

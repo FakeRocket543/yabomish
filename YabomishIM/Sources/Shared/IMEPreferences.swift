@@ -23,6 +23,8 @@ protocol IMEPreferences {
     var afmNextSentence: Bool { get }
     var afmPauseSeconds: Double { get }
     var afmCandidateCount: Int { get }
+    /// AFM 在英數模式啟用(POC opt-in,預設關):開啟時六閘放行、engPrefix 詞中壓制。
+    var afmInEnglishMode: Bool { get }
     /// 繁體送出前轉簡體（variant-matrix: output-conversion；預設關，純嘸蝦米行為）
     var outputSimplified: Bool { get }
 }
@@ -49,5 +51,6 @@ final class DefaultPreferences: IMEPreferences {
     var afmNextSentence: Bool { YabomishPrefs.afmNextSentence }
     var afmPauseSeconds: Double { YabomishPrefs.afmPauseSeconds }
     var afmCandidateCount: Int { YabomishPrefs.afmCandidateCount }
+    var afmInEnglishMode: Bool { YabomishPrefs.afmInEnglishMode }
     var outputSimplified: Bool { YabomishPrefs.outputSimplified }
 }

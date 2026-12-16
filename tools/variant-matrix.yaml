@@ -187,8 +187,10 @@ features:
     stable: in
     nano: out
     guard: if-minimal
-    prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence]
+    prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence, afmInEnglishMode]
     notes: 手動 ,,AFM/,,AFMR 派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
+      POC(2026-12-16,dev):afmInEnglishMode opt-in——英數模式六閘放行+engPrefix 詞中壓制;
+      英文 commit 記帳補語境(混打不再缺字)。驗收中,未入 stable 預設面
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)

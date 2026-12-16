@@ -660,12 +660,14 @@ extension YabomishInputController {
             if !engPrefix.isEmpty { resetEnglishSuggest(client: client) }
             if wantShift, let sh = keyCodeToShifted[keyCode] {
                 client.insertText(String(sh), replacementRange: notFoundRange)
+                engine.recordExternalCommitForAFM(String(sh))
                 return true
             }
             if let ch = keyCodeToChar[keyCode] ?? keyCodeToDigit[keyCode] {
                 var s = String(ch)
                 if wantShift { s = s.uppercased() }
                 client.insertText(s, replacementRange: notFoundRange)
+                engine.recordExternalCommitForAFM(s)
                 return true
             }
             return false
@@ -692,21 +694,25 @@ extension YabomishInputController {
                     ? String(digit)
                     : String(keyCodeToShifted[keyCode] ?? digit)
                 client.insertText(out, replacementRange: notFoundRange)
+                engine.recordExternalCommitForAFM(out)
                 return true
             }
             if keyCode == 49 {
                 commitOrEscapeComposing()
                 client.insertText("\u{3000}", replacementRange: notFoundRange)
+                engine.recordExternalCommitForAFM("\u{3000}")
                 return true
             }
             commitOrEscapeComposing()
             if let ch = keyCodeToChar[keyCode], ch.isLetter {
                 let s = (!capsLockToggles && flags.contains(.capsLock)) ? String(ch).uppercased() : String(ch)
                 client.insertText(s, replacementRange: notFoundRange)
+                engine.recordExternalCommitForAFM(s)
                 return true
             }
             if let sh = keyCodeToShifted[keyCode] {
                 client.insertText(String(sh), replacementRange: notFoundRange)
+                engine.recordExternalCommitForAFM(String(sh))
                 return true
             }
             return false
@@ -904,6 +910,8 @@ extension YabomishInputController {
         }
         // 其餘鍵（空白／Enter／Tab／標點／方向）：先落前綴再放行原按鍵
         commitEnglishComposing(client: client)
+        // 詞界空白直送不經 IM——補入 AFM 語境,免英文單字在語境中黏連
+        if keyCode == 49 { engine.recordExternalCommitForAFM(" ") }
         return false
     }
 
@@ -939,9 +947,11 @@ extension YabomishInputController {
     /// 送出前綴字面並清場（空白／Enter／標點等放行前呼叫）。
     private func commitEnglishComposing(client: NSObjectProtocol & IMKTextInput) {
         guard !engPrefix.isEmpty else { return }
-        client.insertText(engPrefix, replacementRange: notFoundRange)
+        let committed = engPrefix  // reset 前先留副本：AFM 語境記帳用
+        client.insertText(committed, replacementRange: notFoundRange)
         resetEnglishSuggestState()
         panel.hide()
+        engine.recordExternalCommitForAFM(committed)
     }
 
     /// 選候選：insertText 會以送出的詞取代 marked 組字。
@@ -967,6 +977,7 @@ extension YabomishInputController {
         client.insertText(w, replacementRange: notFoundRange)
         resetEnglishSuggestState()
         panel.hide()
+        engine.recordExternalCommitForAFM(w)
     }
 
     /// 清 marked 與面板（Escape／模式切換／聯想關閉時的殘留收拾）。
@@ -1678,6 +1689,11 @@ extension YabomishInputController: InputEngineDelegate {
         afmSessionStyle = nil
     }
 
+    /// AFM 模式閘：英數模式預設排除;afmInEnglishMode(POC opt-in)開啟時放行。
+    private var afmModeAllowed: Bool {
+        !engine.isEnglishMode || YabomishPrefs.afmInEnglishMode
+    }
+
     func engineDidAFMSuggest(context: String) {
         #if canImport(FoundationModels)
         guard YabomishPrefs.afmSuggest, !context.isEmpty else { return }
@@ -1687,7 +1703,7 @@ extension YabomishInputController: InputEngineDelegate {
         if IsSecureEventInputEnabled() {
             Self._afmGen += 1; afmPendingWork?.cancel(); afmPendingWork = nil; return
         }
-        guard !engine.isEnglishMode else { return }
+        guard afmModeAllowed else { return }
         Self._afmGen += 1
         let gen = Self._afmGen
         let promptCtx = String(context.suffix(64))
@@ -1720,7 +1736,7 @@ extension YabomishInputController: InputEngineDelegate {
     private func afmComplete26(gen: Int, context: String) async {
         #if canImport(FoundationModels)
         guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
-              !engine.isEnglishMode, !IsSecureEventInputEnabled(), YabomishPrefs.afmSuggest else { return }
+              afmModeAllowed, engPrefix.isEmpty, !IsSecureEventInputEnabled(), YabomishPrefs.afmSuggest else { return }
         let model = SystemLanguageModel.default
         guard model.availability == .available else { return }
         do {
@@ -1735,7 +1751,7 @@ extension YabomishInputController: InputEngineDelegate {
                 options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12))
             let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
-                  !engine.isEnglishMode, !text.isEmpty else { return }
+                  afmModeAllowed, engPrefix.isEmpty, !text.isEmpty else { return }
             let clean = String(text.prefix(12))
             // 多候選：afmCandidateCount 條（每次換 prompt 變體，去重併列；失敗不擋前面已得）
             var suggestions = [clean]
@@ -1743,7 +1759,7 @@ extension YabomishInputController: InputEngineDelegate {
             var variant = 2
             while suggestions.count < wantTotal, variant <= 3 {
                 guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
-                      !engine.isEnglishMode else { return }  // 過期/已組字/已切 session：不燒模型、不寫快取
+                      afmModeAllowed, engPrefix.isEmpty else { return }  // 過期/已組字/已切 session：不燒模型、不寫快取
                 let suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
                 if let respN = try? await session.respond(
                     to: context + suffix,
@@ -1757,7 +1773,7 @@ extension YabomishInputController: InputEngineDelegate {
             // 另加語境相等：生成期間若有「只記語境不重排程」的送字（同音/注音/snippets 傾倒等），
             // 舊語境產生的建議已與文件脫節，不得顯示（_afmContext 上限 64 字，與觸發時所見相同，故可直接相等比對）。
             guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
-                  !engine.isEnglishMode, !IsSecureEventInputEnabled(),
+                  afmModeAllowed, engPrefix.isEmpty, !IsSecureEventInputEnabled(),
                   engine.afmContextText == context else { return }
             afmLastSuggestion = clean
             afmLastContext = context
@@ -1777,7 +1793,7 @@ extension YabomishInputController: InputEngineDelegate {
         // 語境、或快取來自舊語境，一律不重顯（舊文案的「無新 commit」近似並不成立）。
         // 另：僅目前 session、英文模式未開啟、非 Secure Event Input 才可重顯。
         guard YabomishPrefs.afmSuggest, Self.activeSession === self,
-              !engine.isEnglishMode, !IsSecureEventInputEnabled(),
+              afmModeAllowed, engPrefix.isEmpty, !IsSecureEventInputEnabled(),
               engine.composing.isEmpty,
               !afmLastContext.isEmpty, engine.afmContextText == afmLastContext,
               let cached = afmLastSuggestion, !cached.isEmpty,
