@@ -621,7 +621,8 @@ final class CandidatePanel: NSPanel {
             if start + i < end {
                 let candIdx = start + i
                 let keyChar = i < selKeys.count ? keyLabel(selKeys[i]) : " "
-                let text = "\(keyChar)\(candidates[candIdx])"
+                // 選鍵與內容空一格——英文黏字尤甚(「0try this」)，中文全形字間隙也更好讀
+                let text = "\(keyChar) \(candidates[candIdx])"
                 label.setAccessibilityLabel("第\(i + 1)，\(candidates[candIdx])")
                 label.isHidden = false
                 if candIdx == highlightIndex {
@@ -805,7 +806,7 @@ final class CandidatePanel: NSPanel {
             }
             let keyIdx = i - start
             let keyChar = keyIdx < selKeys.count ? keyLabel(selKeys[keyIdx]) : " "
-            let text = "\(keyChar)\(candidates[i])"
+            let text = "\(keyChar) \(candidates[i])"
             let attrs = (i == highlightIndex) ? highlightAttrs : normalAttrs
             result.append(NSAttributedString(string: text, attributes: attrs))
             let w = NSAttributedString(string: text, attributes: attrs).size().width
