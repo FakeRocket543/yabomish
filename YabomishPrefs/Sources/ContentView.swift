@@ -48,8 +48,9 @@ private let navItems: [NavItem] = [
     .init(tag: 3, title: "快捷碼",   icon: "command",                   color: .yellow),
     .init(tag: 4, title: "候選窗",   icon: "list.bullet.rectangle",  color: .orange),
     .init(tag: 5, title: "模式提示", icon: "bell.badge",      color: .pink),
-    .init(tag: 6, title: "介面",     icon: "circle.lefthalf.filled",             color: .red),
-    .init(tag: 9, title: "AI",       icon: "sparkles",                color: .mint),
+    .init(tag: 6,  title: "介面",     icon: "circle.lefthalf.filled",             color: .red),
+    // nano 離線契約:無 AI 頁(任何 ai* 鍵在 MINIMAL IM 無消費者;搜尋索引經 hits 的
+    // navItems 查頁自我修剪,不需分岔)
     .init(tag: 7, title: "說明",     icon: "book",                   color: .green),
     .init(tag: 8, title: "關於",     icon: "info.circle",            color: .gray),
 ]
@@ -268,7 +269,6 @@ struct ContentView: View {
         case 5: ToastTab(store: store)
         case 6: InterfaceTab(store: store)
         case 7: HelpTab()
-        case 9: AITab(store: store)
         default: AboutTab(store: store)
         }
         #endif

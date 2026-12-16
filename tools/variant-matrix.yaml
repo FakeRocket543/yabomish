@@ -29,9 +29,9 @@ variants:
   nano:
     compile_flags: ["-DMINIMAL"]
     bundle_id: com.yabomishim.inputmethod.YabomishIMNano
-    display: Yabo nano
+    display: Yabomish nano
     offline: true
-    prefs_app: false
+    prefs_app: true
   stable:
     compile_flags: []
     bundle_id: com.yabomishim.inputmethod.YabomishIM

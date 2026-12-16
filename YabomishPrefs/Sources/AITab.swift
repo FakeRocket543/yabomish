@@ -1,5 +1,8 @@
 import SwiftUI
 
+// nano 離線契約:整頁編譯期排除(MINIMAL binary 無 AI 設定面、無 Keychain 讀寫路徑)
+#if !MINIMAL
+
 /// AI 分頁：,,AI／,,PR（一鍵指令）的 AI 來源設定。
 ///
 /// 一般使用者走「設定精靈」：自動偵測可用的 AI（macOS 內建 fm／本機
@@ -1219,3 +1222,4 @@ private final class OutputBuffer {
         return String(decoding: data, as: UTF8.self)
     }
 }
+#endif
