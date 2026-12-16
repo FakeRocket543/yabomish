@@ -963,7 +963,10 @@ final class CandidatePanel: NSPanel {
             let item = NSMenuItem(title: "\(size)pt", action: #selector(menuSetFontSize(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = CGFloat(size)
-            if abs(YabomishPrefs.fixedFontSize - CGFloat(size)) < 1 { item.state = .on }
+            // 勾選依當下模式對應的鍵——cursor 用 fontSize、fixed 用 fixedFontSize,
+            // 否則 cursor 模式勾的是一個沒在用的值
+            let activeSize = isFixedMode ? YabomishPrefs.fixedFontSize : YabomishPrefs.fontSize
+            if abs(activeSize - CGFloat(size)) < 1 { item.state = .on }
             fontMenu.addItem(item)
         }
         let fontItem = NSMenuItem(title: "字體大小", action: nil, keyEquivalent: "")
@@ -993,8 +996,15 @@ final class CandidatePanel: NSPanel {
     }
 
     @objc private func menuSetFontSize(_ sender: NSMenuItem) {
-        YabomishPrefs.fixedFontSize = sender.representedObject as! CGFloat
-        rebuildFixedLabel()
+        let size = sender.representedObject as! CGFloat
+        // 寫當下模式對應的鍵:cursor 模式讀 fontSize、fixed 讀 fixedFontSize——
+        // 原先無條件寫 fixedFontSize,cursor 模式調完整整沒反應(使用者回報鏈)
+        if isFixedMode {
+            YabomishPrefs.fixedFontSize = size
+        } else {
+            YabomishPrefs.fontSize = size
+        }
+        rebuildCurrentMode()
         if isFixed { repositionFixed() }
     }
 

@@ -1252,7 +1252,8 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         let range = client.markedRange()
         client.insertText(left + right, replacementRange: range)
-        if !right.isEmpty { _lastOutputUnit = String(right.suffix(1)) }
+        // 游標經 setMarkedText 回退到 right 之前——退格刪的是 left 末字,計量記 left
+        if !left.isEmpty { _lastOutputUnit = String(left.suffix(1)) }
         let sel = client.selectedRange()
         if sel.location != NSNotFound && sel.location > 0 {
             // sel.location 為 UTF-16 offset，回退量須以 UTF-16 計算
