@@ -1724,6 +1724,17 @@ extension YabomishInputController: InputEngineDelegate {
         afmSessionStyle = trimmed.isEmpty ? nil : String(trimmed.prefix(60))
     }
 
+    /// 模型 meta 回應過濾:拒答/自我介紹不是續寫,當空處理(實測漏出:
+    /// 「我無法回應此要求」「我是一個由 Apple 研發的基礎模型」)。
+    private static func isAFMMetaResponse(_ text: String) -> Bool {
+        let metaPatterns = [
+            "我無法", "我不能", "作為一個", "作為AI", "我是一個", "Apple 研發", "Apple研發",
+            "I cannot", "I can't", "I'm sorry", "I am sorry", "as an AI",
+        ]
+        for p in metaPatterns where text.contains(p) { return true }
+        return false
+    }
+
     /// AFM 續寫截斷：中文 12 字元直切(原行為);英文 40 字元內切齊詞界——
     /// 硬切會斷字(「omniome om h」),回退到最後空白;無空白(單長字)才硬切。
     private static func capAFMContinuation(_ text: String, english: Bool) -> String {
@@ -1781,6 +1792,7 @@ extension YabomishInputController: InputEngineDelegate {
             guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
                   afmModeAllowed, engPrefix.isEmpty, !text.isEmpty else { return }
             let clean = Self.capAFMContinuation(text, english: englishTail)
+            if Self.isAFMMetaResponse(clean) { return }
             // 多候選：afmCandidateCount 條（每次換 prompt 變體，去重併列；失敗不擋前面已得）
             var suggestions = [clean]
             let wantTotal = min(3, max(1, YabomishPrefs.afmCandidateCount))
@@ -1798,7 +1810,7 @@ extension YabomishInputController: InputEngineDelegate {
                     to: context + suffix,
                     options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)) {
                     let cleanN = Self.capAFMContinuation(respN.content.trimmingCharacters(in: .whitespacesAndNewlines), english: englishTail)
-                    if !cleanN.isEmpty, !suggestions.contains(cleanN) { suggestions.append(cleanN) }
+                    if !cleanN.isEmpty, !Self.isAFMMetaResponse(cleanN), !suggestions.contains(cleanN) { suggestions.append(cleanN) }
                 }
                 variant += 1
             }
