@@ -1725,7 +1725,18 @@ extension YabomishInputController: InputEngineDelegate {
         afmSessionStyle = trimmed.isEmpty ? nil : String(trimmed.prefix(60))
     }
 
-    /// 模型 meta 回應過濾:拒答/自我介紹不是續寫,當空處理(實測漏出:
+    /// 語境尾端連續 ASCII 段（字母/數字/空白/標點）：高熵混串觸發模型護欄時的降級重試語境。
+    /// 「我yabomish type ix」→「type ix」；純中文語境回空串（無尾段可降級）。
+    private static func trailingASCIIRun(_ s: String) -> String {
+        var run = ""
+        for ch in s.reversed() {
+            guard ch.isASCII else { break }
+            run.insert(ch, at: run.startIndex)
+        }
+        return run.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 模型 meta 回應過濾：拒答/自我介紹不是續寫，當空處理（實測漏出：
     /// 「我無法回應此要求」「我是一個由 Apple 研發的基礎模型」)。
     private static func isAFMMetaResponse(_ text: String) -> Bool {
         let metaPatterns = [
@@ -1785,10 +1796,27 @@ extension YabomishInputController: InputEngineDelegate {
             let stylePrefix = afmSessionStyle.map { "\($0)。 " } ?? ""
             let session = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
             let maxTokens = englishTail ? 24 : 12
-            let resp = try await session.respond(
-                to: context,
-                options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens))
-            let text = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let respContent: String
+            do {
+                respContent = try await session.respond(
+                    to: context,
+                    options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)).content
+            } catch {
+                // 高熵混串被護欄釘時的降級：純 ASCII 尾段重試一次（探針實證：
+                // 全文「我yabomish type ix type」被擋,尾段「type ix type」放行）。
+                // 真實場景是混打夾序號/代碼類高熵片段;新 session 避免被擋 turn 污染 transcript。
+                let tail = Self.trailingASCIIRun(context)
+                guard tail.count >= 3, tail.count < context.count else {
+                    DebugLog.log("AFM completion skipped: \(error.localizedDescription)")
+                    return
+                }
+                DebugLog.log("AFM retry: 以 ASCII 尾段 \(tail.count) 字重試(首發:\(error.localizedDescription))")
+                let retrySession = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
+                respContent = try await retrySession.respond(
+                    to: tail,
+                    options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)).content
+            }
+            let text = respContent.trimmingCharacters(in: .whitespacesAndNewlines)
             DebugLog.log("AFM resp='\(text)' engTail=\(englishTail)")
             guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
                   afmModeAllowed, engPrefix.isEmpty, !text.isEmpty else { return }
