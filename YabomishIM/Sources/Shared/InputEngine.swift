@@ -410,7 +410,7 @@ final class InputEngine {
             let codes = cinTable.reverseLookup(char)
             _recordLookup(mode: "to", query: _sameSoundBase, char: char, codes: codes)
             DebugLog.log("YabomishKB: sameSound selectCandidate autoExit=\(prefs.homophoneAutoExit) base='\(_sameSoundBase)' char='\(char)'")
-            delegate?.engineDidCommit(char)
+            delegate?.engineDidCommit(_outputText(char))
             // 同音 step 2 只更新 AFM 語境、不觸發 AFM：同音候選是反查結果而非連續組字，
             // 以其續寫會汙染語境（且 _commitText 路徑同樣以 !_isSameSoundMode 排除觸發）。
             recordCommitForAFM(char)
@@ -528,7 +528,7 @@ final class InputEngine {
         guard _isPinyinMode, index < _currentCandidates.count else { return }
         let entry = _currentCandidates[index]
         let char = String(entry.prefix(1))
-        delegate?.engineDidCommit(char)
+        delegate?.engineDidCommit(_outputText(char))
         // 拼音反查選字只更新 AFM 語境、不觸發 AFM（理由同同音 step 2：反查字非連續組字結果）。
         recordCommitForAFM(char)
         let codes = cinTable.reverseLookup(char)
@@ -586,6 +586,15 @@ final class InputEngine {
         _composing = _sameSoundBase
         delegate?.engineDidUpdateComposing("\(_sameSoundBase)[\(first.zhuyin)]")
         _notifyCandidates()
+    }
+
+    /// 輸出層轉換:文件空間(送出文字)套 outputSimplified。
+    /// 所有「直接 engineDidCommit」的路徑(同音 step2/拼音反查/,,LH 傾倒)
+    /// 必須經此——繞過會造成輸出繁簡混雜(review F1)。
+    private func _outputText(_ text: String) -> String {
+        guard prefs.outputSimplified else { return text }
+        let t2s = cinTable.t2s
+        return text.map { t2s[String($0)] ?? String($0) }.joined()
     }
 
     // MARK: - ,, Command
@@ -677,7 +686,7 @@ final class InputEngine {
                 lines.append("\(i + 1). \(e.char) \(e.code)" + (e.query.isEmpty ? "" : " ←\(e.query)"))
             }
             let dumpText = lines.joined(separator: "\n")
-            delegate?.engineDidCommit(dumpText)
+            delegate?.engineDidCommit(_outputText(dumpText))
             recordCommitForAFM(dumpText)  // 多行傾倒含換行 → AFM 語境依規則清空
             return
         }
@@ -1028,13 +1037,7 @@ final class InputEngine {
 
         // 輸出簡體（variant-matrix output-conversion）：只轉送出層,
         // 內部候選/頻率/語境追蹤一律留在原字空間——學習與字表一致。
-        let outText: String
-        if prefs.outputSimplified {
-            let t2s = cinTable.t2s
-            outText = text.map { t2s[String($0)] ?? String($0) }.joined()
-        } else {
-            outText = text
-        }
+        let outText = _outputText(text)
         // Punctuation pairing: iOS default on, macOS default off
         if prefs.punctuationPairing, text.count == 1, let right = Self.punctuationPairs[text] {
             delegate?.engineDidCommitPair(outText, right)

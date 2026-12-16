@@ -116,6 +116,10 @@ class YabomishInputController: IMKInputController {
     }()
 
     private var panel: CandidatePanel { CandidatePanel.shared }
+    /// 文件空間(轉換後)最後送出單元——delete-back 計量用。
+    /// 學習鏈留原字空間(freq 表以原字為鍵),此處必須與文件內容一致,
+    /// 否則擴展區字元(俓→𠇹,UTF-16 長 1→2)退格只刪半個字。
+    private var _lastOutputUnit = ""
 
     // MARK: - Key Handling
 
@@ -430,9 +434,10 @@ class YabomishInputController: IMKInputController {
         Self.yabomishWasActive = true
         if fromOtherIM {
             DispatchQueue.global(qos: .userInitiated).async {
+                #if !MINIMAL
+                // nano 無語料(離線承諾)——warmup 整組剔除,不付載入成本
                 _ = WikiCorpus.shared
                 _ = BigramSuggest.shared
-                #if !MINIMAL
                 // variant-matrix zhuyin-input: nano 無注音/拼音/同音字,不付三份 JSON 解析成本。
                 ZhuyinLookup.shared.preheat()
                 #endif
@@ -1233,6 +1238,7 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         let range = client.markedRange()
         let output = text.replacingOccurrences(of: "\\n", with: "\n")
+        if !output.isEmpty { _lastOutputUnit = String(output.suffix(1)) }
         if output.utf16.count > range.length && range.length > 0 {
             client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                                  replacementRange: range)
@@ -1246,6 +1252,7 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         let range = client.markedRange()
         client.insertText(left + right, replacementRange: range)
+        if !right.isEmpty { _lastOutputUnit = String(right.suffix(1)) }
         let sel = client.selectedRange()
         if sel.location != NSNotFound && sel.location > 0 {
             // sel.location 為 UTF-16 offset，回退量須以 UTF-16 計算
@@ -1277,7 +1284,7 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         let sel = client.selectedRange()
         // 刪除單位以最後送出字的 UTF-16 長度計算，避免刪除代理對（emoji 等）的一半
-        let unit = max(1, engine._lastCommittedText.utf16.count)
+        let unit = max(1, _lastOutputUnit.utf16.count)
         if sel.location != NSNotFound && sel.location >= unit {
             client.insertText("", replacementRange: NSRange(location: sel.location - unit, length: unit))
         }
