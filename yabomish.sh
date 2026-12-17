@@ -136,9 +136,12 @@ build_im() {
     # 直接把 patch 跳一版：stable 0.4.5 → dev 0.4.6-dev）。nano 是 release 線，版號同 stable。
     local SHOW_VER="$VER"
     if [ "${YABOMISH_DEV:-0}" = "1" ]; then
-        local MAJ MIN PAT
-        IFS='.' read -r MAJ MIN PAT <<< "$VER"
-        SHOW_VER="${MAJ}.${MIN}.$((PAT + 1))-dev"
+        local MAJ MIN PAT REST
+        IFS='.' read -r MAJ MIN PAT REST <<< "$VER"
+        case "$PAT" in
+            ''|*[!0-9]*) SHOW_VER="${VER}-dev" ;;   # beta 等帶後綴：後綴接 -dev，不跳 patch
+            *) SHOW_VER="${MAJ}.${MIN}.$((PAT + 1))-dev" ;;
+        esac
     fi
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $SHOW_VER" "$IM_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${SHOW_VER}.${STAMP}.${HASH}" "$IM_APP/Contents/Info.plist"
@@ -229,9 +232,12 @@ build_prefs() {
     # 同 build_im：dev 偏好設定版號也要跳一版（YabomishDevPrefs 關於頁顯示用;nano 是正規變體不跳）
     local SHOW_VER="$VER"
     if [ "${YABOMISH_DEV:-0}" = "1" ]; then
-        local MAJ MIN PAT
-        IFS='.' read -r MAJ MIN PAT <<< "$VER"
-        SHOW_VER="${MAJ}.${MIN}.$((PAT + 1))-dev"
+        local MAJ MIN PAT REST
+        IFS='.' read -r MAJ MIN PAT REST <<< "$VER"
+        case "$PAT" in
+            ''|*[!0-9]*) SHOW_VER="${VER}-dev" ;;
+            *) SHOW_VER="${MAJ}.${MIN}.$((PAT + 1))-dev" ;;
+        esac
     fi
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $SHOW_VER" "$PREFS_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${SHOW_VER}.${STAMP}.${HASH}" "$PREFS_APP/Contents/Info.plist"

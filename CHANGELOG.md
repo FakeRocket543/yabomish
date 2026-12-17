@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.0-beta.1] - 2026-12-17
+
+:::note Beta 說明
+0.5.0 第一個 beta：build-only 內部散佈（zip，未公證），正式版走 DMG＋公證流程。英文 AFM 與中英分色僅 dev 實測，自動化測試未覆蓋（見下「已知限制」）。
+:::
+
 ### 變更
 
 - **nano 接通偏好設定程式（MINIMAL 編譯變體）**：共享管理程式回歸——`YabomishPrefs` 源碼既有 `#if MINIMAL` 分頁（聯想／詞庫／專業詞庫整頁不顯示），比照 dev wrapper 模式安裝至 `~/Applications/YabomishNanoPrefs.app`，launch 以 `-prefsSuite` 指 nano suite；nano 選單加「偏好設定⋯」、`,,P` 在 nano 同步復活。候選窗字級修復一併入列：右鍵字體大小依模式寫 `fontSize`/`fixedFontSize` 對應鍵（修 cursor 模式調整無效）
@@ -18,6 +24,19 @@
 - **`FreqTracker` 閒置排程收斂**：unigram/bigram/trigram 三條路徑原各自由 cancel+重配 DispatchWorkItem（每字元 3 次配置），改單一自排程工作項依最後記錄時間觸發，flush 語意不變
 - **AFM 設定小修**：`afm` 列入保留前綴（preset/text 自訂不再被內建吃掉或吃不掉）；AFM 未開啟時 `,,AFM`/`,,AFMR` 提示而未存語境；`afmCandidateCount` 載入與 PrefsStore getter 補夾限；聯想頁移除重複分隔線
 - **`release.sh` 資源檢查補強**：`-f` 改 `-s`（0 byte 檔不再誤過）＋補 `tables/` 目錄檢查
+
+### 新增
+
+- **AFM 英文續寫 opt-in（預設關）**：聯想頁「AFM 英文續寫」開啟後，英數模式停頓且組字已空時系統小模型改以英文 instructions 續寫（詞界 40 字截斷、變體提示雙語）；詞中不搶英文聯想候選窗。英文送字經 `recordExternalCommitForAFM` 補記帳（含詞界空白），混打中英後 AFM 語境不再缺字；高熵混串觸發安全護欄拒答時以純 ASCII 尾段重試一次，模型 meta 回應（拒答/自我介紹）過濾不進候選。需 macOS 26 以上；MINIMAL（nano）不含
+- **中英分色（候選窗頁「英文候選」）**：英文聯想與英文 AFM 續寫樣式可獨立覆寫（字色／字體／固定窗透明度），「中英樣式一致」鎖定時全跟中文；逐項漸進覆寫，空值沿用中文設定。選鍵改取候選同色降 alpha 0.55（次要色），選鍵與候選內容間空一格
+- **nano 設定程式隨包出貨**：`release.sh nano` 同步建置 MINIMAL prefs wrapper 並內嵌安裝器，安裝後複製至 `~/Applications/YabomishNanoPrefs.app`（使用者層、免 sudo），修「DMG 版 nano 選單有偏好設定入口但點擊找不到程式」
+- **`release.sh` build-only 模式（`NO_DMG=1`）**：建置＋簽署安裝器後以 `ditto` 打 zip（保留簽章），跳過 DMG/pkg/公證；beta 內部散佈用，正式版仍走 DMG 流程
+
+### 已知限制
+
+- 英文 AFM／中英分色僅 dev 實測，無自動化測試覆蓋（控制器不在測試編譯範圍）；語境尾端為全大寫／數字／重音字時的語言判定、meta 過濾假陽性待驗
+- 中文模式標點/數字直送路徑不記入 AFM 語境（刻意，避免改變純中文觸發節奏）；純中文語境無 ASCII 尾段時護欄降級不適用、靜默丟棄
+- 手冊（網站／`docs/usage.md`）尚未同步本段與 nano prefs、右鍵選單修正，正式 0.5.0 前更新並補圖
 
 ## [0.4.15] - 2026-12-14
 

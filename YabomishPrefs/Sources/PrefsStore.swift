@@ -90,6 +90,12 @@ import Foundation
         get { access(keyPath: \.afmNextSentence); return ud.object(forKey: "afmNextSentence") as? Bool ?? false }
         set { withMutation(keyPath: \.afmNextSentence) { ud.set(newValue, forKey: "afmNextSentence") }; postChange() }
     }
+    /// 英數模式 AFM 續寫 opt-in（預設關，POC）：開啟後英數模式停頓且組字已空時，
+    /// 亦由系統小模型依最近語境續寫英文；詞中（engPrefix 非空）仍由英文聯想主導、不搶候選窗
+    var afmInEnglishMode: Bool {
+        get { access(keyPath: \.afmInEnglishMode); return ud.object(forKey: "afmInEnglishMode") as? Bool ?? false }
+        set { withMutation(keyPath: \.afmInEnglishMode) { ud.set(newValue, forKey: "afmInEnglishMode") }; postChange() }
+    }
     var suggestPreselect: Bool {
         get { access(keyPath: \.suggestPreselect); return ud.object(forKey: "suggestPreselect") as? Bool ?? false }
         set { withMutation(keyPath: \.suggestPreselect) { ud.set(newValue, forKey: "suggestPreselect") }; postChange() }

@@ -170,7 +170,8 @@ build_im() {
 }
 
 build_prefs() {
-    info "Building YabomishPrefs..."
+    local mode="${1:-stable}"
+    info "Building YabomishPrefs ($mode)..."
     rm -rf "$PREFS_APP"
     mkdir -p "$PREFS_APP/Contents/MacOS" "$PREFS_APP/Contents/Resources"
 
@@ -185,9 +186,11 @@ build_prefs() {
     SWUI_PLUGIN="$DEV_DIR/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib"
     local PLUGIN_FLAGS=()
     [ -f "$SWUI_PLUGIN" ] && PLUGIN_FLAGS=(-load-plugin-library "$SWUI_PLUGIN")
+    local prefs_flags=""
+    [ "$mode" = "nano" ] && prefs_flags="-DMINIMAL"
     swiftc_universal "$PREFS_APP/Contents/MacOS/YabomishPrefs" \
         -module-name YabomishPrefs \
-        -sdk "$(xcrun --show-sdk-path)" -O \
+        -sdk "$(xcrun --show-sdk-path)" -O $prefs_flags \
         -framework SwiftUI -framework AppKit -framework UniformTypeIdentifiers \
         "${PLUGIN_FLAGS[@]}" \
         "$PREFS_DIR"/Sources/*.swift \
@@ -199,6 +202,42 @@ build_prefs() {
     # Shared/ 下的 UserEnglishDict、AIKeychain、AIConfigValidation、OutlinedLabel 與 IM 共用，
     # 須與 yabomish.sh build_prefs 同步（單獨編 Prefs/Sources 會缺型別）
     ok "YabomishPrefs.app"
+}
+
+# nano 偏好設定 wrapper（比照 yabomish.sh install_prefs 的 nano 分支）：
+# MINIMAL 編譯的 prefs binary 內嵌於 wrapper，launch 以 -prefsSuite 指 nano suite；
+# 安裝器 install 腳本將 wrapper 複製至 ~/Applications（使用者層、免 sudo）。
+# 簽名：binary 與 wrapper 本體由 sign_apps 以 Developer ID 簽（identifier 為 nano prefs）。
+NANO_PREFS_WRAPPER="$ROOT/build/YabomishNanoPrefs.app"
+build_nano_prefs_wrapper() {
+    info "Building YabomishNanoPrefs wrapper..."
+    [ -d "$PREFS_APP" ] || err "MINIMAL prefs 未建置，先跑 build_prefs nano"
+    rm -rf "$NANO_PREFS_WRAPPER"
+    mkdir -p "$NANO_PREFS_WRAPPER/Contents/MacOS" "$NANO_PREFS_WRAPPER/Contents/Resources"
+    cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$NANO_PREFS_WRAPPER/Contents/MacOS/"
+    cp -R "$PREFS_APP/Contents/Resources/." "$NANO_PREFS_WRAPPER/Contents/Resources/" 2>/dev/null || true
+    cat > "$NANO_PREFS_WRAPPER/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>${NANO_BID}.prefs</string>
+	<key>CFBundleName</key><string>YabomishNanoPrefs</string>
+	<key>CFBundleDisplayName</key><string>Yabomish nano 偏好設定</string>
+	<key>CFBundleExecutable</key><string>launch</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$VER</string>
+	<key>CFBundleVersion</key><string>$VER</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+</dict>
+</plist>
+EOF
+    cat > "$NANO_PREFS_WRAPPER/Contents/MacOS/launch" <<EOF
+#!/bin/bash
+cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $NANO_BID
+EOF
+    chmod +x "$NANO_PREFS_WRAPPER/Contents/MacOS/launch" "$NANO_PREFS_WRAPPER/Contents/MacOS/YabomishPrefs"
+    ok "YabomishNanoPrefs.app (wrapper staging)"
 }
 
 sign_apps() {
@@ -221,6 +260,17 @@ sign_apps() {
             --options runtime --timestamp \
             "$PREFS_APP"
         codesign --verify --deep --strict --verbose=2 "$PREFS_APP"
+    else
+        # nano prefs wrapper：內嵌 binary 與 wrapper 本體同 identifier 簽署
+        codesign --force --sign "$DEVELOPER_ID" \
+            --identifier "${NANO_BID}.prefs" \
+            --options runtime --timestamp \
+            "$NANO_PREFS_WRAPPER/Contents/MacOS/YabomishPrefs"
+        codesign --force --deep --sign "$DEVELOPER_ID" \
+            --identifier "${NANO_BID}.prefs" \
+            --options runtime --timestamp \
+            "$NANO_PREFS_WRAPPER"
+        codesign --verify --deep --strict --verbose=2 "$NANO_PREFS_WRAPPER"
     fi
     codesign --verify --deep --strict --verbose=2 "$im_app"
     ok "Apps signed and verified"
@@ -269,8 +319,10 @@ EOF
 
     cp -R "$im_src" "$APP/Contents/Resources/$im_src_name.app"
     if [ "$is_nano" = "1" ]; then
-        # nano：無偏好設定程式；安裝器圖示用描線版
+        # nano：偏好設定以 wrapper 形式內嵌（使用者層安裝，見 install 腳本 nano 段）；
+        # 安裝器圖示用描線版
         cp "$ROOT/YabomishIM/Resources/icon_nano.icns" "$APP/Contents/Resources/"
+        [ -d "$NANO_PREFS_WRAPPER" ] && cp -R "$NANO_PREFS_WRAPPER" "$APP/Contents/Resources/YabomishNanoPrefs.app"
     else
         cp -R "$PREFS_APP" "$APP/Contents/Resources/"
         [ -f "$ROOT/YabomishIM/Resources/yabomish_capture.sh" ] && cp "$ROOT/YabomishIM/Resources/yabomish_capture.sh" "$APP/Contents/Resources/"
@@ -339,6 +391,15 @@ if ! osascript -e "do shell script \"bash '$RES/root_install.sh' '$IM_SRC' '$PRE
     exit 0
 fi
 
+if [ "$VARIANT" = "nano" ]; then
+    # nano 偏好設定：使用者層安裝 wrapper（免 sudo），與原始碼安裝路徑同一位置
+    if [ -d "$RES/YabomishNanoPrefs.app" ]; then
+        mkdir -p "$HOME/Applications"
+        rm -rf "$HOME/Applications/YabomishNanoPrefs.app"
+        cp -R "$RES/YabomishNanoPrefs.app" "$HOME/Applications/"
+    fi
+fi
+
 if [ "$VARIANT" != "nano" ]; then
     UD="$HOME/Library/Application Support/Yabomish"
     mkdir -p "$UD/tables"
@@ -375,6 +436,17 @@ EOF
             --identifier com.yabomish.prefs \
             --options runtime --timestamp \
             "$APP/Contents/Resources/YabomishPrefs.app"
+    else
+        if [ -d "$APP/Contents/Resources/YabomishNanoPrefs.app" ]; then
+            codesign --force --sign "$DEVELOPER_ID" \
+                --identifier "${NANO_BID}.prefs" \
+                --options runtime --timestamp \
+                "$APP/Contents/Resources/YabomishNanoPrefs.app/Contents/MacOS/YabomishPrefs"
+            codesign --force --deep --sign "$DEVELOPER_ID" \
+                --identifier "${NANO_BID}.prefs" \
+                --options runtime --timestamp \
+                "$APP/Contents/Resources/YabomishNanoPrefs.app"
+        fi
     fi
     codesign --force --sign "$DEVELOPER_ID" \
         --options runtime --timestamp "$APP"
@@ -646,16 +718,34 @@ notarize() {
     fi
 }
 
+# build-only 產物：安裝器 app 以 ditto 打 zip（保留簽章與 xattrs；一般 zip 會破壞簽章）。
+# zip 無法 staple/公證——僅供 beta 內部散佈，正式版請走 DMG 流程。
+create_zip() {
+    local variant="${1:-lite}"
+    local src="$INSTALLER_APP"
+    [ "$variant" = "nano" ] && src="$ROOT/build/安裝 $NANO_DISPLAY.app"
+    local out="$ROOT/Yabomish-${VER}-${variant}.zip"
+    [ -d "$src" ] || err "安裝器不存在：$src"
+    rm -f "$out"
+    ditto -c -k --keepParent "$src" "$out"
+    codesign --verify --deep --strict "$src" || err "zip 前簽章驗證失敗（$variant）"
+    ok "ZIP: $out（$(du -h "$out" | cut -f1)，未公證；下載後需右鍵「打開」）"
+}
+
 main() {
     check_xcode
-    # 精簡（基礎語料）／全量（全量語料＋專業詞典）／nano（極簡、無偏好設定、描線版圖示）。
+    # 精簡（基礎語料）／全量（全量語料＋專業詞典）／nano（極簡＋獨立身分、描線版圖示）。
+    # NO_DMG=1：build-only（安裝器 app 簽名後以 ditto zip 出貨，跳過 DMG/pkg/公證）；beta 內部測用。
     local variant="${1:-lite}"
     case "$variant" in full|nano) ;; *) variant="lite";; esac
     if [ "$variant" = "nano" ]; then
-        # nano：極簡二進位（-DMINIMAL）、無偏好設定程式、無語料無 pkg——純 DMG
+        # nano：極簡二進位（-DMINIMAL）＋MINIMAL prefs wrapper、無語料無 pkg
         build_im nano
+        build_prefs nano
+        build_nano_prefs_wrapper
         create_installer nano
         sign_apps nano
+        if [ "${NO_DMG:-0}" = "1" ]; then create_zip nano; return; fi
         create_dmg nano
         notarize nano
         return
@@ -664,6 +754,7 @@ main() {
     build_prefs
     create_installer "$variant"
     sign_apps "$variant"
+    if [ "${NO_DMG:-0}" = "1" ]; then create_zip "$variant"; return; fi
     create_dmg "$variant"
     if security find-identity -v -p codesigning 2>/dev/null | grep -q "Developer ID Installer"; then
         create_pkg "$variant"

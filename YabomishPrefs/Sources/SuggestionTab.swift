@@ -43,6 +43,10 @@ struct SuggestionTab: View {
                               desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
                               on: $store.afmNextSentence)
                     InsetDivider()
+                    ToggleRow(label: "AFM 英文續寫", icon: "character.cursor.ibeam",
+                              desc: "英數模式停頓後以英文續寫（預設關；打字中不搶候選窗，停頓且組字已空才觸發）",
+                              on: $store.afmInEnglishMode)
+                    InsetDivider()
                     SegmentedRow("AFM 候選數", selection: Binding(
                         get: { String(store.afmCandidateCount) },
                         set: { store.afmCandidateCount = Int($0) ?? 2 }),

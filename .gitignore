@@ -13,6 +13,7 @@ doct/
 jingjing_ti_dictionary.txt
 liu.cin
 *.dmg
+Yabomish-*-beta.*.zip
 dmg_staging/
 yabomish
 create_dmg.sh
