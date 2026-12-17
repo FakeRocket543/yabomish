@@ -16,7 +16,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 | macOS 15（Sequoia）／14（Sonoma） | ✅ 可裝可打字 | ❌ 無 AFM（框架需 macOS 26.0+） |
 | macOS 13 及更舊 | ❌ 不支援 | ❌ |
 
-- **AFM** = Apple Foundation Models：蘋果內建於 macOS 26+ 的本機小語言模型。「AFM 停頓補全」即打字停頓、組字已空時呼叫它依你最近打的這幾句話（最多 64 字，不落盤）續寫或建議下一句；本機離線、不需 API key，設定 → 聯想開啟才生效（預設關）。舊系統（<26）無此框架，AFM 不生效但打字不受影響；需要 AI 續寫可到設定 → AI 自行載入 API key（OpenAI 相容端點，key 存鑰匙圈、不落檔）或 CLI／Hermes 本機 agent。
+- **AFM** = Apple Foundation Models：蘋果內建於 macOS 26+ 的本機小語言模型。「AFM 停頓補全」即打字停頓、組字已空時呼叫它依你最近打的這幾句話（最多 64 字，不存檔）續寫或建議下一句；本機離線、不需 API key，設定 → 聯想開啟才生效（預設關）。舊系統（<26）無此框架，AFM 不生效但打字不受影響；需要 AI 續寫可到設定 → AI 自行載入 API key（OpenAI 相容端點，key 存鑰匙圈、不寫入檔案）或 CLI／Hermes 本機 agent。
 - 舊版蝦米（官方版）不相容：Yabomish 自己匯入 `liu.cin`、用自己的設定程式與資料目錄，不讀取舊版設定。
 
 ## 安裝
@@ -147,7 +147,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,XI` | 顯示當前語境 |
 | `,,XRS` | 重置語境（= ,,XDF） |
 | `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處（後端於設定→AI 選：本機指令預設 `fm`/API 端點/已存端點/本機 agent；首進分頁有偵測精靈） |
-| `,,AFM〈文字〉` / `,,AFMR` | AFM 會話語境（記憶體保存、不落盤、切 app 即失效，上限 60 字）：`,,AFM〈文字〉` + Enter 設定語境、`,,AFMR` 回預設；單打 `,,AFM` 僅顯示用法說明（toast），不清除語境；中文語境請經浮動窗貼上 |
+| `,,AFM〈文字〉` / `,,AFMR` | AFM 會話語境（記憶體保存、不存檔、切 app 即失效，上限 60 字）：`,,AFM〈文字〉` + Enter 設定語境、`,,AFMR` 回預設；單打 `,,AFM` 僅顯示用法說明（toast），不清除語境；中文語境請經浮動窗貼上 |
 | `,,INSG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,INSG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
@@ -278,7 +278,7 @@ cd yabomish && ./yabomish.sh
 | `tables/` | 擴充表資料夾 |
 | `tables/user_shortcuts.txt` | 使用者自訂快捷碼 |
 | `commands.json` | 自訂 `,,` 指令設定檔 |
-| `ai-endpoints.json` | 已存 AI 端點（API key 存鑰匙圈，不落檔） |
+| `ai-endpoints.json` | 已存 AI 端點（API key 存鑰匙圈，不寫入檔案） |
 | `user_english_dict.json` | 英文自訂詞 |
 | `user_snippets.json` | 使用者 snippets |
 | `contexts/` | 語境切換 profile |

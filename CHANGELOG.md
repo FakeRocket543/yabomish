@@ -49,14 +49,14 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 ### 新增
 
 - **AFM 停頓補全（自動成句，預設關）**：設定程式「聯想」頁開啟「AFM 停頓補全」後，停頓片刻（可選 0.6／1.2／2.0 秒，預設 1.2）若組字已空，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭，候選以聯想列顯示、數字鍵選用。候選數可選 1–3 條（預設 2）；「AFM 下一句建議」開啟時改建議下一句開頭（12 字內）；退格刪至空字時 30 秒內依快取重顯建議，不重呼模型。需 **macOS 26 以上**且模型可用；未開啟零行為變化。極簡／nano 版（`-DMINIMAL`）不含此功能
-- **會話語境指令 `,,AFM〈文字〉`／`,,AFMR`**：`InputEngine` 新增 `,,AFM` 會話級語境設定（僅個人記憶體保存，不落盤，上限 60 字；切換 app／window 即失效，`,,AFMR` 回預設）。inline 組字只能收 ASCII，中文語境需經浮動窗貼上，空指令時 toast 說明用法
+- **會話語境指令 `,,AFM〈文字〉`／`,,AFMR`**：`InputEngine` 新增 `,,AFM` 會話級語境設定（僅個人記憶體保存，不存檔，上限 60 字；切換 app／window 即失效，`,,AFMR` 回預設）。inline 組字只能收 ASCII，中文語境需經浮動窗貼上，空指令時 toast 說明用法
 
 ### 修正
 
 - **DMG 漏抄 `english_10k.txt`（issue #26）**：`tools/release.sh` 核心資源清單漏列 `english_10k.txt`，v0.4.13 Full／Lite／nano 三包 DMG 內皆缺檔，英文聯想讀不到詞表、只剩 `+前綴` 虛候選；原始碼安裝（`yabomish.sh`）不受影響。現兩支腳本清單對齊，並於打包前加資源完整性檢查，缺任一核心資源即中止建置
 - **CINM v1 `entryCount` 遮罩（`82a5cf6`）**：header 第 7 byte 同為 version 與 `entryCount` u32 最高位元組，v1 bin 讀回恒多 16,777,216 條並被界限 clamp；解析時先讀版本再遮罩高位元組。v0 bin 不受影響
-- **AFM 跨 session 清理與快取保留（`69383b6`、`4279051`）**：切 app 時作廢在途 AFM 工作並清快取與會話語境，避免 A app 建議跳進 B app；`engineDidAFMSuggest` 不再預清快取，「退格 re-arm」才真正生效；變體迴圈每輪與寫快取前複檢代次與組字狀態；`afmPauseSeconds` 載入夾限 0.6–2.0 秒；trigram 記錄補齊閒置重建排程，低頻個人詞不再卡在 pending 未落盤
-- **字頻閒置重建（`FreqTracker`）**：送出後 30 秒無新記錄即把 pending 批次落盤（debounce）；unigram／bigram／trigram 三條記錄路徑一致，改善低頻詞（如剛學的新詞）延遲生效
+- **AFM 跨 session 清理與快取保留（`69383b6`、`4279051`）**：切 app 時作廢在途 AFM 工作並清快取與會話語境，避免 A app 建議跳進 B app；`engineDidAFMSuggest` 不再預清快取，「退格 re-arm」才真正生效；變體迴圈每輪與寫快取前複檢代次與組字狀態；`afmPauseSeconds` 載入夾限 0.6–2.0 秒；trigram 記錄補齊閒置重建排程，低頻個人詞不再卡在 pending 未寫入檔案
+- **字頻閒置重建（`FreqTracker`）**：送出後 30 秒無新記錄即把 pending 批次寫入檔案（debounce）；unigram／bigram／trigram 三條記錄路徑一致，改善低頻詞（如剛學的新詞）延遲生效
 
 ### 變更
 
@@ -77,7 +77,7 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 - **一鍵指令綁專屬 AI 來源**：每列可選 跟隨預設／Apple Intelligence／偵測到的本機服務／雲端；commands.json 新增 `"ai": {mode, command, baseURL, model, apiKey}`，缺欄位回落全域設定（`CommaCommandRunner.PresetAI` → `requestLLM` → `runAIHTTP`/`runAICLI` 全鏈路）
 - **匯入預設範本**：一鍵指令刪光後可一鍵救回 code／fy／ig／th 四組內建範本
 - **已存端點管理**：AI 分頁新增「已存端點」——名稱／Base URL／模型／API key 存 `ai-endpoints.json`；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（`"ai": {"endpoint": "名稱"}`），改網址／模型時所有引用自動更新
-- **API key 存系統鑰匙圈**：頂層 API 連線與各端點的 key 寫 macOS Keychain（`AIKeychain`，service `com.yabomish.aikey.<suite>` 依資料目錄隔離 dev/stable），不落檔；plist 舊值自動遷移，commands.json 支援 `"keyAccount"` 參照（仍相容明文 `apiKey`）；IM 首次讀取由系統彈「總是允許」對話
+- **API key 存系統鑰匙圈**：頂層 API 連線與各端點的 key 寫 macOS Keychain（`AIKeychain`，service `com.yabomish.aikey.<suite>` 依資料目錄隔離 dev/stable），不寫入檔案；plist 舊值自動遷移，commands.json 支援 `"keyAccount"` 參照（仍相容明文 `apiKey`）；IM 首次讀取由系統彈「總是允許」對話
 - **雲端風險提醒**：API 服務區與文件註明——prompt／{clip} 會經過服務商伺服器，中國端點有記錄與監管風險；建議敏感內容綁 Apple Intelligence／本機端點，雲端挑平價模型並設每月上限與 key 到期日
 - **進階 body 參數（extra passthrough）**：API 連線新增「進階參數」欄（JSON 字串），preset `ai` 欄也可寫 `"extra"`／endpoint 也可寫——原樣灌進 chat.completions body，各家 effort/reasoning/thinking 自行對應；`model`/`messages` 保留鍵不給覆寫。preset.extra > endpoint.extra > 全域 aiExtra
 - **搜尋欄去半透明 mask**：macOS 27 把導覽欄的 Liquid Glass 渲染成半透明罩蓋住清單列（且與 ContextBar 疊兩層毛玻璃）——搜尋欄底層改固定純色底，`visualEffects` 的 glass 只留給內容區
@@ -195,7 +195,7 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 ### 新增
 
 - **中英切換鍵可選 Shift／Caps Lock／兩者／全都不用（issue #18）**：新偏好 `englishToggleKey`（`shift` 預設／`capslock`／`both`／`none`），偏好設定「輸入」分頁提供四張選項卡。選 Caps Lock 時 ⇪ 變專用切換鍵：IOHID 強制把系統鎖定壓回 off（LED 不亮、`.capsLock` flag 不殘留大寫語意），IOHID 不可用時退回每次按壓切換＋遮罩保證不產生大寫；Shift 的暫時英文、萬用碼、符號等修飾鍵功能不受影響；選「全都不用」時英文僅從輸入法選單點選、`.capsLock` 恢復正常大寫語意。macOS 會丟棄過快的 ⇪ 輕點，UI 已註明「稍長按」
-- **密碼／安全欄位放行選項 `allowSecureInput`（預設關）**：macOS 安全輸入（密碼欄、Keychain 對話框等）啟用時，預設輸入法暫停、按鍵原樣送達；某些 app 會卡住安全輸入不放導致無法輸入，開啟後可強行使用。**無論是否開啟，安全期間 `debug.log` 與字頻學習一律靜音不落檔**；暫停發生時每行程顯示一次 toast「密碼欄位：輸入法暫停」
+- **密碼／安全欄位放行選項 `allowSecureInput`（預設關）**：macOS 安全輸入（密碼欄、Keychain 對話框等）啟用時，預設輸入法暫停、按鍵原樣送達；某些 app 會卡住安全輸入不放導致無法輸入，開啟後可強行使用。**無論是否開啟，安全期間 `debug.log` 與字頻學習一律靜音不寫入檔案**；暫停發生時每行程顯示一次 toast「密碼欄位：輸入法暫停」
 - **YabomishDev 實驗變體與 rollback 安全網**：`YABOMISH_DEV=1 ./yabomish.sh build/install/uninstall` 產生獨立變體——專屬 bundle ID（`com.yabomishim.inputmethod.YabomishIMDev`）、app 名、XPC 連線名、`~/Library/Application Support/YabomishDev` 資料目錄與 UserDefaults suite（依 `Bundle.main.bundleIdentifier` 推導，dev/stable 偏好完全隔離），裝在 `~/Library/Input Methods` 免 sudo、不碰系統正式版；`YABOMISH_APP`/`YABOMISH_BID` 可再改名開多個測試變體。install 改保留上一版為 `.prev`，`./yabomish.sh rollback` 可雙向還原
 - **右上角圖示隨中英模式切換（issue #17）**：`Info.plist` 註冊 `ComponentInputModeDict` 兩個 input mode（中文 `com.yabomishim.inputmethod.YabomishIM` ／英文 `…YabomishIM.English`，各有圖示），`setValue(_:forTag:kTextServiceInputModePropertyTag)` 切換時 menu bar 圖示切換為黑底圓角「A」鏤空徽章（仿官方風格）；中文圖示為「蝦」鏤空徽章；輸入法選單新增可點選的「英文」mode，選單點選與 Shift 狀態經 `setValue` override 雙向同步；英文狀態維持 per-app
 - **模式提示透明度 `toastOpacity`（30–100%）**：既有中央 HUD 提示新增透明度偏好，搭配原有 `toastFontSize`（外觀分頁「模式提示」下方「提示透明度」滑桿）
@@ -335,7 +335,7 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 ### 修正
 
 - **固定模式滑鼠點擊命中測試** — 原本點擊任何候選位置都送出第 1 個字；現以逐段寬度量測建立命中矩形，未命中不送字，文字被截斷（85% 螢幕寬上限）時停用點擊選字
-- **字頻資料落盤與同步** — 每個輸入 session 原本各建獨立 FreqTracker，flush 對象錯置：未滿批次的字頻可能永不寫入、freq.json 跨裝置同步在 macOS 永不執行；改為共用實例＋啟動時背景 deferredMerge
+- **字頻資料寫入檔案與同步** — 每個輸入 session 原本各建獨立 FreqTracker，flush 對象錯置：未滿批次的字頻可能永不寫入、freq.json 跨裝置同步在 macOS 永不執行；改為共用實例＋啟動時背景 deferredMerge
 - **匯入新字表立即生效** — 匯入後清除的快取檔寫錯對象（`liu.cin.cache` 不存在），且 `liu.bin` 無新鮮度檢查，二次匯入永遠載舊表還回報成功；現以 mtime 檢查自動重編，匯入改走正規路徑（`~/Library/Application Support/Yabomish/`）＋`%chardef` 內容驗證＋原子替換
 - **CINTable 併發安全** — 主執行緒查表與背景預熱／重載共用狀態無鎖（可能 crash）；全面加鎖，編譯移至鎖外避免重載期間打字凍結
 - **emoji 候選字刪除錯位** — IMK 範圍改以 UTF-16 長度計算，非 BMP 字元不再刪除半個 surrogate pair
