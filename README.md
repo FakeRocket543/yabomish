@@ -41,7 +41,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 極簡安裝 | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
 | nano（`./yabomish.sh build nano`） | 同一 codebase 的 -DMINIMAL 變體（獨立身分、隨包附 MINIMAL 設定程式至 `~/Applications/YabomishNanoPrefs.app`；安裝 `YABOMISH_NANO=1 ./yabomish.sh install`；打包 `./tools/release.sh nano`，beta 可 `NO_DMG=1` 只出 zip） | ~2MB |
 
-> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換、是否隨 Release 發佈，及 nano 另有 MINIMAL 設定程式（極簡安裝沒有）。
+> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換、是否隨 Release 發佈，及 nano 另有 MINIMAL 設定程式（極簡安裝不裝設定程式，`install_prefs` 對 min 直接跳過）。
 
 安裝過程會：
 1. 編譯輸入法（YabomishIM.app）和設定程式（YabomishPrefs.app）
@@ -204,7 +204,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、密碼欄位放行選項
 - **英數** — 英文模式聯想輸入開關與行為、自訂詞管理
-- **聯想** — 聯想輸入、聯想預先反白（預設關）、語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.6／1.2／2.0）；nano 設定程式無聯想／一般詞庫／專業詞庫三頁（MINIMAL 分頁排除）
+- **聯想** — 聯想輸入、聯想預先反白（預設關）、語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.6／1.2／2.0）；nano 設定程式無聯想／一般詞庫／專業詞庫／AI 四頁（MINIMAL 分頁排除）
 - **一般詞庫／專業詞庫** — 詞庫啟用與排序、28 專業詞典分類管理
 - **快捷碼**：空碼綁定自訂文字／指令，固定 4 碼；新增與匯入時自動檢查碼長度、字表、一鍵指令與其他指令的衝突
 - **候選窗** — 選字窗位置（含 demo 預覽）、字型大小（游標／固定各一家）、字體（系統／圓體／明體／黑體／楷體）、字色、描邊與描邊色（與模式提示共用）、固定窗背景（透明度／對齊／垂直偏移）、英文候選（中英樣式一致鎖定與逐項覆寫）、橫向候選、高對比、拇指提示
@@ -273,7 +273,7 @@ cd yabomish && ./yabomish.sh
 | `user_english_dict.json` | 英文自訂詞 |
 | `user_snippets.json` | 使用者 snippets |
 | `contexts/` | 語境切換 profile |
-| `freq.json` | 字頻同步（iCloud） |
+| `freq.json` | 字頻快照（僅 syncFolder 同步目錄，非 Application Support 樹內） |
 | `debug.log` | Debug 日誌（開啟時） |
 
 ## 資料來源

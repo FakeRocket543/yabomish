@@ -37,7 +37,7 @@ order: 1
 
 流程：雙擊「安裝 Yabomish.app」（nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝輸入法與設定程式、重啟輸入法，並**自動開啟系統設定的輸入方式列表**（直接按 + 加入 Yabomish）。安裝訊息依系統語言顯示繁中／簡中／英文。nano 的設定程式安裝在使用者層 `~/Applications/YabomishNanoPrefs.app`（免 sudo）。
 
-語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。lite 與 full 的安裝包本身不含語料，差異只在安裝後下載的語料等級。
+語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。lite 與 full 的安裝包本身不含 corpus 語料包；差異有二：安裝後下載的語料等級（lite 約 15MB／full 約 100MB），以及 full 包內另含專業詞典 `terms_*.bin`（lite 無）。
 
 > **0.5.0-beta.1 說明**：此版以 zip（build-only、未公證）內部散佈，下載後需右鍵「打開」通過 Gatekeeper；正式版走 DMG＋公證流程。nano 另有原始碼變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，隨包附 nano 設定程式），與極簡安裝同旗標、不同身分。
 
