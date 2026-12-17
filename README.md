@@ -14,7 +14,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.0-lite.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.0-beta.1-lite.dmg`）：
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|
@@ -41,7 +41,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 極簡安裝 | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
 | nano（`./yabomish.sh build nano`） | 同一 codebase 的 -DMINIMAL 變體（獨立身分、隨包附 MINIMAL 設定程式至 `~/Applications/YabomishNanoPrefs.app`；安裝 `YABOMISH_NANO=1 ./yabomish.sh install`；打包 `./tools/release.sh nano`，beta 可 `NO_DMG=1` 只出 zip） | ~2MB |
 
-> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換、是否隨 Release 發佈，及 nano 另有 MINIMAL 設定程式（極簡安裝不裝設定程式，`install_prefs` 對 min 直接跳過）。
+> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換、是否隨 Release 發佈，及 nano 另有 MINIMAL 設定程式（極簡安裝的設定程式也是 `-DMINIMAL` 編譯、裝到 `/Applications/YabomishPrefs.app`，但語料下載跳過）。
 
 安裝過程會：
 1. 編譯輸入法（YabomishIM.app）和設定程式（YabomishPrefs.app）
@@ -195,7 +195,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - `open` — 開啟/切換到指定 app
 - `shell` — 執行任意 shell 命令（5 秒超時）
 - `,,RL` 重載字表時一併重載自訂指令
-- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin` 開頭的名稱永遠由內建處理。
+- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境保留）。
 
 ## 設定程式（YabomishPrefs.app）
 
@@ -273,8 +273,10 @@ cd yabomish && ./yabomish.sh
 | `user_english_dict.json` | 英文自訂詞 |
 | `user_snippets.json` | 使用者 snippets |
 | `contexts/` | 語境切換 profile |
-| `freq.json` | 字頻快照（僅 syncFolder 同步目錄，非 Application Support 樹內） |
+| `freq.json` | 字頻快照（僅 syncFolder 同步目錄；見下註） |
 | `debug.log` | Debug 日誌（開啟時） |
+
+> `freq.json` 字頻快照只在 syncFolder 同步目錄讀寫，不在上述 Application Support 目錄內。
 
 ## 資料來源
 

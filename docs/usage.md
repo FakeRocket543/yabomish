@@ -26,7 +26,7 @@ cd yabomish
 bash yabomish.sh
 ```
 
-選 `1) 完整安裝`（或 `2) 精簡安裝`／`3) 極簡安裝`，極簡為 `-DMINIMAL`、無聯想）。nano：`YABOMISH_NANO=1 ./yabomish.sh install`（需先 `./yabomish.sh build nano`）。
+選 `1) 編譯 + 安裝`，再於語料等級選 `1) 完整`／`2) 精簡`／`3) 極簡`（極簡為 `-DMINIMAL`、無聯想，設定程式同為 MINIMAL 編譯）。nano：`YABOMISH_NANO=1 ./yabomish.sh install`（需先 `./yabomish.sh build nano`）。
 
 ## 基本操作
 
@@ -122,7 +122,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 | `,,P` | 打開設定程式 |
 | `,,AI` / `,,AI〈prompt〉` | AI 生成送到游標處--空指令開獨立浮動輸入窗(可打中文/空白,Enter 送出、Esc 取消);有內容直送。後端於設定→AI 選（本機指令預設 `fm`,30s 逾時／API 端點,60s／已存端點／本機 agent）;焦點切走改放剪貼簿 |
 | `,,AFM〈文字〉` / `,,AFMR` | AFM 會話語境設定／回預設（記憶體保存、不落盤、切 app 即失效，上限 60 字）；單打 `,,AFM` 僅顯示用法 toast，不清除語境；中文語境請經浮動窗貼上。詳見〈AFM 停頓補全〉 |
-| `,,INSG` 等 preset 碼 / `,,PR` | 自訂預設 prompt--commands.json `type:"preset"` 條目(`name` 顯示名、`prompt` 樣板、`ai` 專屬來源);preset key 即指令:`,,INSG` 或 `,,INSG〈補打〉` 直接啟用(最長前綴、碼後字代入 `{input}`);`,,PR` 開浮動選單瀏覽(↑↓/數字鍵)、`,,PR〈碼〉` 前綴啟用;`{clip}`=剪貼簿全文;進 ,,AI 浮動窗可再編輯。保留碼（如 `zh`、`p`、`s`）與 `pr`、`ai`、`x`、`unpin` 開頭的 key 不能用作觸發碼，存檔時會擋下；設定→AI→一鍵指令可匯入 10 組內建範本、每列綁 AI 來源。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
+| `,,INSG` 等 preset 碼 / `,,PR` | 自訂預設 prompt--commands.json `type:"preset"` 條目(`name` 顯示名、`prompt` 樣板、`ai` 專屬來源);preset key 即指令:`,,INSG` 或 `,,INSG〈補打〉` 直接啟用(最長前綴、碼後字代入 `{input}`);`,,PR` 開浮動選單瀏覽(↑↓/數字鍵)、`,,PR〈碼〉` 前綴啟用;`{clip}`=剪貼簿全文;進 ,,AI 浮動窗可再編輯。保留碼（如 `zh`、`p`、`s`）與 `pr`、`ai`、`x`、`unpin`、`afm` 開頭的 key 不能用作觸發碼，存檔時會擋下；設定→AI→一鍵指令可匯入 10 組內建範本、每列綁 AI 來源。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 
 ### 剪貼簿處理
@@ -168,7 +168,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - `type: "shell"` — 執行 shell 命令（5 秒超時，非同步）
 - `type: "hermes"` — 把 `send` 字串 POST 到本機 agent listener（預設 `http://127.0.0.1:8765/ask`，可用 `url` 覆寫），回覆插入游標處。接受純文字或 `{"text"|"reply"|"response"|"content": "..."}` JSON（60 秒逾時）。只送出 `send` 字串本身——不送鍵擊、不送輸入內容、無背景流量
 - `,,RL` 重載字表時一併重載自訂指令
-- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin` 開頭的名稱永遠由內建處理。
+- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境保留）。
 
 ## 查詢功能
 
@@ -273,7 +273,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 **一鍵指令**（commands.json 的 `type: "preset"` 條目）
 
 - 觸發碼為 4 至 16 個小寫英文字母。1 至 3 碼與單字母不能用。
-- 不能是保留碼（如 `rs`、`sp`、`zh`），也不能以 `pr`、`ai`、`x`、`unpin` 開頭。
+- 不能是保留碼（如 `rs`、`sp`、`zh`），也不能以 `pr`、`ai`、`x`、`unpin`、`afm` 開頭。
 - 不能是字表編碼，也不能是較長字表編碼的前綴。空碼才能用。
 - 不能與快捷碼同碼，也不能與其他指令（text、shell、open、hermes）同碼。
 - 每一列即時顯示狀態。有錯誤的列會標示原因，「儲存」停用，不寫入檔案。
