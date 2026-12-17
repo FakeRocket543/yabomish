@@ -45,6 +45,8 @@
 - ReviewDocs／ReviewDocs2 長時間未交付最終清單，以主查自審結案（逐檔 diff 複核、殘留掃描、site build 13 頁、圖片/連結/表格全驗）。
 - 兩路遲到回報之確定項已修（commit `b3fd498`）：MINIMAL AFM 表述改「無設定介面、自動鏈 inert」、`freq.json` 移出 Application Support 樹（僅 syncFolder）、lite/full 差異補 full 含 `terms_*.bin`、nano 缺頁補 AI 頁、usage 表格 `\>` 轉義統一、自訂詞操作更正（新增於打字時「＋前綴」）。
 
-### 第二輪（子代理重啟，進行中）
-- RevDocsFresh1（README/usage）、RevSiteFresh（網站 12 章）、ScoutFactFresh（事實表，已交付：字級 10–30／右鍵 14–48／透明度 30–100%／拇指預設／13 頁 nano 9 頁／`englishStyleLinked` 鍵名）。
-- 第二輪回報後另行補修並更新本節。
+### 第二輪（子代理重啟，已交付兩路）
+- ScoutFactFresh 事實表已交付（字級 10–30／右鍵 14–48／透明度 30–100%／拇指預設／stable 13 頁 nano 9 頁／`englishStyleLinked` 鍵名）。
+- RevDocsFresh1 已交付 5 項，全部屬實並已修（commit `9882f77`）：README min prefs 描述糾正（min 仍裝 MINIMAL prefs、跳過的是語料下載）、保留前綴四處補 `afm`、usage 主選單字樣改「編譯 + 安裝」、README 示例檔名補 beta 後綴、freq.json 表下註。
+- RevSiteFresh 逾 40 分鐘未交付；主查自審補抓三處同類問題並已修（commit `e455ac6`）：ch07 保留前綴補 `afm`、ch08 詞庫頁「兩欄 chip 佈局」改分組列式（DomainRow 無 LazyVGrid）。
+- RevSiteFresh 遲到回報若有新問題，另開補修。
