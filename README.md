@@ -4,11 +4,20 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 📖 **[使用手冊](https://fakerocket543.github.io/yabomish/)**
 
-## 需求
+## 需求與相容性
 
-- macOS 14.0+（Apple Silicon 與 Intel；安裝包為 universal 二進位）
+- macOS 14.0（Sonoma）以上（Apple Silicon 與 Intel；安裝包為 universal 二進位）
 - 嘸蝦米 CIN 字表（`liu.cin`，使用者自行取得）
 - 原始碼安裝另需 Xcode Command Line Tools（DMG 安裝不需要）
+
+| 系統 | 輸入法本體 | AFM 停頓補全 |
+|---|---|---|
+| macOS 26 以上（Tahoe／27） | ✅ | ✅（Apple Foundation Models 本機模型） |
+| macOS 15（Sequoia）／14（Sonoma） | ✅ 可裝可打字 | ❌ 無 AFM（框架需 macOS 26.0+） |
+| macOS 13 及更舊 | ❌ 不支援 | ❌ |
+
+- **AFM** = Apple Foundation Models：蘋果內建於 macOS 26+ 的本機小語言模型。「AFM 停頓補全」即打字停頓、組字已空時呼叫它依最近語境（最多 64 字，僅記憶體）續寫或建議下一句；本機離線、不需 API key，設定 → 聯想開啟才生效（預設關）。舊系統（<26）無此框架，AFM 不生效但打字不受影響；需要 AI 續寫可到設定 → AI 自行載入 API key（OpenAI 相容端點，key 存鑰匙圈、不落檔）或 CLI／Hermes 本機 agent。
+- 舊版蝦米（官方版）不相容：Yabomish 自己匯入 `liu.cin`、用自己的設定程式與資料目錄，不讀取舊版設定。
 
 ## 安裝
 
