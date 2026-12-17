@@ -27,7 +27,7 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 
 ### 新增
 
-- **AFM 英文續寫 opt-in（預設關）**：聯想頁「AFM 英文續寫」開啟後，英數模式停頓且組字已空時系統小模型改以英文 instructions 續寫（詞界 40 字截斷、變體提示雙語）；詞中不搶英文聯想候選窗。英文送字經 `recordExternalCommitForAFM` 補記帳（含詞界空白），混打中英後 AFM 語境不再缺字；高熵混串觸發安全護欄拒答時以純 ASCII 尾段重試一次，模型 meta 回應（拒答/自我介紹）過濾不進候選。需 macOS 26 以上；MINIMAL（nano）不含
+- **AFM 英文續寫（需手動開啟，預設關）**：聯想頁「AFM 英文續寫」開啟後，英數模式停頓且組字已空時系統小模型改以英文指示續寫（詞界 40 字截斷、變體提示雙語）；詞中不搶英文聯想候選窗。英文送字經 `recordExternalCommitForAFM` 補記帳（含詞界空白），混打中英後 AFM 語境不再缺字；高熵混串觸發安全護欄拒答時以純 ASCII 尾段重試一次，模型 meta 回應（拒答/自我介紹）過濾不進候選。需 macOS 26 以上；MINIMAL（nano）不含
 - **中英分色（候選窗頁「英文候選」）**：英文聯想與英文 AFM 續寫樣式可獨立覆寫（字色／字體／固定窗透明度），「中英樣式一致」鎖定時全跟中文；逐項漸進覆寫，空值沿用中文設定。選鍵改取候選同色降 alpha 0.55（次要色），選鍵與候選內容間空一格
 - **nano 設定程式隨包出貨**：`release.sh nano` 同步建置 MINIMAL prefs wrapper 並內嵌安裝器，安裝後複製至 `~/Applications/YabomishNanoPrefs.app`（使用者層、免 sudo），修「DMG 版 nano 選單有偏好設定入口但點擊找不到程式」
 - **`release.sh` build-only 模式（`NO_DMG=1`）**：建置＋簽署安裝器後以 `ditto` 打 zip（保留簽章），跳過 DMG/pkg/公證；beta 內部散佈用，正式版仍走 DMG 流程
