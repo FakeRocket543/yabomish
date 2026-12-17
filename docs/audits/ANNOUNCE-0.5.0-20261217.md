@@ -1,6 +1,6 @@
 # Yabomish 0.5.0 正式版開放中
 
-macOS 嘸蝦米輸入法 Yabomish 推出 0.5.0 正式版，歡迎大家多多使用——大號、中號、小號，通通都有。（0.5.0-beta.1 先行以 zip 內部驗證，本正式版改 DMG＋公證流程。）
+macOS 嘸蝦米輸入法 Yabomish 推出 0.5.0 正式版，歡迎大家多多使用——大號（full 完整版）、中號（lite 精簡版）、小號（nano 極簡版），通通都有。（0.5.0-beta.1 先用壓縮檔在內部測過，正式版改安裝映像檔 DMG 並通過蘋果公證。）
 
 ## 這波大特色
 
@@ -16,7 +16,7 @@ macOS 嘸蝦米輸入法 Yabomish 推出 0.5.0 正式版，歡迎大家多多使
 
 ### 3. 左右手拇指建議
 
-組字時候選窗底部角落顯示色點，告訴你這次該按哪側拇指按 Space：右手打完 → 左下（左手色），左手打完 → 右下（右手色）。左右手顏色、透明度、大小皆可自訂，底部留條帶不蓋候選字。
+組字時候選窗底部角落顯示色點，告訴你這次該按哪側拇指按空白鍵：用右手打完字，色點出現在左下角（提醒你換左手拇指）；用左手打完，色點出現在右下角。左右手的顏色、透明度、大小都可以自訂，底部會留一條空間，不會蓋住候選字。
 
 ### 4. nano 版重構：極簡離線版與正式版並存
 
@@ -26,12 +26,12 @@ macOS 嘸蝦米輸入法 Yabomish 推出 0.5.0 正式版，歡迎大家多多使
 
 | 版本 | 是什麼 | 首次下載 |
 |---|---|---|
-| full | 完整語料（萌典／維基／新聞＋28 專業詞典＋成語） | 約 100MB |
-| lite | 基礎語料 | 約 15MB |
-| nano | 極簡離線、無網路（設定程式隨包） | 無 |
+| full | 完整版：語料最齊全（萌典、維基、新聞與各領域專業詞典） | 約 100MB |
+| lite | 精簡版：基礎語料，夠用日常 | 約 15MB |
+| nano | 極簡版：離線使用，不連網（設定程式隨包附上） | 不用下載 |
 
-- GitHub Release（DMG 三包，公證 staple）：https://github.com/FakeRocket543/yabomish/releases/tag/v0.5.0
-- beta.1 亦保留（zip，未公證，下載後右鍵「打開」）：https://github.com/FakeRocket543/yabomish/releases/tag/v0.5.0-beta.1
+- GitHub Release（DMG 三包，已通過蘋果公證）：https://github.com/FakeRocket543/yabomish/releases/tag/v0.5.0
+- beta.1 亦保留（壓縮檔，未經公證，下載後請右鍵點「打開」）：https://github.com/FakeRocket543/yabomish/releases/tag/v0.5.0-beta.1
 
 ## AFM 是什麼？
 
@@ -53,4 +53,4 @@ AFM = Apple Foundation Models，蘋果內建在 macOS 26 以上（Tahoe）的本
 - AFM 英文續寫／中英分色僅 dev 實測，自動化測試未覆蓋，歡迎回報實測結果
 - 需 macOS 14 以上（AFM 需 macOS 26 以上）
 
-歡迎多多使用，大小號通通測試，回報問題請附 macOS 版本與操作步驟。
+歡迎多多使用，大中小號通通試試看。回報問題請附上你的 macOS 版本和操作步驟。
