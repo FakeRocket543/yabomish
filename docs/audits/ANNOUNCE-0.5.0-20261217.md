@@ -45,7 +45,7 @@ AFM = Apple Foundation Models，蘋果內建在 macOS 26 以上（Tahoe）的本
 | macOS 15（Sequoia）／14（Sonoma） | ✅ 可裝可打字 | ❌ 無 AFM（框架不存在） |
 | macOS 13 及更舊 | ❌ 不支援 | ❌ |
 
-- 舊版蝦米（官方版本）不相容：Yabomish 自己匯入 `liu.cin` 字表、用自己的設定程式與資料目錄，不讀舊版設定。
+- 舊版 macOS（13 及更舊）不相容，無法安裝；macOS 26 以下沒有自動續寫（那顆模型是 26 才有），但打字、查碼、繁簡轉換都正常。
 - 舊系統想要 AI 續寫？可到設定 → AI 自行載入 API key（OpenAI 相容端點，key 存鑰匙圈）或 CLI／Hermes 本機 agent，效果類似，只是後端自備。
 
 ## 已知限制
