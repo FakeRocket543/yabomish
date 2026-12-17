@@ -22,7 +22,7 @@ order: 10
    xcode-select --install
    ```
 2. macOS 版本為 **14.0（Sonoma）** 以上
-3. 使用 **Apple Silicon**（M1/M2/M3/M4）Mac
+3. 處理器為 Apple Silicon 或 Intel 皆可（universal 二進位）
 
 ---
 
@@ -36,7 +36,7 @@ order: 10
 
 ### Q：聯想建議太多／太少？
 
-前往設定程式 → **聯想** 分頁：
+前往設定程式 → **一般詞庫**（專業詞典為 **專業詞庫**）分頁：
 
 - 調整各詞庫的開關（逐一啟用或停用）
 - 拖拉調整詞庫優先順序

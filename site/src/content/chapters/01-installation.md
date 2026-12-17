@@ -11,10 +11,10 @@ order: 1
 | 項目 | 需求 |
 |------|------|
 | 作業系統 | macOS 14.0 Sonoma 或以上 |
-| 處理器 | Apple Silicon（M1 / M2 / M3 / M4） |
+| 處理器 | Universal（Apple Silicon 或 Intel） |
 | 字表 | 嘸蝦米 CIN 字表（`liu.cin`，使用者自行取得） |
 
-> **注意**：Yabomish 目前僅支援 Apple Silicon。採用 DMG 安裝包（方式一）不需要任何開發工具；
+> **注意**：安裝包為 universal 二進位（Apple Silicon 與 Intel 皆可）。採用 DMG 安裝包（方式一）不需要任何開發工具；
 > 使用原始碼安裝（方式二）需先安裝 Xcode Command Line Tools：
 >
 > ```bash
@@ -37,7 +37,7 @@ order: 1
 
 流程：雙擊「安裝 Yabomish.app」（nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝輸入法與設定程式、重啟輸入法，並**自動開啟系統設定的輸入方式列表**（直接按 + 加入 Yabomish）。安裝訊息依系統語言顯示繁中／簡中／英文。nano 的設定程式安裝在使用者層 `~/Applications/YabomishNanoPrefs.app`（免 sudo）。
 
-語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。lite 與 full 的安裝包本身不含 corpus 語料包；差異有二：安裝後下載的語料等級（lite 約 15MB／full 約 100MB），以及 full 包內另含專業詞典 `terms_*.bin`（lite 無）。
+語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。lite 與 full 的安裝包本身都不含語料；差異只在安裝器寫入的 `corpusVariant`：lite 首次下載約 15MB 基礎語料，full 下載約 100MB 全量語料（含 28 專業詞典）。
 
 > **0.5.0-beta.1 說明**：此版以 zip（build-only、未公證）內部散佈，下載後需右鍵「打開」通過 Gatekeeper；正式版走 DMG＋公證流程。nano 另有原始碼變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，隨包附 nano 設定程式），與極簡安裝同旗標、不同身分。
 
@@ -73,8 +73,7 @@ cd yabomish
 1. **編譯**輸入法本體（`YabomishIM.app`）與設定程式（`YabomishPrefs.app`）
 2. 將 `YabomishIM.app` 安裝到 `/Library/Input Methods/`
 3. 將 `YabomishPrefs.app` 安裝到 `/Applications/`
-4. 自動套用既有的**蝦頭方向**與**狀態列名稱**偏好（可在 YabomishPrefs → 外觀調整）
-5. 部署使用者層資源（`commands.json` 範例、擴充表目錄）
+4. 部署使用者層資源（`commands.json` 範例、擴充表目錄）
 
 安裝完成後，終端機會提示下一步操作。
 

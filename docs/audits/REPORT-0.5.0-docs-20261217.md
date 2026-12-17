@@ -48,5 +48,4 @@
 ### 第二輪（子代理重啟，已交付兩路）
 - ScoutFactFresh 事實表已交付（字級 10–30／右鍵 14–48／透明度 30–100%／拇指預設／stable 13 頁 nano 9 頁／`englishStyleLinked` 鍵名）。
 - RevDocsFresh1 已交付 5 項，全部屬實並已修（commit `9882f77`）：README min prefs 描述糾正（min 仍裝 MINIMAL prefs、跳過的是語料下載）、保留前綴四處補 `afm`、usage 主選單字樣改「編譯 + 安裝」、README 示例檔名補 beta 後綴、freq.json 表下註。
-- RevSiteFresh 逾 40 分鐘未交付；主查自審補抓三處同類問題並已修（commit `e455ac6`）：ch07 保留前綴補 `afm`、ch08 詞庫頁「兩欄 chip 佈局」改分組列式（DomainRow 無 LazyVGrid）。
-- RevSiteFresh 遲到回報若有新問題，另開補修。
+- RevSiteFresh 已交付 6 項（錯誤 5／過時 1），全部屬實並已修：① ch01「full 另含 terms_*.bin」改回 corpusVariant 差異（main 流程一律 `build_im dl`，`release.sh:753`）；② ch05/ch10 詞庫頁歸屬改一般/專業詞庫頁；③ ch08 關於頁補同步資料夾設定段；④ 處理器改 Universal（`swiftc_universal` arm64+x86_64）；⑤ `,,VT/VS` 改簡↔繁轉換（`InputEngine.swift:743-753`）；⑥ 刪除不存在的蝦頭方向步驟項。主查自審另補 ch07 保留前綴 `afm` 與 ch08 列式佈局（commit `e455ac6`）。
