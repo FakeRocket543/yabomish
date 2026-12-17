@@ -27,19 +27,19 @@ order: 1
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [GitHub Releases](https://github.com/FakeRocket543/yabomish/releases) 下載安裝包（各約 3.1MB），雙擊打開：
+從 [GitHub Releases](https://github.com/FakeRocket543/yabomish/releases) 下載安裝包（檔名帶版號），雙擊安裝器後依提示以管理員授權安裝：
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|
-| **Yabomish-0.4.3-lite.dmg** | 輸入法＋設定程式（聯想語料首次啟動自 GitHub 下載） | 約 15MB |
-| **Yabomish-0.4.3-full.dmg** | 同上＋全量語料與 28 部專業詞典 | 約 100MB |
-| **Yabomish-<V>-nano.dmg** | 輸入法 only（-DMINIMAL 變體：無聯想、無設定程式，描線圖示） | 無下載 |
+| **Yabomish-\<版號\>-lite.dmg** | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋基礎聯想 | 約 15MB |
+| **Yabomish-\<版號\>-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
+| **Yabomish-\<版號\>-nano.dmg** | 輸入法＋nano 專用設定程式（`-DMINIMAL` 變體：無聯想，描線版圖示） | 無下載 |
 
-流程：雙擊「安裝 Yabomish.app」→ 管理員授權 → 自動安裝輸入法與設定程式、重啟輸入法，並**自動開啟系統設定的輸入方式列表**（直接按 + 加入 Yabomish）。安裝訊息依系統語言顯示繁中／簡中／英文。
+流程：雙擊「安裝 Yabomish.app」（nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝輸入法與設定程式、重啟輸入法，並**自動開啟系統設定的輸入方式列表**（直接按 + 加入 Yabomish）。安裝訊息依系統語言顯示繁中／簡中／英文。nano 的設定程式安裝在使用者層 `~/Applications/YabomishNanoPrefs.app`（免 sudo）。
 
-語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。
+語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。lite 與 full 的安裝包本身不含語料，差異只在安裝後下載的語料等級。
 
-另有 nano 變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，有 DMG 發佈），與極簡安裝同旗標、不同身分。
+> **0.5.0-beta.1 說明**：此版以 zip（build-only、未公證）內部散佈，下載後需右鍵「打開」通過 Gatekeeper；正式版走 DMG＋公證流程。nano 另有原始碼變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，隨包附 nano 設定程式），與極簡安裝同旗標、不同身分。
 
 ### 方式二：原始碼安裝（開發者）
 

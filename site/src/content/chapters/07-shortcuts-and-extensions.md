@@ -100,7 +100,7 @@ xstr	⭐
 
 ## 7.3 多台 Mac 共用資料（進階）
 
-設定程式中的「同步資料夾」UI 已移除；如需在多台 Mac 之間共用資料，進階使用者可直接以 `defaults write` 設定 `syncFolder` 偏好（指向 iCloud Drive 等同步目錄），同步範圍為：
+設定程式「關於」頁底部有同步資料夾選擇器；如需在多台 Mac 之間共用資料，也可直接以 `defaults write` 設定 `syncFolder` 偏好（指向 iCloud Drive 等同步目錄），同步範圍為：
 
 | 項目 | 說明 |
 |------|------|

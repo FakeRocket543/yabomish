@@ -6,7 +6,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ## 需求
 
-- macOS 14.0+（Apple Silicon）
+- macOS 14.0+（Apple Silicon 與 Intel；安裝包為 universal 二進位）
 - 嘸蝦米 CIN 字表（`liu.cin`，使用者自行取得）
 - 原始碼安裝另需 Xcode Command Line Tools（DMG 安裝不需要）
 
@@ -14,17 +14,17 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（各約 4.3MB）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.0-lite.dmg`）：
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|
-| **Yabomish-lite.dmg** | 輸入法＋設定程式＋基礎聯想（萌典／維基／新聞、成語、兩岸用詞） | 約 15MB |
-| **Yabomish-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
-| **Yabomish-nano.dmg** | 輸入法 only（同一 codebase 的 -DMINIMAL 變體：無聯想、無設定程式，描線版圖示） | 無下載 |
+| **Yabomish-\<版號\>-lite.dmg** | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋基礎聯想（萌典／維基／新聞、成語、兩岸用詞） | 約 15MB |
+| **Yabomish-\<版號\>-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
+| **Yabomish-\<版號\>-nano.dmg** | 輸入法＋nano 專用設定程式（同一 codebase 的 `-DMINIMAL` 變體：無聯想，描線版圖示） | 無下載 |
 
-雙擊「安裝 Yabomish.app」→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料在首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。
+雙擊安裝器（lite／full 為「安裝 Yabomish.app」、nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料在首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。
 
-**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。nano 是同一 codebase 的 `-DMINIMAL` 編譯變體＋身分替換，版號隨 stable；字表在裝置端編譯為 `.bin`，與 stable 同鏈。首次打字會引導匯入 `liu.cin`，之後可從輸入法選單「匯入字表⋯」更換、「輸出簡體中文」切換出簡體輸出、「自動送字」切換滿碼自動送字。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。
+**nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。nano 是同一 codebase 的 `-DMINIMAL` 編譯變體＋身分替換，版號隨 stable；字表在裝置端編譯為 `.bin`，與 stable 同鏈。nano 設定程式隨包出貨，安裝至 `~/Applications/YabomishNanoPrefs.app`（使用者層、免 sudo；也可由輸入法選單「偏好設定⋯」或 `,,P` 開啟）。首次打字會引導匯入 `liu.cin`，之後可從輸入法選單「匯入字表⋯」更換、「輸出簡體中文」切換出簡體輸出、「自動送字」切換滿碼自動送字；灰階提示列「右鍵點候選窗:字級·位置調整」提醒候選窗右鍵選單。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。
 
 ### 方式二：原始碼安裝（開發者）
 
@@ -39,9 +39,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 完整安裝 | 含聯想語料（28 專業詞典 + bigram/trigram + 詞庫） | ~98MB |
 | 精簡安裝 | 無專業詞典，仍有成語、用語、兩岸用詞聯想 | ~18MB |
 | 極簡安裝 | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
-| nano（`./yabomish.sh build nano`） | 同一 codebase 的 -DMINIMAL 變體（獨立身分、無設定程式；安裝 `YABOMISH_NANO=1 ./yabomish.sh install`；打包 `./tools/release.sh nano`） | ~2MB |
+| nano（`./yabomish.sh build nano`） | 同一 codebase 的 -DMINIMAL 變體（獨立身分、隨包附 MINIMAL 設定程式至 `~/Applications/YabomishNanoPrefs.app`；安裝 `YABOMISH_NANO=1 ./yabomish.sh install`；打包 `./tools/release.sh nano`，beta 可 `NO_DMG=1` 只出 zip） | ~2MB |
 
-> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換與是否隨 Release 發佈。
+> 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換、是否隨 Release 發佈，及 nano 另有 MINIMAL 設定程式（極簡安裝沒有）。
 
 安裝過程會：
 1. 編譯輸入法（YabomishIM.app）和設定程式（YabomishPrefs.app）
@@ -81,7 +81,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 ## 已知限制
 
-- （無 — 原 macOS 27 menubar 佔位圖示問題已修：根因為 TIFF @2x 幀未標 144dpi，詳 CHANGELOG 0.4.1）
+- **AFM 英文續寫／中英分色（0.5.0-beta.1）** — 僅 dev 實測、無自動化測試覆蓋；語境尾端為全大寫／數字／重音字時的語言判定待驗。中文模式標點/數字直送不記入 AFM 語境（刻意），純中文語境觸發護欄時靜默丟棄
+- （原 macOS 27 menubar 佔位圖示問題已修：根因為 TIFF @2x 幀未標 144dpi，詳 CHANGELOG 0.4.1）
 
 ## 特色
 
@@ -92,12 +93,12 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **模糊匹配** — 鄰鍵容錯，打錯一碼也能找到候選字
 - **中英切換鍵可配置** — Shift（預設）／Caps Lock／兩者皆可／關閉；選 ⇪ 時系統大寫鎖定自動壓回不殘留
 - **右上角圖示隨模式切換** — menu bar 中文（炸蝦，fn 切換器全彩）／英文（A 徽章）即時反映，輸入法選單可直接點選「英文」mode
-- **英文聯想輸入** — 英文模式下依英文字典即時補全候選（設定 → 英數 可關閉），個人詞庫隨使用學習
+- **英文聯想輸入** — 英文模式下依英文字典即時補全候選（設定 → 英數 可關閉，自訂詞可管理），個人詞庫隨使用學習；AFM 英文續寫（opt-in，預設關，見聯想輸入）與英文候選中英分色（設定 → 候選窗「英文候選」）
 
 ### 選字窗
 - **游標跟隨模式** — 毛玻璃垂直列表，跟隨輸入游標（可切換橫向排列）
-- **固定位置模式** — 水平列，可拖曳、右鍵調整對齊/透明度（只淡背景層，文字保持不透明）
-- **字體／字色／描邊自訂** — 候選窗與模式提示共用：系統／圓體／明體／黑體、文字色、字幕式描邊（設定 → 候選窗）
+- **固定位置模式** — 水平列，可拖曳；**候選窗右鍵**（游標／固定兩模式皆可，觸控板可用 Control+點擊）調整對齊、透明度（只淡背景層，文字保持不透明）、字體大小（14–48pt，依模式寫入）與固定↔跟隨切換。左鍵＝選字（固定模式按住可拖曳），右鍵＝調整顯示與模式
+- **字體／字色／描邊自訂** — 候選窗與模式提示共用：系統／圓體／明體／黑體／楷體、文字色、字幕式描邊（設定 → 候選窗）；英文候選可獨立覆寫字色／字體／固定窗透明度（「中英樣式一致」鎖定時全跟中文）；選鍵取候選同色降 alpha 0.55，且與候選內容空一格
 - **視覺效果等級** — 「完整」在 macOS 26+ 啟用 Liquid Glass；「無」改純色不透明底（設定 → 介面）
 - **多螢幕支援** — 自動偵測所在螢幕，GPU 終端無效座標時 fallback 固定模式
 - **全螢幕 App 相容** — tmux/Ghostty 中正常顯示
@@ -128,6 +129,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,PIN` | 固定同碼字排序 |
 | `,,UNPINx` | 解除碼 x 的固定排序 |
 | `,,C` | 顯示當前模式 |
+| `,,B` | 切回上一個 app |
+| `,,F` | 切回下一個 app |
 | `,,P` | 打開設定程式 |
 | `,,SG` | 聯想開關 |
 | `,,Xxx` | 語境切換（預設：df/tw/ch/tc） |
@@ -155,7 +158,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - 晶晶體（台式中英夾雜）為獨立聯想池
 - Emoji 聯想（依前一字自動建議；卡片可調排序或關閉）
 - 虛詞結尾自動停止聯想
-- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取。需 macOS 26 以上；MINIMAL 變體（極簡安裝與 nano）不含。未開啟時零行為變化
+- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依最近語境（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取。**AFM 英文續寫**（預設關）：英數模式預設不觸發，開啟後停頓且組字已空時改以英文 instructions 續寫（40 字內詞界截斷），詞中不搶英文聯想候選窗；英文送字補記帳使混打語境完整。密碼/安全欄位永不觸發、顯示或快取。需 macOS 26 以上；MINIMAL 變體（極簡安裝與 nano）不含。未開啟時零行為變化
 
 ### 智慧排序
 - **Unigram** — 字頻學習（SQLite，每 500 次自動 decay）
@@ -198,15 +201,15 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 獨立 GUI 設定 App，採 macOS 系統設定式側邊欄（支援搜尋設定項目）：
 
-- **輸入** — 選字窗模式（含 demo 預覽）、聯想輸入、聯想預先反白（預設關）、Shift＋數字鍵輸出、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
+- **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、密碼欄位放行選項
-- **英數** — 英文模式聯想輸入開關與行為
-- **聯想** — 語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、候選數（1–3）、停頓秒數（0.6／1.2／2.0）
+- **英數** — 英文模式聯想輸入開關與行為、自訂詞管理
+- **聯想** — 聯想輸入、聯想預先反白（預設關）、語境切換器、用詞習慣、層序拖拉（含 Emoji 聯想卡，可關閉）、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.6／1.2／2.0）；nano 設定程式無聯想／一般詞庫／專業詞庫三頁（MINIMAL 分頁排除）
 - **一般詞庫／專業詞庫** — 詞庫啟用與排序、28 專業詞典分類管理
 - **快捷碼**：空碼綁定自訂文字／指令，固定 4 碼；新增與匯入時自動檢查碼長度、字表、一鍵指令與其他指令的衝突
-- **候選窗** — 字體（系統／圓體／明體／黑體）、字色、描邊與描邊色（與模式提示共用）、游標模式顯示選項
+- **候選窗** — 選字窗位置（含 demo 預覽）、字型大小（游標／固定各一家）、字體（系統／圓體／明體／黑體／楷體）、字色、描邊與描邊色（與模式提示共用）、固定窗背景（透明度／對齊／垂直偏移）、英文候選（中英樣式一致鎖定與逐項覆寫）、橫向候選、高對比、拇指提示
 - **模式提示** — 中央 HUD 字級與透明度
-- **介面** — 介面外觀三態（自動/淺色/深色）、視覺效果等級（Liquid Glass 完整／無）、高對比模式、Debug 模式
+- **介面** — 介面外觀三態（自動/淺色/深色）、視覺效果等級（Liquid Glass 完整／無）、除錯記錄開關
 - **說明／關於** — 使用方法、快捷鍵速查、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名）、版本號
 - **AI**：一鍵指令（觸發碼、名稱、樣板、AI 來源）、預設 API 連線、已存端點、設定精靈、設定包匯入匯出。設定程式把 API key 存在 macOS 鑰匙圈，不寫入 ai-endpoints.json。觸發碼與空碼規則見 [docs/usage.md](docs/usage.md)
 
@@ -266,6 +269,11 @@ cd yabomish && ./yabomish.sh
 | `tables/` | 擴充表資料夾 |
 | `tables/user_shortcuts.txt` | 使用者自訂快捷碼 |
 | `commands.json` | 自訂 `,,` 指令設定檔 |
+| `ai-endpoints.json` | 已存 AI 端點（API key 存鑰匙圈，不落檔） |
+| `user_english_dict.json` | 英文自訂詞 |
+| `user_snippets.json` | 使用者 snippets |
+| `contexts/` | 語境切換 profile |
+| `freq.json` | 字頻同步（iCloud） |
 | `debug.log` | Debug 日誌（開啟時） |
 
 ## 資料來源
@@ -335,17 +343,18 @@ YabomishIM/Sources/
 
 YabomishPrefs/Sources/             # 獨立設定程式（SwiftUI）
 ├── main.swift
-├── ContentView.swift              # TabView（輸入/聯想與詞庫/快捷碼/外觀/關於）
+├── ContentView.swift              # 側邊欄 13 頁（MINIMAL 排除聯想/詞庫/專業詞庫/AI）
 ├── PrefsStore.swift               # @Observable UserDefaults 包裝
-├── InputTab.swift                 # 用詞習慣、選字窗、輸入功能開關
-├── SuggestionTab.swift            # 聯想層順序、詞級語料、詞庫管理
+├── InputTab.swift                 # 匯入字表、自動送字、輸入功能開關
+├── SuggestionTab.swift            # 聯想開關、AFM、層序、語境（#if !MINIMAL）
 ├── ShortcutTab.swift              # 空碼快捷碼綁定、匯入匯出
-├── AppearanceTab.swift            # 字型、透明度、高對比、蝦頭方向、Debug
+├── CandidateTab.swift             # 選字窗位置/字型/英文候選/拇指提示
+├── InterfaceTab.swift             # 外觀三態、視覺效果、除錯記錄
+├── DomainsTab.swift               # 一般/專業詞庫管理（#if !MINIMAL）
 ├── HelpTab.swift                  # 使用方法＋快捷鍵速查＋語料授權
 ├── WelcomeView.swift              # 首次使用引導
 ├── Typo.swift                     # 設計 token（字型、色彩、SectionDivider）
 ├── PinnedOrderSection.swift       # 固定同碼字排序 UI
-├── DomainCardView.swift           # 詞庫卡片元件
 └── DomainData.swift               # 詞庫定義（12 一般 + 28 專業）
 
 tools/                             # 知識挖掘 Pipeline
