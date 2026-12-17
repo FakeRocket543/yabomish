@@ -47,6 +47,8 @@ Yabomish 提供兩種選字窗模式——**游標跟隨**與**固定位置**，
 
 ![游標跟隨選字窗：組字中顯示候選字與右下拇指提示色點](/yabomish/images/candidate-cursor-thumb.png)
 
+![固定位置模式候選窗右鍵選單](/yabomish/images/candidate-rightclick-fixed.png)
+
 ## 3.3 翻頁與選字
 
 每頁顯示最多 **9 個候選字**，候選字旁以半形數字鍵 `1`–`9` 標示、按對應數字鍵送字。

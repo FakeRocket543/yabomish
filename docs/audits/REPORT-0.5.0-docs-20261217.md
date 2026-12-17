@@ -30,7 +30,7 @@
 ## 截圖限制（誠實揭露）
 
 - 候選窗實圖為真實截圖（dev 版 `0.5.0-beta.1-dev`、NanoE2E harness）。
-- **右鍵選單合成圖未取得**：CGEvent 合成右鍵（warp/post/postToPid 三種）皆無法穩定投遞至 IMK 候選窗面板——改以表格完整描述，未造假圖。真人補拍列待辦。
+- **右鍵選單合成圖未取得**：CGEvent 合成右鍵（warp/post/postToPid 三種）皆無法穩定投遞至 IMK 候選窗面板——後由使用者提供真實截圖（固定模式右鍵選單）補齊，存 `candidate-rightclick-fixed.png` 並已嵌入 ch03 與 usage。
 - nano 輸入法選單、AFM 設定區段截圖未補（選單列合成點擊同樣不穩）；文字說明已齊全。
 
 ## 待辦（第二段正式版前）
