@@ -118,6 +118,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if !flag {
             if let w = window {
                 // 視窗還活著（isReleasedWhenClosed=false）— 直接重用
+                // 黃鈕最小化:makeKeyAndOrderFront 不會 deminiaturize,
+                // 使用者只看到 app 活化、看不到窗——「打開了沒反應」假象
+                if w.isMiniaturized { w.deminiaturize(nil) }
+                // 螢幕配置變過（拔外接螢幕）:窗 frame 可能全落在螢幕外,
+                // 同樣「存在但看不到」——不與任何螢幕相交就拉回主螢幕中央
+                let onAnyScreen = NSScreen.screens.contains { $0.visibleFrame.intersects(w.frame) }
+                if !onAnyScreen { w.center() }
                 w.makeKeyAndOrderFront(nil)
             } else {
                 createWindow()

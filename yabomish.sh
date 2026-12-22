@@ -378,8 +378,13 @@ install_prefs() {
         # 換檔前先殺運行中的實例:rm -rf 對活體 app 換檔,舊進程成半殘殭屍,
         # 之後 open 去重喚醒的是殭屍而非新 binary——「設定程式打不開/不會動」。
         # 按 -prefsSuite 參數精準匹配,不誤殺 stable prefs(無 suite 參數)。
+        # SIGTERM->死亡確認->逾時升 -9:凍結殭屍不吃 TERM,無確認就 rm 原 bug 復發
         pkill -f "YabomishPrefs -prefsSuite ${NANO_BID}" 2>/dev/null || true
-        sleep 0.3
+        for _k in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -f "YabomishPrefs -prefsSuite ${NANO_BID}" >/dev/null || break
+            sleep 0.1
+        done
+        pkill -9 -f "YabomishPrefs -prefsSuite ${NANO_BID}" 2>/dev/null || true
         rm -rf "$WAPP"
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
@@ -421,7 +426,11 @@ EOF
         local WAPP="$HOME/Applications/${IM_APP_NAME}Prefs.app"
         # 同 nano:換檔前先殺運行中的實例(詳上註)
         pkill -f "YabomishPrefs -prefsSuite ${IM_BUNDLE_ID}" 2>/dev/null || true
-        sleep 0.3
+        for _k in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -f "YabomishPrefs -prefsSuite ${IM_BUNDLE_ID}" >/dev/null || break
+            sleep 0.1
+        done
+        pkill -9 -f "YabomishPrefs -prefsSuite ${IM_BUNDLE_ID}" 2>/dev/null || true
         rm -rf "$WAPP"
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
