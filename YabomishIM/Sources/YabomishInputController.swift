@@ -560,10 +560,6 @@ class YabomishInputController: IMKInputController {
     /// 錯的畫面上；收編期間於 engineDidShowToast 靜音。
     private var isDeactivating = false
 
-    /// 本實例是否已啟用過——首次啟用與切回啟用的模式政策語意不同。
-    /// （stored property 必須在主體,extension 不可放）
-    private var hasActivatedOnce = false
-
     /// 啟用窗口：activateServer 起 0.5s 內的 inputMode 交付視為系統狀態交付,
     /// 非使用者選單意圖——setValue 依此分級（詳該處註）。
     private var activationModeWindow = false
@@ -1144,22 +1140,22 @@ extension YabomishInputController {
 
     /// 啟用時依 inputModePolicy 決定目標模式再推送；取代舊版無條件盲推
     /// （fresh controller 引擎初始中文,盲推會在系統交付前洗掉使用者的選單 English 選擇）。
-    /// remember 首次：per-app 記憶 → 系統現行 mode(valueForTag 可讀時) → 回落中文。
-    /// remember 切回：引擎態即記憶（實例留存）,不動。reset 兩檔：任何啟用皆強制。
+    /// remember：per-app 記憶表是唯一事實來源,【每次】啟用都按 bundle-id 重查——
+    /// 不依賴 controller 實例留存（macOS 對實例生命週期無保證：重建/共用皆可能,
+    /// 舊版「引擎態即記憶」在實例未留存時永遠讀不到回程中文記憶,英文持續侵權）。
+    /// 無記憶時：系統現行 mode(valueForTag 可讀時) → 回落中文。reset 兩檔：強制。
     private func resolveInputModeOnActivation(client: NSObjectProtocol & IMKTextInput) {
         let policy = YabomishPrefs.inputModePolicy
         let targetEnglish: Bool
+        activationMemoryHit = false
         switch policy {
         case "resetEnglish":
             targetEnglish = true
         case "resetChinese":
             targetEnglish = false
         default: // remember
-            if hasActivatedOnce {
-                targetEnglish = engine.isEnglishMode
-                activationMemoryHit = true  // 實例留存即記憶命中——切回路徑引擎態優先
-            } else if let bid = client.bundleIdentifier(),
-                      let remembered = YabomishPrefs.rememberedEnglishMode(bundleID: bid) {
+            if let bid = client.bundleIdentifier(),
+               let remembered = YabomishPrefs.rememberedEnglishMode(bundleID: bid) {
                 targetEnglish = remembered
                 activationMemoryHit = true
                 DebugLog.log("YabomishIM: 模式記憶命中 \(bid) english=\(remembered)")
@@ -1169,7 +1165,6 @@ extension YabomishInputController {
                 targetEnglish = false
             }
         }
-        hasActivatedOnce = true
         if engine.isEnglishMode != targetEnglish {
             engine.setEnglishMode(targetEnglish)
         }
