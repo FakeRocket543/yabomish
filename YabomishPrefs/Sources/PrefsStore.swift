@@ -316,6 +316,11 @@ import Foundation
         get { access(keyPath: \.englishToggleKey); return ud.string(forKey: "englishToggleKey") ?? "shift" }
         set { withMutation(keyPath: \.englishToggleKey) { ud.set(newValue, forKey: "englishToggleKey") }; postChange() }
     }
+    /// 輸入模式策略："remember"（預設）/ "resetChinese" / "resetEnglish"
+    var inputModePolicy: String {
+        get { access(keyPath: \.inputModePolicy); return ud.string(forKey: "inputModePolicy") ?? "remember" }
+        set { withMutation(keyPath: \.inputModePolicy) { ud.set(newValue, forKey: "inputModePolicy") }; postChange() }
+    }
 
     /// 英文聯想（預設開）：英文模式下字母組成標記字串、候選窗顯示單字補全。
     var englishSuggest: Bool {

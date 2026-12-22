@@ -327,6 +327,19 @@ features:
       englishToggleKey(controller:1031-1043)/shiftDigitOutput(:657-664)
       defaults 鍵,兩變體皆活。「nano 鍵位寫死」舊註不實。
 
+  input-mode-policy:
+    name: 啟用時輸入模式政策(三檔+per-app記憶)
+    compile_unit: [YabomishInputController.swift, Prefs.swift]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [inputModePolicy, appModeMemory]
+    notes: >
+      2026-12-22 新增:remember(預設)/resetChinese/resetEnglish 三檔;
+      記憶持久化 per bundle-id(appModeMemory dict,跨重開),僅使用者明示
+      切換(shift/選單)寫入。啟用時不再盲推:先依政策解析目標再推送,
+      修復 fresh controller 洗掉選單 English 選擇的競態(D1)。
+
   comma-commands:
     name: 逗碼外部指令(commands.json 三平台契約)
     compile_unit: [Shared/CommaCommandRunner.swift, Shared/AIConfigValidation.swift, Shared/CommaCommandHelp.swift, AppDelegate.swift]

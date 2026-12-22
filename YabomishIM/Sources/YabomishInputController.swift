@@ -424,7 +424,7 @@ class YabomishInputController: IMKInputController {
         let targetLayout = "com.apple.keylayout.ABC"
         if let client = sender as? (NSObjectProtocol & IMKTextInput) {
             client.overrideKeyboard(withKeyboardNamed: targetLayout)
-            applyInputModeIcon(client: client)
+            resolveInputModeOnActivation(client: client)
             // 啟用當下呼叫 overrideKeyboard 經常被 IMK 忽略（尤其 Globe/Fn 切過來）；
             // 延遲重送一次，確保鍵盤佈局真的換成 ABC 而非沿用前一個來源（如 AZERTY）。
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak client] in
@@ -521,6 +521,10 @@ class YabomishInputController: IMKInputController {
             if let modeID = value as? String {
                 resetEnglishSuggest(client: sender as? (NSObjectProtocol & IMKTextInput))
                 engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
+                if let client = sender as? (NSObjectProtocol & IMKTextInput),
+                   let bid = client.bundleIdentifier() {
+                    YabomishPrefs.recordEnglishMode(bundleID: bid, english: modeID == Self.inputModeIDEnglish)
+                }
             }
         }
         super.setValue(value, forTag: tag, client: sender)
@@ -530,6 +534,10 @@ class YabomishInputController: IMKInputController {
     /// engineDidShowToast，而此時 IM 已停用、焦點常已移到新 app，toast 會彈在
     /// 錯的畫面上；收編期間於 engineDidShowToast 靜音。
     private var isDeactivating = false
+
+    /// 本實例是否已啟用過——首次啟用與切回啟用的模式政策語意不同。
+    /// （stored property 必須在主體,extension 不可放）
+    private var hasActivatedOnce = false
 
     override func deactivateServer(_ sender: Any!) {
         isDeactivating = true
@@ -1093,7 +1101,53 @@ extension YabomishInputController {
         engine.toggleEnglishMode()
         if let client = engineClient ?? client() {
             applyInputModeIcon(client: client)
+            if let bid = client.bundleIdentifier() {
+                YabomishPrefs.recordEnglishMode(bundleID: bid, english: engine.isEnglishMode)
+            }
         }
+    }
+
+    // MARK: - 啟用時模式解析（inputModePolicy 三檔）
+
+    /// 啟用時依 inputModePolicy 決定目標模式再推送；取代舊版無條件盲推
+    /// （fresh controller 引擎初始中文,盲推會在系統交付前洗掉使用者的選單 English 選擇）。
+    /// remember 首次：per-app 記憶 → 系統現行 mode(valueForTag 可讀時) → 回落中文。
+    /// remember 切回：引擎態即記憶（實例留存）,不動。reset 兩檔：任何啟用皆強制。
+    private func resolveInputModeOnActivation(client: NSObjectProtocol & IMKTextInput) {
+        let policy = YabomishPrefs.inputModePolicy
+        let targetEnglish: Bool
+        switch policy {
+        case "resetEnglish":
+            targetEnglish = true
+        case "resetChinese":
+            targetEnglish = false
+        default: // remember
+            if hasActivatedOnce {
+                targetEnglish = engine.isEnglishMode
+            } else if let bid = client.bundleIdentifier(),
+                      let remembered = YabomishPrefs.rememberedEnglishMode(bundleID: bid) {
+                targetEnglish = remembered
+                DebugLog.log("YabomishIM: 模式記憶命中 \(bid) english=\(remembered)")
+            } else if let systemEnglish = readSystemInputModeEnglish(client: client) {
+                targetEnglish = systemEnglish
+            } else {
+                targetEnglish = false
+            }
+        }
+        hasActivatedOnce = true
+        if engine.isEnglishMode != targetEnglish {
+            engine.setEnglishMode(targetEnglish)
+        }
+        applyInputModeIcon(client: client)
+    }
+
+    /// 讀系統現行 input mode（valueForTag 是 setValue 的對稱讀取器;可讀性未文件化,
+    /// 讀到非預期型別或 nil 一律回 nil 走回落,不影響主線）。
+    private func readSystemInputModeEnglish(client: NSObjectProtocol & IMKTextInput) -> Bool? {
+        guard let modeID = value(forTag: kTextServiceInputModePropertyTag, client: client) as? String else {
+            return nil
+        }
+        return modeID == Self.inputModeIDEnglish
     }
 
     private func handleNewEngineFlagsChanged(_ event: NSEvent) -> Bool {

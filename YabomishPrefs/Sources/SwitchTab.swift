@@ -26,6 +26,21 @@ struct SwitchTab: View {
                           selected: store.englishToggleKey == "none") { store.englishToggleKey = "none" }
             }
 
+            SettingsSection(title: "啟用時的輸入模式",
+                            footnote: "切回 app 或首次進入時該在哪個模式。「記住」會依 app 分別保存你的切換（跨重開機有效）；重置型則每次啟用強制回到指定模式——shift 派、英文優勢 workflow 可選英文。無論哪檔，shift/⇪ 切換照常即時生效。") {
+                ChoiceRow(label: "記住各 app", icon: "memorychip",
+                          desc: "各 app 恢復上次模式（預設）",
+                          selected: store.inputModePolicy == "remember") { store.inputModePolicy = "remember" }
+                InsetDivider()
+                ChoiceRow(label: "一律重置中文", icon: "character.bubble",
+                          desc: "每次啟用回到無蝦米",
+                          selected: store.inputModePolicy == "resetChinese") { store.inputModePolicy = "resetChinese" }
+                InsetDivider()
+                ChoiceRow(label: "一律重置英文", icon: "a.circle",
+                          desc: "每次啟用從英文開始",
+                          selected: store.inputModePolicy == "resetEnglish") { store.inputModePolicy = "resetEnglish" }
+            }
+
             SettingsSection(title: "密碼／安全欄位",
                             footnote: "macOS 安全輸入啟用時（密碼欄、Keychain 對話框等），預設輸入法暫停、按鍵原樣送達——避免組字緩衝、字頻學習、debug 記錄接觸密碼。某些 app 會卡住安全輸入不放，造成整個 app 無法輸入；此時可開啟上方選項強行使用。無論是否開啟，安全期間 debug 記錄與字頻學習一律靜音。") {
                 ToggleRow(label: "密碼欄位照打", icon: "lock.open",
