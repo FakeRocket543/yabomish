@@ -645,7 +645,30 @@ do_build() {
     fetch_corpus "$BUILD_MODE" && build_im "$BUILD_MODE" && build_prefs "$BUILD_MODE"
 }
 
+# 新鮮度檢查：install 只複製不編譯——binary 比源碼舊時大聲警告。
+#（2026-12-22 實災：多輪 install 全裝到舊 binary,改完的碼根本沒進去）
+check_build_freshness() {
+    local warn_hit=0 newest
+    if [ -f "$IM_APP/Contents/MacOS/$IM_APP_NAME" ]; then
+        newest=$(find "$ROOT/YabomishIM/Sources" -name "*.swift" -newer "$IM_APP/Contents/MacOS/$IM_APP_NAME" 2>/dev/null | head -1)
+        if [ -n "$newest" ]; then
+            warn "輸入法 binary 比源碼舊($(basename "$newest") 等已改)--將裝到舊版!"
+            warn_hit=1
+        fi
+    fi
+    if [ -f "$PREFS_APP/Contents/MacOS/YabomishPrefs" ]; then
+        newest=$(find "$PREFS_DIR/Sources" "$ROOT/YabomishIM/Sources/Shared" -name "*.swift" -newer "$PREFS_APP/Contents/MacOS/YabomishPrefs" 2>/dev/null | head -1)
+        if [ -n "$newest" ]; then
+            warn "設定程式 binary 比源碼舊($(basename "$newest") 等已改)--將裝到舊版!"
+            warn_hit=1
+        fi
+    fi
+    [ "$warn_hit" = "1" ] && warn "install 只複製不編譯--先 ./yabomish.sh build 再 install(或選單按 1)"
+    return 0
+}
+
 do_install() {
+    check_build_freshness
     install_im && install_prefs
 }
 
@@ -685,8 +708,7 @@ case "${1:-}" in
         ;;
     install)
         [ $# -eq 1 ] || { usage; exit 2; }
-        install_im
-        install_prefs
+        do_install
         exit 0
         ;;
     rollback)
