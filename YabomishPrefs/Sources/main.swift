@@ -93,11 +93,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         w.center()
         w.makeKeyAndOrderFront(nil)
-        // 設定程式的側邊欄是主導覽，不該被收起——整條 toolbar 移除：
-        // isVisible=false 只藏按鈕、材質還在會蓋住頁首內容；設 nil 才真的消失。
-        // toolbar 由 NavigationSplitView 延遲建立，首輪 layout 後再拔一次。
+        // 手排佈局後已無 NavigationSplitView,系統不再注入 toolbar;
+        // 保留 nil 僅作衛生(無 NSV 時本來就是 nil)。
         w.toolbar = nil
-        DispatchQueue.main.async { w.toolbar = nil }
         window = w
     }
     private func applyAppearance(mode: String, to w: NSWindow) {

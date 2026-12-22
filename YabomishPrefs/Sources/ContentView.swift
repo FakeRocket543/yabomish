@@ -160,11 +160,11 @@ struct ContentView: View {
     }
 
     // 系統設定式格局：側邊欄分頁 + 頂部搜尋 + 右側置中限寬內容（SettingsPage）。
-    // columnVisibility 綁定 .constant(.all)：側邊欄是主導覽不可收起——
-    // macOS 26 把切換鈕塞進 titlebar accessory，.toolbar(removing:) 攔不到；
-    // 常數綁定讓 NSV 根本不產生收起 affordance（按鈕連同材質一起消失）。
+    // 手排 HStack 取代 NavigationSplitView：macOS 26+ 會對 NSV 強制注入
+    // 側欄切換鈕（layer-backed,API 摸不到），而本 App 側欄是主導覽永不收起,
+    // 按鈕注定死亡——棄用 NSV 讓系統無處注入,佈局完全自主。
     private var mainView: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
+        HStack(spacing: 0) {
             VStack(spacing: 0) {
                 // 固定不透明搜尋欄：佔欄頂版面，清單從其下方開始——
                 // 不用 .searchable(.sidebar)：它是浮層，滾動時項目鑽進半透明區域選不到。
@@ -207,11 +207,12 @@ struct ContentView: View {
                 }
                 .listStyle(.sidebar)
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 230)
-        } detail: {
+            .frame(width: 200)
+            .background(.ultraThinMaterial)
+            Divider()
             detailView(for: selection ?? 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar(removing: .sidebarToggle)
         .frame(minWidth: 920, minHeight: 600)
         .onAppear { clampSelection() }
         .onReceive(NotificationCenter.default.publisher(for: .selectPrefsTab)) { note in
