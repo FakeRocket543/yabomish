@@ -1096,18 +1096,19 @@ final class CandidatePanel: NSPanel {
     }
 
     @objc private func menuSetAlignment(_ sender: NSMenuItem) {
-        YabomishPrefs.fixedAlignment = sender.representedObject as! String
+        guard let alignment = sender.representedObject as? String else { return }
+        YabomishPrefs.fixedAlignment = alignment
         if isFixed { repositionFixed() }
     }
 
     @objc private func menuSetAlpha(_ sender: NSMenuItem) {
-        let a = sender.representedObject as! CGFloat
+        guard let a = sender.representedObject as? CGFloat else { return }
         YabomishPrefs.fixedAlpha = a
         backdrop?.alphaValue = a
     }
 
     @objc private func menuSetFontSize(_ sender: NSMenuItem) {
-        let size = sender.representedObject as! CGFloat
+        guard let size = sender.representedObject as? CGFloat else { return }
         // 寫當下模式對應的鍵:cursor 模式讀 fontSize、fixed 讀 fixedFontSize——
         // 原先無條件寫 fixedFontSize,cursor 模式調完整整沒反應(使用者回報鏈)
         if isFixedMode {

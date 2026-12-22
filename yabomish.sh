@@ -264,6 +264,7 @@ build_prefs() {
         "${PLUGIN_FLAGS[@]}" \
         -o "$PREFS_APP/Contents/MacOS/YabomishPrefs" \
         "$PREFS_DIR"/Sources/*.swift \
+        "$IM_SRC/Shared/ContextProfile.swift" \
         "$IM_SRC/Shared/UserEnglishDict.swift" \
         "${AI_SRCS[@]}" \
         "$IM_SRC/Shared/AIConfigValidation.swift" \

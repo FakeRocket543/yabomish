@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 import SQLite3
 
 struct PinnedOrderSection: View {
@@ -206,7 +207,7 @@ struct PinnedOrderSection: View {
         sqlite3_bind_text(stmt, 2, joined, -1, SQLITE_TRANSIENT_)
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             // #36：忽略 step 回傳會把 SQLITE_BUSY 當成功，靜默丟釘選且照樣通知 IM
-            print("PinnedOrderSection: 儲存釘選失敗（\(String(cString: sqlite3_errmsg(db)))）")
+            os_log(.error, "PinnedOrderSection: 儲存釘選失敗（\(String(cString: sqlite3_errmsg(db)))）")
             sqlite3_finalize(stmt)
             return
         }
@@ -228,7 +229,7 @@ struct PinnedOrderSection: View {
         guard sqlite3_prepare_v2(db, "DELETE FROM pinned WHERE code=?1", -1, &stmt, nil) == SQLITE_OK else { return }
         sqlite3_bind_text(stmt, 1, c, -1, SQLITE_TRANSIENT_)
         guard sqlite3_step(stmt) == SQLITE_DONE else {
-            print("PinnedOrderSection: 刪除釘選失敗（\(String(cString: sqlite3_errmsg(db)))）")
+            os_log(.error, "PinnedOrderSection: 刪除釘選失敗（\(String(cString: sqlite3_errmsg(db)))）")
             sqlite3_finalize(stmt)
             return
         }

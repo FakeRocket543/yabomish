@@ -7,10 +7,10 @@ import CommonCrypto
 /// 更新語料時以 tools/make_corpus_manifest.py 重新產生清單即可，不必改 Swift。
 /// 清單缺失或無法解析時，退回下列硬編碼後備常數。
 enum DataDownloader {
-    /// 後備常數：manifest 缺失或解析失敗時使用（對應 0.3.59 版語料）
-    static let fallbackURL = "https://github.com/FakeRocket543/yabomish/releases/download/v0.3.59/yabomish-corpus-lite-0.3.59.zip"
+    /// 後備常數：manifest 缺失或解析失敗時使用（對應 0.4.15 版語料；release 時隨 manifest 更新）
+    static let fallbackURL = "https://github.com/FakeRocket543/yabomish/releases/download/v0.4.15/yabomish-corpus-lite-0.4.15.zip"
     /// 後備常數：Expected SHA-256 of the zip file — update when releasing new data
-    static let fallbackSHA256 = "c020b544ca5376b675e68a07d0d8d26b50cff6c484a4b22267b88c00607210c3"
+    static let fallbackSHA256 = "f08ccecad27f61308bc940ee5a41a35ca88ca94b9e78e4bd7c3f56fb94d0b9f1"
     /// 預留值：沿用舊版語意，設為此值時略過 SHA-256 驗證
     private static let shaPlaceholder = "UPDATE_THIS_HASH_ON_RELEASE"
 

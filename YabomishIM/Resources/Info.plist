@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.4.15</string>
+	<string>0.0.0-buildtime-injected</string>
 	<key>CFBundleVersion</key>
-	<string>0.4.15</string>
+	<string>0.0.0-buildtime-injected</string>
 	<key>ComponentInputModeDict</key>
 	<dict>
 		<key>tsInputModeListKey</key>

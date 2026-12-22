@@ -623,10 +623,11 @@ final class FreqTracker {
         }
         sqlite3_finalize(stmt)
         let storage = JSONStorage(freq: freq, bigram: bigram, lookups: allLookupsOnQueue())
-        if let data = try? JSONEncoder().encode(storage) {
+        do {
+            let data = try JSONEncoder().encode(storage)
             do { try data.write(to: URL(fileURLWithPath: path), options: .atomic) }
             catch { DebugLog.log("FreqTracker exportToJSON write: \(error.localizedDescription)") }
-        }
+        } catch { DebugLog.log("FreqTracker exportToJSON encode: \(error.localizedDescription)") }
     }
     #endif
 

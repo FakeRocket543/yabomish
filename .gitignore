@@ -60,3 +60,5 @@ YabomishPrefs/YabomishNanoPrefs.app
 
 # agent 任務追蹤工作狀態(非交付物)
 .agents/
+.research/
+.nano-e2e/
