@@ -67,6 +67,7 @@ struct YabomishPrefs {
         var afmInEnglishMode = false  // AFM 英數模式 opt-in(POC;預設關——英數多 exact-string,噪音率不同)
         var afmCandidateCount: Int = 2  // AFM 候選數（1...3）
         var afmPauseSeconds: Double = 1.2  // AFM 停頓觸發秒數（0.6/1.2/2.0 三段）
+        var afmDisplayTimeout: Double = 6.0  // AFM 建議顯示秒數（0=不清除；3/6/10 三段）
         var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
         var outputSimplified = false  // 繁體送出前轉簡體（預設關；variant-matrix output-conversion）
         var fuzzyMatch = true
@@ -156,6 +157,7 @@ struct YabomishPrefs {
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
         s.afmInEnglishMode = defaults.object(forKey: "afmInEnglishMode") as? Bool ?? false
         s.afmPauseSeconds = min(2.0, max(0.6, defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2))  // 載入夾限（手改 plist 防越界）
+        s.afmDisplayTimeout = min(30, max(0, defaults.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0))  // 載入夾限；0=不清除
         s.afmCandidateCount = min(3, max(1, defaults.object(forKey: "afmCandidateCount") as? Int ?? 2))  // 載入夾限（手改 plist 防越界），與 setter 一致
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
         s.outputSimplified = defaults.object(forKey: "outputSimplified") as? Bool ?? false
@@ -714,6 +716,10 @@ struct YabomishPrefs {
     static var afmPauseSeconds: Double {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmPauseSeconds }
         set { defaults.set(min(2.0, max(0.6, newValue)), forKey: "afmPauseSeconds"); refreshSnapshot() }
+    }
+    static var afmDisplayTimeout: Double {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.afmDisplayTimeout }
+        set { defaults.set(min(30, max(0, newValue)), forKey: "afmDisplayTimeout"); refreshSnapshot() }
     }
     /// AFM 模式：false = 續寫最後一段；true = 建議下一句開頭（同開時下一句優先）。
     static var afmNextSentence: Bool {

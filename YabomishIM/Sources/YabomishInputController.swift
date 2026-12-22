@@ -94,6 +94,11 @@ class YabomishInputController: IMKInputController {
     var afmLastSuggestion: String?
     var afmLastContext: String = ""
     var afmLastTime: Date = .distantPast
+    /// AFM ghost 顯示計時器（afmDisplayTimeout 秒後自動清除；0=不清除）。
+    var afmDismissWork: DispatchWorkItem?
+    /// 候選窗目前顯示的是 AFM ghost（非組字候選）——任何按鍵活動即消滅；
+    /// 僅 afmComplete26／afmRearmIfNeeded 顯示點設 true，dismiss／接受／新組字時清。
+    var afmGhostVisible = false
 
     /// App 啟動後的一次性背景任務：字頻同步資料夾合併（syncFolder ↔ freq.db）。
     /// 於背景執行緒觸發，避免 FreqTracker 首次建立時的 SQLite／JSON I/O 落在主執行緒。
@@ -673,6 +678,12 @@ extension YabomishInputController {
     func handleWithNewEngine(_ event: NSEvent, client: NSObjectProtocol & IMKTextInput) -> Bool {
         engineClient = client
 
+        // AFM ghost 跳掉（使用者決策 0.5.3）：任何按鍵活動——字母、shift、數字皆然——
+        // 先消滅 ghost 再走正常流程。數字鍵因此回歸內容本義（候選已清、無可選），
+        // 不再劫持「打完字接著打 345」為接受；ghost 的接受路徑僅餘滑鼠點。
+        // 僅消視覺與計時，不動 afmLastXxx 快取——退格 re-arm 的恢復設計保留。
+        if afmGhostVisible { dismissAFMGhost() }
+
         if event.type == .flagsChanged {
             DebugLog.log("YabomishIM: flagsChanged key=\(event.keyCode) shift=\(event.modifierFlags.contains(.shift)) caps=\(event.modifierFlags.contains(.capsLock)) lastDown=\(newEngineLastShiftDown)")
             return handleNewEngineFlagsChanged(event)
@@ -1096,6 +1107,9 @@ extension YabomishInputController: InputEngineDelegate {
     }
 
     func engineDidCommit(_ text: String) {
+        // 任何 commit(含滑鼠點選 AFM ghost)即消費/取代 ghost——清旗標,
+        // 避免殘留 true 讓下次按鍵多跑一次無謂的 dismissAFMGhost。
+        afmGhostVisible = false
         guard let client = engineClient else { return }
         let range = client.markedRange()
         let output = text.replacingOccurrences(of: "\\n", with: "\n")

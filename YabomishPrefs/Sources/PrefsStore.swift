@@ -86,6 +86,10 @@ import Foundation
         get { access(keyPath: \.afmPauseSeconds); return min(2.0, max(0.6, ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2)) }
         set { withMutation(keyPath: \.afmPauseSeconds) { ud.set(min(2.0, max(0.6, newValue)), forKey: "afmPauseSeconds") }; postChange() }
     }
+    var afmDisplayTimeout: Double {
+        get { access(keyPath: \.afmDisplayTimeout); return min(30, max(0, ud.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0)) }
+        set { withMutation(keyPath: \.afmDisplayTimeout) { ud.set(min(30, max(0, newValue)), forKey: "afmDisplayTimeout") }; postChange() }
+    }
     var afmNextSentence: Bool {
         get { access(keyPath: \.afmNextSentence); return ud.object(forKey: "afmNextSentence") as? Bool ?? false }
         set { withMutation(keyPath: \.afmNextSentence) { ud.set(newValue, forKey: "afmNextSentence") }; postChange() }

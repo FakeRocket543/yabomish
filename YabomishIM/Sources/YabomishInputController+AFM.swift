@@ -20,8 +20,37 @@ extension YabomishInputController {
     func invalidateAFMSession(bumpGen: Bool = true) {
         if bumpGen { Self._afmGen += 1 }
         afmPendingWork?.cancel(); afmPendingWork = nil
+        afmDismissWork?.cancel(); afmDismissWork = nil
         afmLastSuggestion = nil; afmLastContext = ""; afmLastTime = .distantPast
         afmSessionStyle = nil
+        afmGhostVisible = false
+    }
+
+    /// 消滅顯示中的 AFM ghost：清候選、關候選窗、停計時、清旗標。
+    /// 刻意不動 afmLastSuggestion／afmLastContext 快取——退格 re-arm 的
+    /// 恢復設計保留；timeout 到點的清除則連快取一併殺（見 scheduleAFMGhostDismiss）。
+    func dismissAFMGhost() {
+        afmDismissWork?.cancel(); afmDismissWork = nil
+        guard afmGhostVisible else { return }
+        afmGhostVisible = false
+        engine.clearCandidates()
+        panel.hide()
+    }
+
+    /// 顯示點計時：afmDisplayTimeout 秒後自動清除 ghost（0=不清除）。
+    /// timeout 到點視為「生命週期結束」——連 re-arm 快取一併殺，
+    /// 否則退格能復活一個已過期的 ghost，與使用者預期矛盾。
+    private func scheduleAFMGhostDismiss() {
+        afmDismissWork?.cancel(); afmDismissWork = nil
+        let timeout = YabomishPrefs.afmDisplayTimeout
+        guard timeout > 0 else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.afmGhostVisible else { return }
+            self.afmLastSuggestion = nil; self.afmLastContext = ""; self.afmLastTime = .distantPast
+            self.dismissAFMGhost()
+        }
+        afmDismissWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
     }
 
     /// AFM 模式閘：英數模式預設排除;afmInEnglishMode(POC opt-in)開啟時放行。
@@ -186,6 +215,8 @@ extension YabomishInputController {
             afmLastSuggestion = clean
             afmLastContext = context
             afmLastTime = Date()
+            afmGhostVisible = true
+            scheduleAFMGhostDismiss()
             engineDidSuggest(suggestions)
         } catch {
             DebugLog.log("AFM completion skipped: \(error.localizedDescription)")
@@ -206,6 +237,8 @@ extension YabomishInputController {
               !afmLastContext.isEmpty, engine.afmContextText == afmLastContext,
               let cached = afmLastSuggestion, !cached.isEmpty,
               Date().timeIntervalSince(afmLastTime) < 30 else { return }
+        afmGhostVisible = true
+        scheduleAFMGhostDismiss()
         engineDidSuggest([cached])
     }
 }

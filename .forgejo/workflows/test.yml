@@ -6,17 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   unit:
-    runs-on: macos-latest
+    runs-on: macos
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
       - name: Run test suite
         run: bash YabomishIM/Tests/run_tests.sh

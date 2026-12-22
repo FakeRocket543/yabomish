@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+TEST_BIN="$(mktemp -t yabomish_tests)"
 cd "$(dirname "$0")/.."
 
 # UI-only files to exclude
@@ -19,8 +20,8 @@ swiftc \
     -framework Cocoa \
     -lsqlite3 \
     -O \
-    -o /tmp/yabomish_tests \
+    -o "$TEST_BIN" \
     $SOURCES $TEST_SOURCES 2>&1
 
 echo "Running tests..."
-/tmp/yabomish_tests
+"$TEST_BIN"

@@ -56,6 +56,11 @@ struct SuggestionTab: View {
                         get: { store.afmPauseSeconds <= 0.9 ? "0.6" : (store.afmPauseSeconds <= 1.6 ? "1.2" : "2.0") },
                         set: { store.afmPauseSeconds = Double($0) ?? 1.2 }),
                         options: [("0.6", "0.6 秒"), ("1.2", "1.2 秒"), ("2.0", "2.0 秒")])
+                    InsetDivider()
+                    SegmentedRow("建議顯示秒數", selection: Binding(
+                        get: { String(Int(store.afmDisplayTimeout)) },
+                        set: { store.afmDisplayTimeout = Double($0) ?? 6.0 }),
+                        options: [("0", "不清除"), ("3", "3 秒"), ("6", "6 秒"), ("10", "10 秒")])
                 }
             }
 
