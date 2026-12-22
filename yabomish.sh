@@ -375,6 +375,11 @@ install_prefs() {
         [ ! -d "$PREFS_APP" ] && err "請先編譯(./yabomish.sh build nano)"
         local WAPP="$HOME/Applications/YabomishNanoPrefs.app"
         local NANO_BID="com.yabomishim.inputmethod.YabomishIMNano"
+        # 換檔前先殺運行中的實例:rm -rf 對活體 app 換檔,舊進程成半殘殭屍,
+        # 之後 open 去重喚醒的是殭屍而非新 binary——「設定程式打不開/不會動」。
+        # 按 -prefsSuite 參數精準匹配,不誤殺 stable prefs(無 suite 參數)。
+        pkill -f "YabomishPrefs -prefsSuite ${NANO_BID}" 2>/dev/null || true
+        sleep 0.3
         rm -rf "$WAPP"
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
@@ -414,6 +419,9 @@ EOF
         # 不依賴 /Applications 的 stable 版本）。
         [ ! -d "$PREFS_APP" ] && err "請先選 1 或 2 編譯"
         local WAPP="$HOME/Applications/${IM_APP_NAME}Prefs.app"
+        # 同 nano:換檔前先殺運行中的實例(詳上註)
+        pkill -f "YabomishPrefs -prefsSuite ${IM_BUNDLE_ID}" 2>/dev/null || true
+        sleep 0.3
         rm -rf "$WAPP"
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
