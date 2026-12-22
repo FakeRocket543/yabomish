@@ -26,6 +26,8 @@ struct YabomishPrefs {
         var fixedAlignment = "center"
         var fixedAlpha: CGFloat = 0.85
         var fixedYOffset: CGFloat = 8.0
+        var fixedAvoidance = "raise"  // off/raise/followCursor--固定窗碰撞迴避(預設抬升)
+        var fixedAvoidanceGap: CGFloat = 8.0
         // 英文候選樣式(中英分色):linked=true 時全跟中文;解鎖後三鍵各自獨立,
         // 空值=沿用中文設定(漸進覆寫,不是全有或全無)。
         var englishStyleLinked = true
@@ -120,6 +122,8 @@ struct YabomishPrefs {
         s.engFontName = defaults.string(forKey: "engFontName") ?? ""
         s.engPanelAlpha = CGFloat(defaults.object(forKey: "engPanelAlpha") as? Double ?? 0)
         s.fixedYOffset = CGFloat(defaults.object(forKey: "fixedYOffset") as? Double ?? 8.0)
+        s.fixedAvoidance = defaults.string(forKey: "fixedAvoidance") ?? "raise"
+        s.fixedAvoidanceGap = CGFloat(defaults.object(forKey: "fixedAvoidanceGap") as? Double ?? 8.0)
         s.spaceThumbHint = defaults.object(forKey: "spaceThumbHint") as? Bool ?? false
         s.spaceThumbHintOpacity = CGFloat(defaults.object(forKey: "spaceThumbHintOpacity") as? Double ?? 0.35)
         s.spaceThumbHintSize = CGFloat(defaults.object(forKey: "spaceThumbHintSize") as? Double ?? 8.0)
@@ -444,6 +448,30 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(Double(newValue), forKey: "fixedYOffset")
+            refreshSnapshot()
+        }
+    }
+
+    /// 固定窗底部碰撞迴避:"off"不迴避/"raise"自動抬升(預設)/"followCursor"隨游標
+    static var fixedAvoidance: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.fixedAvoidance
+        }
+        set {
+            defaults.set(newValue, forKey: "fixedAvoidance")
+            refreshSnapshot()
+        }
+    }
+
+    /// 抬升迴避時窗底與輸入行頂的間隙(px)
+    static var fixedAvoidanceGap: CGFloat {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.fixedAvoidanceGap
+        }
+        set {
+            defaults.set(Double(newValue), forKey: "fixedAvoidanceGap")
             refreshSnapshot()
         }
     }

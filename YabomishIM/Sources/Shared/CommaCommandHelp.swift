@@ -40,11 +40,11 @@ enum CommaCommandHelp {
 
         ▎鍵盤切換
         • [123]：切到數字符號頁
-        • [符]：切到數字頁（無蝦米第三行）
+        • [符]：切到數字頁（嘸蝦米第三行）
         • [嘸/英]：從數字符號頁回到字母頁
 
         ▎特殊指令（輸入 ,, 開頭）
-        \(modeHelp)\(queryHelp)• ,,RS 重置字頻  ,,RL 重載字表
+        \(modeHelp)\(queryHelp)• ,,RS 重置字頻  ,,RL 重載字表  ,,RP 固定窗歸位
         • ,,LH 查字歷史  ,,RH 清除查字歷史
         • ,,PIN 固定同碼字排序  ,,UNPINx 解除
         \(llmHelp)\(sgxHelp)\(appNavHelp)\(prefsHelp)• ,,H 顯示本說明

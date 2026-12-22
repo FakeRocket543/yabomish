@@ -133,6 +133,8 @@ final class CandidatePanel: NSPanel {
 
     private let fixedLabel = OutlinedLabel(labelWithString: "")
     private var dragOffset: NSPoint = .zero
+    /// mouseDown 時的窗框 Y——mouseUp 比對用,分辨真拖曳與純點擊。
+    private var dragStartY: CGFloat = 0
     private var composingText = ""
     var targetScreen: NSScreen?
     var modeTag: String = ""  // 當前模式標籤（非 "繁中" 時顯示）
@@ -892,6 +894,18 @@ final class CandidatePanel: NSPanel {
         }
     }
 
+    /// controller 每輪 show 前餵入的插入點矩形（螢幕座標）;nil=查不到/無效,
+    /// 此時碰撞迴避完全不動作,維持家位（對無 IMK 定位的 app 零回歸）。
+    var avoidanceCaretRect: NSRect?
+
+    /// ,,RP 歸位或外部需要時,立即依現行偏好重排固定窗。
+    func repositionFixedNow() {
+        onMain { [weak self] in
+            guard let self, self.isFixedMode else { return }
+            self.repositionFixed()
+        }
+    }
+
     private func repositionFixed() {
         let screen = effectiveScreen
         let dockH = dockBottomHeight(screen: screen)
@@ -903,7 +917,22 @@ final class CandidatePanel: NSPanel {
         case "right":  x = screen.frame.maxX - frame.width - 16
         default:       x = screen.frame.midX - frame.width / 2
         }
-        setFrameOrigin(NSPoint(x: x, y: y))
+        var origin = NSPoint(x: x, y: y)
+        // 底部輸入區碰撞迴避（終端機類貼底輸入行會被固定窗蓋住）
+        if let caret = avoidanceCaretRect, caret != .zero {
+            if let avoided = FixedAvoidance.resolve(home: origin, frameSize: frame.size,
+                                                     caret: caret, mode: YabomishPrefs.fixedAvoidance,
+                                                     gap: YabomishPrefs.fixedAvoidanceGap,
+                                                     visibleFrame: screen.visibleFrame) {
+                origin = avoided
+            } else {
+                // followCursor: 改走游標定位(保留固定窗外觀與字級,價用 positionWindow 翻轉邏輯)
+                positionWindow(at: NSPoint(x: caret.minX, y: caret.minY))
+                rebuildFixedHitRects()
+                return
+            }
+        }
+        setFrameOrigin(origin)
         // 視窗原點改變不影響 contentView 內部座標，但保險起見一併重算
         rebuildFixedHitRects()
     }
@@ -948,6 +977,7 @@ final class CandidatePanel: NSPanel {
             // repositionFixed 決定，拖曳寫回 fixedYOffset 偏好毫無意義。
             if isFixed {
                 dragOffset = event.locationInWindow
+                dragStartY = frame.origin.y
                 NSCursor.closedHand.push()
                 dragCursorPushed = true
             }
@@ -992,6 +1022,9 @@ final class CandidatePanel: NSPanel {
         dragCursorPushed = false
         let screen = effectiveScreen
         NSCursor.pop()
+        // 只寫回真正的拖曳位移：純點擊（無位移）不寫——碰撞迴避抬升生效時,
+        // 否則誤點空白處會把抬升後位置烘進 fixedYOffset 家位,逐次上漂。
+        guard abs(frame.origin.y - dragStartY) > 0.5 else { return }
         let dockH = dockBottomHeight(screen: screen)
         YabomishPrefs.fixedYOffset = frame.origin.y - screen.frame.minY - dockH
     }

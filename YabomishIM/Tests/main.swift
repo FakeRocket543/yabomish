@@ -940,7 +940,7 @@ func testReservedWordsCoverBuiltinsAndModes() {
     for mode in CommaCommandHelp.modeMap.keys {
         check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
     }
-    let builtins = ["rs", "lh", "rh", "rl", "pin", "sg", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
     for code in builtins {
         check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
     }
@@ -1342,6 +1342,60 @@ func testShellEntryCountAndDefaultPresets() {
           "ig prompt has {clip} and {input} placeholders")
 }
 
+
+func testFixedAvoidanceGeometry() {
+    let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+    let size = NSSize(width: 400, height: 32)
+    let home = NSPoint(x: 520, y: 12)   // 置中底部家位(窗佔 x 520-920, y 12-44)
+
+    // 1) 無碰撞:游標在螢幕中段,垂直帶不相交 -> 回家位
+    let midCaret = NSRect(x: 700, y: 500, width: 2, height: 16)
+    checkEqual(FixedAvoidance.resolve(home: home, frameSize: size, caret: midCaret,
+                                      mode: "raise", gap: 8, visibleFrame: screen), home,
+               "no collision returns home")
+
+    // 2) off 檔:碰撞也不動
+    let hitCaret = NSRect(x: 700, y: 10, width: 2, height: 16)  // 行佔 y 10-26,與窗 y 12-44 相交
+    checkEqual(FixedAvoidance.resolve(home: home, frameSize: size, caret: hitCaret,
+                                      mode: "off", gap: 8, visibleFrame: screen), home,
+               "off mode never avoids")
+
+    // 3) raise 碰撞:窗底抬到行頂+gap(行頂=26, +8=34)
+    let raised = FixedAvoidance.resolve(home: home, frameSize: size, caret: hitCaret,
+                                        mode: "raise", gap: 8, visibleFrame: screen)
+    checkEqual(raised?.y ?? -1, 34, "raise lifts panel bottom to caret top + gap")
+    checkEqual(raised?.x ?? -1, home.x, "raise keeps home x")
+
+    // 4) 水平不相交不觸發:游標在左緣(x=30),窗置中(x 520-920)——垂直相交但沒蓋到字
+    let leftCaret = NSRect(x: 30, y: 10, width: 2, height: 16)
+    checkEqual(FixedAvoidance.resolve(home: home, frameSize: size, caret: leftCaret,
+                                      mode: "raise", gap: 8, visibleFrame: screen), home,
+               "horizontal miss does not trigger")
+
+    // 5) 水平預判 8px:游標在窗右緣外 5px(x=925,窗到920+8=928) -> 觸發
+    let nearCaret = NSRect(x: 925, y: 10, width: 2, height: 16)
+    let nearHit = FixedAvoidance.resolve(home: home, frameSize: size, caret: nearCaret,
+                                         mode: "raise", gap: 8, visibleFrame: screen)
+    check(nearHit != nil && nearHit! != home, "8px horizontal anticipation triggers")
+
+    // 6) followCursor 碰撞 -> nil(改走游標定位)
+    check(FixedAvoidance.resolve(home: home, frameSize: size, caret: hitCaret,
+                                 mode: "followCursor", gap: 8, visibleFrame: screen) == nil,
+          "followCursor collision returns nil")
+    // followCursor 無碰撞 -> home(不亂跳)
+    checkEqual(FixedAvoidance.resolve(home: home, frameSize: size, caret: midCaret,
+                                      mode: "followCursor", gap: 8, visibleFrame: screen), home,
+               "followCursor no-collision stays home")
+
+    // 7) 頂端 clamp:游標行已接近螢幕頂,抬升不能溢出 visibleFrame
+    let topCaret = NSRect(x: 700, y: 880, width: 2, height: 16)  // 行頂 896,+8=904 > 900-32=868
+    // 構造碰撞:家位本不相交,此案例直接驗 clamp 數學——把家位放到會相交的高處
+    let highHome = NSPoint(x: 520, y: 878)
+    let clamped = FixedAvoidance.resolve(home: highHome, frameSize: size, caret: topCaret,
+                                         mode: "raise", gap: 8, visibleFrame: screen)
+    checkEqual(clamped?.y ?? -1, 868, "raise clamps at visibleFrame top")
+}
+
 func testAIConfigReservedCopyMatchesRunner() {
     checkEqual(AIConfigValidation.reservedCodes, CommaCommandRunner.reservedCodes,
                "AIConfigValidation reserved codes match CommaCommandRunner")
@@ -1416,6 +1470,7 @@ testSanitizeEndpointsRemovesPlaintextKey()
 testBundleProblemRules()
 testShellEntryCountAndDefaultPresets()
 testAIConfigReservedCopyMatchesRunner()
+testFixedAvoidanceGeometry()
 testPresetKeyStatusStates()
 testShortcutCodeStatusStates()
 testCrossAreaConflictsBothDirections()

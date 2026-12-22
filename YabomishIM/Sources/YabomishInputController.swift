@@ -606,6 +606,7 @@ class YabomishInputController: IMKInputController {
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
         #endif
         resetEnglishSuggestState()
+        panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
         panel.hide()
         Self.freqTracker.flushAll()
         Self.activeSession = nil
@@ -1055,6 +1056,8 @@ extension YabomishInputController {
         } else {
             panel.fallbackFixed = true; origin = .zero
         }
+        // 固定窗碰撞迴避用：餵入本輪插入點矩形（無效則 nil,迴避不動作）
+        panel.avoidanceCaretRect = hasCursor ? cursorRect : nil
         panel.modeTag = engine.currentModeLabel
         panel.thumbHintSide = nil   // 英文聯想非組字碼，不顯示拇指提示
         panel.setEnglishContent(true)
@@ -1373,6 +1376,14 @@ extension YabomishInputController: InputEngineDelegate {
         client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         panel.hide()
+    }
+
+    /// `,,RP`：固定窗歸位中央——對齊/偏移重置為預設並立即重排。
+    /// 重排走偏好寫回後的 repositionFixedNow;游標模式下重置照樣生效但無立即視覺。
+    func engineDidRepositionPanel() {
+        YabomishPrefs.fixedAlignment = "center"
+        YabomishPrefs.fixedYOffset = 8.0
+        panel.repositionFixedNow()
     }
 
     func engineDidShowToast(_ text: String) {
@@ -1994,6 +2005,8 @@ extension YabomishInputController: InputEngineDelegate {
         } else {
             panel.fallbackFixed = true; origin = .zero
         }
+        // 固定窗碰撞迴避用：餵入本輪插入點矩形（無效則 nil,迴避不動作）
+        panel.avoidanceCaretRect = hasCursor ? cursorRect : nil
 
         panel.modeTag = engine.currentModeLabel
         // 中英分色：英文模式下的 AFM 續寫也是英文內容，跟英文聯想同樣式。

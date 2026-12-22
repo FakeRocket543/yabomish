@@ -274,7 +274,7 @@ features:
     stable: in
     nano: in
     guard: none
-    prefs_keys: [panelPosition, fixedAlignment, fixedAlpha, fixedYOffset, fontSize, fixedFontSize, showActivateToast, englishStyleLinked, engTextColor, engFontName, engPanelAlpha]
+    prefs_keys: [panelPosition, fixedAlignment, fixedAlpha, fixedYOffset, fixedAvoidance, fixedAvoidanceGap, fontSize, fixedFontSize, showActivateToast, englishStyleLinked, engTextColor, engFontName, engPanelAlpha]
     notes: >
       OQ-4 解答:fontSize=游標模式(CandidatePanel.swift:557)、
       fixedFontSize=固定模式(:700,模式標籤 :774 取 0.65 倍)。

@@ -200,6 +200,15 @@ import Foundation
         get { access(keyPath: \.fixedYOffset); return ud.object(forKey: "fixedYOffset") as? Double ?? 8.0 }
         set { withMutation(keyPath: \.fixedYOffset) { ud.set(newValue, forKey: "fixedYOffset") }; postChange() }
     }
+    /// 固定窗底部碰撞迴避:off/raise/followCursor,預設 raise
+    var fixedAvoidance: String {
+        get { access(keyPath: \.fixedAvoidance); return ud.string(forKey: "fixedAvoidance") ?? "raise" }
+        set { withMutation(keyPath: \.fixedAvoidance) { ud.set(newValue, forKey: "fixedAvoidance") }; postChange() }
+    }
+    var fixedAvoidanceGap: Double {
+        get { access(keyPath: \.fixedAvoidanceGap); return ud.object(forKey: "fixedAvoidanceGap") as? Double ?? 8.0 }
+        set { withMutation(keyPath: \.fixedAvoidanceGap) { ud.set(newValue, forKey: "fixedAvoidanceGap") }; postChange() }
+    }
     var spaceThumbHint: Bool {
         get { access(keyPath: \.spaceThumbHint); return ud.object(forKey: "spaceThumbHint") as? Bool ?? false }
         set { withMutation(keyPath: \.spaceThumbHint) { ud.set(newValue, forKey: "spaceThumbHint") }; postChange() }

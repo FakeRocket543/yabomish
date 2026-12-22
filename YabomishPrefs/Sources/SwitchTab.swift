@@ -33,7 +33,7 @@ struct SwitchTab: View {
                           selected: store.inputModePolicy == "remember") { store.inputModePolicy = "remember" }
                 InsetDivider()
                 ChoiceRow(label: "一律重置中文", icon: "character.bubble",
-                          desc: "每次啟用回到無蝦米",
+                          desc: "每次啟用回到繁體中文輸入",
                           selected: store.inputModePolicy == "resetChinese") { store.inputModePolicy = "resetChinese" }
                 InsetDivider()
                 ChoiceRow(label: "一律重置英文", icon: "a.circle",

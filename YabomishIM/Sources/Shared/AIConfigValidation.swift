@@ -8,7 +8,7 @@ enum AIConfigValidation {
     /// 所以這裡保留一份副本；testAIConfigReservedCopyMatchesRunner 會比對兩份是否一致。
     /// MINIMAL 版沒有 sg 內建，與 CommaCommandRunner 一樣不保留 sg。
     static let reservedCodes: [String] = {
-        var codes = ["rs", "lh", "rh", "rl", "pin"]
+        var codes = ["rs", "lh", "rh", "rl", "pin", "rp"]
         #if !MINIMAL
         codes.append("sg")
         #endif

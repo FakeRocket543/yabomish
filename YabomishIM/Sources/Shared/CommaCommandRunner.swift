@@ -229,7 +229,7 @@ enum CommaCommandRunner {
     /// sg 只在完整版有內建（InputEngine 的 sg 位於 #if !MINIMAL），所以 MINIMAL 不保留 sg，該版的 sg 條目照常派送。
     /// 設定程式不編譯本檔，驗證用的副本在 AIConfigValidation.reservedCodes，測試會比對兩者。
     static let reservedCodes: [String] = {
-        var codes = ["rs", "lh", "rh", "rl", "pin"]
+        var codes = ["rs", "lh", "rh", "rl", "pin", "rp"]
         #if !MINIMAL
         codes.append("sg")
         #endif

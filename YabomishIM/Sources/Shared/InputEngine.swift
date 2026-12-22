@@ -28,6 +28,9 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?)
     /// `,,PR` 裸指令：請平台開 preset 選擇器（非互動預設 no-op）。
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)])
+    /// `,,RP`：固定窗歸位——重置水平對齊為中央、垂直偏移回預設,並立即重排。
+    /// 預設 no-op（無固定窗的平台安全忽略）。
+    func engineDidRepositionPanel()
     /// `,,P`：請平台開自己的偏好設定 app（stable↔dev 由平台依 bundle ID 判斷）。
     func engineDidOpenPrefs()
 }
@@ -37,6 +40,7 @@ extension InputEngineDelegate {
     func engineDidRequestLLM(_ prompt: String) {}
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
+    func engineDidRepositionPanel() {}
     func engineDidOpenPrefs() {}
 }
 
@@ -676,6 +680,12 @@ final class InputEngine {
         let modeMap = CommaCommandHelp.modeMap
         #endif
         if cmd == "rs" { freqTracker.reset(); delegate?.engineDidShowToast("字頻已重置"); return }
+        if cmd == "rp" {
+            // 固定窗歸位中央:重置對齊/偏移偏好並立即重排（controller 端實作）
+            delegate?.engineDidRepositionPanel()
+            delegate?.engineDidShowToast("候選窗已歸位（中央）")
+            return
+        }
         if cmd == "lh" {
             let entries = freqTracker.recentLookups(limit: 20)
             guard !entries.isEmpty else {

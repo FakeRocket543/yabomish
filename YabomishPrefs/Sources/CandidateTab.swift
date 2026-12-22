@@ -154,6 +154,28 @@ struct CandidateTab: View {
                         Spacer()
                         Stepper("\(Int(store.fixedYOffset)) pt", value: $store.fixedYOffset, in: 0...64, step: 2)
                     }
+                    InsetDivider()
+                    HStack {
+                        Text("碰撞迴避").font(Typo.body)
+                        Spacer()
+                        Picker("", selection: $store.fixedAvoidance) {
+                            Text("不迴避").tag("off")
+                            Text("自動抬升").tag("raise")
+                            Text("隨游標").tag("followCursor")
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 220)
+                    }
+                    if store.fixedAvoidance == "raise" {
+                        HStack {
+                            Text("抬升間隙").font(Typo.body)
+                            Spacer()
+                            Stepper("\(Int(store.fixedAvoidanceGap)) pt", value: $store.fixedAvoidanceGap, in: 0...40, step: 2)
+                        }
+                    }
+                    Text("輸入位置貼近螢幕底部時（如終端機），固定窗會遮住正在輸入的那一行。碰撞時自動抬升到輸入行上方，或暫時改為跟隨游標。打字中隨時可用 ,,RP 指令讓固定窗歸位中央。")
+                        .font(Typo.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
