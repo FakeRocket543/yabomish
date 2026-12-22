@@ -412,6 +412,7 @@ class YabomishInputController: IMKInputController {
     private func applyInputModeIcon(client: NSObjectProtocol & IMKTextInput) {
         let modeID = engine.isEnglishMode ? Self.inputModeIDEnglish : Self.inputModeIDChinese
         DebugLog.log("YabomishIM: applyInputModeIcon -> \(modeID) client=\(type(of: client))")
+        lastPushedModeID = modeID
         super.setValue(modeID, forTag: kTextServiceInputModePropertyTag, client: client)
         DebugLog.log("YabomishIM: applyInputModeIcon done")
     }
@@ -422,6 +423,10 @@ class YabomishInputController: IMKInputController {
         super.activateServer(sender)
         _ = Self.inputSourceObserver
         let targetLayout = "com.apple.keylayout.ABC"
+        activationModeWindow = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.activationModeWindow = false
+        }
         if let client = sender as? (NSObjectProtocol & IMKTextInput) {
             client.overrideKeyboard(withKeyboardNamed: targetLayout)
             resolveInputModeOnActivation(client: client)
@@ -513,17 +518,37 @@ class YabomishInputController: IMKInputController {
         #endif
     }
 
-    /// 使用者在輸入法選單直接點選 mode（Yabomish / English）時同步引擎狀態；
-    /// applyInputModeIcon 走 super，不會回到這裡。
+    /// 系統經此交付 input mode。來源有三,必須分級（log 實證 activation 推送後
+    /// 系統還會再交付,三者行為不可混同）：
+    /// 1. 推送回聲（值==lastPushedModeID）→ 純噪音,不採用不記憶。
+    /// 2. 啟用窗口內的系統狀態交付 → 非使用者意圖:reset 政策無視(政策優先,
+    ///    否則強制的模式會被交付翻回、政策形同虛設);remember 且記憶已命中
+    ///    同樣無視(記憶優先);remember 無記憶時採用但不記憶。
+    /// 3. 穩態下的變更 → 使用者選單明示:採用並寫入 per-app 記憶。
     override func setValue(_ value: Any!, forTag tag: Int, client sender: Any!) {
         if tag == kTextServiceInputModePropertyTag {
             DebugLog.log("YabomishIM: setValue inputMode <- \(String(describing: value))")
             if let modeID = value as? String {
-                resetEnglishSuggest(client: sender as? (NSObjectProtocol & IMKTextInput))
-                engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
-                if let client = sender as? (NSObjectProtocol & IMKTextInput),
-                   let bid = client.bundleIdentifier() {
-                    YabomishPrefs.recordEnglishMode(bundleID: bid, english: modeID == Self.inputModeIDEnglish)
+                let isEcho = (modeID == lastPushedModeID)
+                if isEcho {
+                    DebugLog.log("YabomishIM: inputMode 交付為推送回聲,略過")
+                } else if activationModeWindow {
+                    let policy = YabomishPrefs.inputModePolicy
+                    if policy != "remember" {
+                        DebugLog.log("YabomishIM: 啟用交付 \(modeID) 被 \(policy) 政策覆蓋,不採用")
+                    } else if activationMemoryHit {
+                        DebugLog.log("YabomishIM: 啟用交付 \(modeID) 不敵 per-app 記憶,不採用")
+                    } else {
+                        resetEnglishSuggest(client: sender as? (NSObjectProtocol & IMKTextInput))
+                        engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
+                    }
+                } else {
+                    resetEnglishSuggest(client: sender as? (NSObjectProtocol & IMKTextInput))
+                    engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
+                    if let client = sender as? (NSObjectProtocol & IMKTextInput),
+                       let bid = client.bundleIdentifier() {
+                        YabomishPrefs.recordEnglishMode(bundleID: bid, english: modeID == Self.inputModeIDEnglish)
+                    }
                 }
             }
         }
@@ -538,6 +563,14 @@ class YabomishInputController: IMKInputController {
     /// 本實例是否已啟用過——首次啟用與切回啟用的模式政策語意不同。
     /// （stored property 必須在主體,extension 不可放）
     private var hasActivatedOnce = false
+
+    /// 啟用窗口：activateServer 起 0.5s 內的 inputMode 交付視為系統狀態交付,
+    /// 非使用者選單意圖——setValue 依此分級（詳該處註）。
+    private var activationModeWindow = false
+    /// 本次啟用解析是否命中 per-app 記憶（remember 政策的交付分級用）。
+    private var activationMemoryHit = false
+    /// 最近一次推送給系統的 mode——交付值相同即推送回聲,純噪音。
+    private var lastPushedModeID: String?
 
     override func deactivateServer(_ sender: Any!) {
         isDeactivating = true
@@ -1124,9 +1157,11 @@ extension YabomishInputController {
         default: // remember
             if hasActivatedOnce {
                 targetEnglish = engine.isEnglishMode
+                activationMemoryHit = true  // 實例留存即記憶命中——切回路徑引擎態優先
             } else if let bid = client.bundleIdentifier(),
                       let remembered = YabomishPrefs.rememberedEnglishMode(bundleID: bid) {
                 targetEnglish = remembered
+                activationMemoryHit = true
                 DebugLog.log("YabomishIM: 模式記憶命中 \(bid) english=\(remembered)")
             } else if let systemEnglish = readSystemInputModeEnglish(client: client) {
                 targetEnglish = systemEnglish
