@@ -42,7 +42,7 @@
 
 ## 遺留與發現(未處理,按輕重)
 
-1. **git.lcn.tw LFS 物件 404**:clone 時 hakka ODS 等 LFS 物件伺服器端缺失(smudge 404)——對 CI 無礙(測試不需要語料),但任何人 fresh clone 無法還原完整 repo。本機 `.git/lfs` 1.2G 完整,已背景啟動 `git lfs push --all` 修復,結果未驗。
+1. **git.lcn.tw LFS 物件缺損,且修復被代理擋(HTTP 413)**:hakka ODS 等 387 個 LFS 物件伺服器端缺失——根因已查明:前置反向代理 body 上限約 1MB,`git lfs push --all` 上傳全部 ≥1MB 物件皆 413(Request Entity Too Large)。**這正是物件從未上得了伺服器的原因**——fresh clone 永遠無法還原完整 repo。修法:git.lcn.tw 主機的 nginx/代理 `client_max_body_size` 調大(建議 512m)後再跑 `git lfs push --all origin main`(本機 cache 完整,隨時可補)。
 2. **HTTPS clone 慢/卡**:HTTPS 大 pack 傳輸近乎停滯,SSH 同內容 30 秒 8MB/s——runner 的 checkout 首次任務曾受此影響(後續 run 成功)。未改任何網路設定;若再現可考慮 insteadOf SSH rewrite,但會牽動 LFS endpoint 解析,需先驗 LFS 通路(443/33333 皆 403 待查)。
-3. **deploy-docs.yml 仍在 .github**:Forgejo 會撿到並穩定失敗(Pages 動作不支援)——pre-existing,未動。
+3. ~~deploy-docs.yml Forgejo 噪音~~ **已處理(0cef8e2)**:build/deploy 兩 job 加 `if: github.server_url == 'https://github.com'`——Forgejo 上條件為假整個 skip 不再 failure,GitHub Pages 部署照常。
 4. macOS 通知「forgejo-runner 可在背景執行」:系統對 LaunchAgent 的常態提示,無害。
