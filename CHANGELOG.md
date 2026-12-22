@@ -15,6 +15,7 @@
 
 - **設定程式打不開、不會動**：安裝換檔不殺舊實例，`open` 去重喚醒的是半殘殭屍而非新 binary——dev／nano／stable 三條安裝路徑全部補上精準殺程（SIGTERM→死亡確認→逾時升 -9；stable 路徑按 `-prefsSuite` 參數區分，不誤殺 dev/nano 實例）
 - **install 只複製不編譯的隱患**：新增 binary 新鮮度檢查——源碼比 binary 新時大聲警告「將裝到舊版」；CLI install 路徑統一走 `do_install` 正門
+- **DMG 安裝器同款修復**：`root_install.sh` 換檔前同補精準殺程——舊版升級安裝時若設定程式開著，不再產生殭屍實例
 - **設定程式重開補救**：最小化（黃鈕）的窗重開時正確復原；螢幕配置變更後落在螢幕外的窗自動拉回主螢幕中央
 - **設定程式佈局自主**：棄用 NavigationSplitView 改手排——根除 macOS 26+ 強制注入、按了沒反應的側欄切換死鈕（系統 layer-backed 注入，公開 API 無法移除）
 
