@@ -7,7 +7,7 @@ import InputMethodKit
 
 
 /// Hardware keyCode → QWERTY character mapping (layout-independent)
-private let keyCodeToChar: [UInt16: Character] = [
+let keyCodeToChar: [UInt16: Character] = [
     0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x",
     8: "c", 9: "v", 11: "b", 12: "q", 13: "w", 14: "e", 15: "r",
     16: "y", 17: "t", 32: "u", 34: "i", 31: "o", 35: "p",
@@ -18,7 +18,7 @@ private let keyCodeToChar: [UInt16: Character] = [
 ]
 
 /// Selection key keyCodes (number row: 1-9, 0)
-private let keyCodeToDigit: [UInt16: Character] = [
+let keyCodeToDigit: [UInt16: Character] = [
     18: "1", 19: "2", 20: "3", 21: "4", 23: "5",
     22: "6", 26: "7", 28: "8", 25: "9", 29: "0",
 ]
@@ -58,7 +58,7 @@ private let keyCodeToTone: [UInt16: String] = [
 ]
 
 /// 跨執行緒共用的單一值，讀寫都在鎖內（URLSession 回呼、watchdog 與等待端之間使用）。
-private final class LockedBox<T> {
+final class LockedBox<T> {
     private let lock = NSLock()
     private var stored: T
     init(_ value: T) { stored = value }
@@ -115,7 +115,7 @@ class YabomishInputController: IMKInputController {
         }
     }()
 
-    private var panel: CandidatePanel { CandidatePanel.shared }
+    var panel: CandidatePanel { CandidatePanel.shared }
     /// 文件空間(轉換後)最後送出單元——delete-back 計量用。
     /// 學習鏈留原字空間(freq 表以原字為鍵),此處必須與文件內容一致,
     /// 否則擴展區字元(俓→𠇹,UTF-16 長 1→2)退格只刪半個字。
@@ -287,7 +287,7 @@ class YabomishInputController: IMKInputController {
         }
     }
 
-    private func showModeToast(_ text: String) {
+    func showModeToast(_ text: String) {
         showToast(text, style: ToastStyle(
             font: toastLabelFont(size: YabomishPrefs.toastFontSize),
             horizontalPadding: 32, minWidth: 56, verticalPadding: 20,
@@ -295,7 +295,7 @@ class YabomishInputController: IMKInputController {
         ), duration: 0.6, slot: .mode)
     }
 
-    private func showCodeHintToast(_ text: String, duration: Double = 1.2) {
+    func showCodeHintToast(_ text: String, duration: Double = 1.2) {
         showToast(text, style: ToastStyle(
             font: .systemFont(ofSize: 14, weight: .regular),
             horizontalPadding: 24, minWidth: 0, verticalPadding: 12,
@@ -409,7 +409,7 @@ class YabomishInputController: IMKInputController {
 
     /// 依引擎目前的中/英狀態設定系統 input mode（顯示在右上角圖示）。
     /// engine 是 per-client（controller 實例），此 property 亦 per-client。
-    private func applyInputModeIcon(client: NSObjectProtocol & IMKTextInput) {
+    func applyInputModeIcon(client: NSObjectProtocol & IMKTextInput) {
         let modeID = engine.isEnglishMode ? Self.inputModeIDEnglish : Self.inputModeIDChinese
         DebugLog.log("YabomishIM: applyInputModeIcon -> \(modeID) client=\(type(of: client))")
         lastPushedModeID = modeID
@@ -635,7 +635,7 @@ extension YabomishInputController {
     }
 
     private static var _engineClientKey = 0
-    private weak var engineClient: (NSObjectProtocol & IMKTextInput)? {
+    weak var engineClient: (NSObjectProtocol & IMKTextInput)? {
         get { (objc_getAssociatedObject(self, &Self._engineClientKey) as? WeakClientWrapper)?.client }
         set { objc_setAssociatedObject(self, &Self._engineClientKey, WeakClientWrapper(newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
     }
@@ -874,7 +874,7 @@ extension YabomishInputController {
 
     // MARK: - New Engine Helpers
 
-    private var notFoundRange: NSRange {
+    var notFoundRange: NSRange {
         NSRange(location: NSNotFound, length: NSNotFound)
     }
 
@@ -888,254 +888,6 @@ extension YabomishInputController {
         if !engine.composing.isEmpty {
             if !engine.currentCandidates.isEmpty { engine.handleSpace() }
             else { engine.handleEscape() }
-        }
-    }
-
-    // MARK: - 英文字典聯想（移植自 yabomish iOS 版）
-
-    /// 英文聯想狀態盒：extension 不能存儲存屬性，比照 engine 用 associated object。
-    private final class EnglishSuggestState {
-        var prefix = ""               // marked 組字中的前綴（保留實際大小寫）
-        var candidates: [String] = [] // 目前面板上的候選快照
-        lazy var userDict = UserEnglishDict(dir: AppConstants.sharedDir)
-    }
-    private static var _engStateKey = 0
-    private var engState: EnglishSuggestState {
-        if let s = objc_getAssociatedObject(self, &Self._engStateKey) as? EnglishSuggestState { return s }
-        let s = EnglishSuggestState()
-        objc_setAssociatedObject(self, &Self._engStateKey, s, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        return s
-    }
-    var engPrefix: String {
-        get { engState.prefix }
-        set { engState.prefix = newValue }
-    }
-    private var engCandidates: [String] {
-        get { engState.candidates }
-        set { engState.candidates = newValue }
-    }
-    private var engUserDict: UserEnglishDict { engState.userDict }
-    private static let englishSelKeys: [Character] = Array("123456789")
-
-    /// 英文模式＋聯想開啟時的按鍵路徑：字母累積為 marked 組字、數字鍵／
-    /// 點選送詞、Escape 丟棄、其餘鍵先送出前綴再放行（行為同無聯想）。
-    private func handleEnglishSuggest(keyCode: UInt16, wantShift: Bool,
-                                      client: NSObjectProtocol & IMKTextInput) -> Bool {
-        // marked 被外部收編（點選他處未走 deactivate）：前綴作廢重來
-        if !engPrefix.isEmpty, client.markedRange().length != engPrefix.count {
-            resetEnglishSuggestState()
-        }
-        if let ch = keyCodeToChar[keyCode], ch.isLetter {
-            engPrefix.append(wantShift ? Character(ch.uppercased()) : ch)
-            updateEnglishComposing(client: client)
-            return true
-        }
-        if keyCode == 51 { // Backspace
-            guard !engPrefix.isEmpty else { return false }
-            engPrefix.removeLast()
-            updateEnglishComposing(client: client)
-            return true
-        }
-        if let digit = keyCodeToDigit[keyCode], !engCandidates.isEmpty,
-           let word = panel.selectByKey(digit) {
-            selectEnglishCandidate(word, client: client)
-            return true
-        }
-        if keyCode == 53 { // Escape：丟棄組字不落底文
-            guard !engPrefix.isEmpty else { return false }
-            resetEnglishSuggest(client: client)
-            return true
-        }
-        // 其餘鍵（空白／Enter／Tab／標點／方向）：先落前綴再放行原按鍵
-        commitEnglishComposing(client: client)
-        // 詞界空白直送不經 IM——補入 AFM 語境,免英文單字在語境中黏連
-        if keyCode == 49 { engine.recordExternalCommitForAFM(" ") }
-        return false
-    }
-
-    /// 組字更新：marked 同步 + 候選重算（user dict 在前、字頻 trie 在後，同 iOS）。
-    private func updateEnglishComposing(client: NSObjectProtocol & IMKTextInput) {
-        if engPrefix.isEmpty {
-            client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                 replacementRange: notFoundRange)
-            engCandidates = []
-            panel.hide()
-            return
-        }
-        client.setMarkedText(engPrefix,
-                             selectionRange: NSRange(location: engPrefix.count, length: 0),
-                             replacementRange: notFoundRange)
-        let lower = engPrefix.lowercased()
-        var results: [String] = []
-        if lower.count >= 2 {
-            let trie = EnglishTrie.shared.search(prefix: lower, limit: 6).filter { $0 != lower }
-            let user = engUserDict.search(prefix: lower, limit: 4)
-                .filter { $0 != lower && !trie.contains($0) }
-            results = user + trie
-            if results.isEmpty && lower.count >= 3
-                && EnglishTrie.shared.search(prefix: lower, limit: 1).first != lower
-                && !engUserDict.contains(lower) {
-                results.append("+\(lower)")
-            }
-        }
-        engCandidates = results
-        showEnglishPanel(client: client)
-    }
-
-    /// 送出前綴字面並清場（空白／Enter／標點等放行前呼叫）。
-    private func commitEnglishComposing(client: NSObjectProtocol & IMKTextInput) {
-        guard !engPrefix.isEmpty else { return }
-        let committed = engPrefix  // reset 前先留副本：AFM 語境記帳用
-        client.insertText(committed, replacementRange: notFoundRange)
-        resetEnglishSuggestState()
-        panel.hide()
-        engine.recordExternalCommitForAFM(committed)
-    }
-
-    /// 選候選：insertText 會以送出的詞取代 marked 組字。
-    private func selectEnglishCandidate(_ word: String, client: NSObjectProtocol & IMKTextInput) {
-        var w = word
-        var addToDict = false
-        if w.hasPrefix("+") {
-            // "+word" 虛候選：把生詞收進使用者字典再送出
-            w = String(w.dropFirst())
-            addToDict = true
-        }
-        // 大小寫跟隨已打前綴（字典內永遠存小寫；送出時才轉）
-        let letters = engPrefix.filter(\.isLetter)
-        if !letters.isEmpty, letters.allSatisfy(\.isUppercase), letters.count > 1 {
-            w = w.uppercased()
-        } else if engPrefix.first?.isUppercase == true {
-            w = w.capitalized
-        }
-        if addToDict {
-            engUserDict.add(w)
-            showCodeHintToast("已加入字典：\(w.lowercased())")
-        }
-        client.insertText(w, replacementRange: notFoundRange)
-        resetEnglishSuggestState()
-        panel.hide()
-        engine.recordExternalCommitForAFM(w)
-    }
-
-    /// 清 marked 與面板（Escape／模式切換／聯想關閉時的殘留收拾）。
-    private func resetEnglishSuggest(client: (NSObjectProtocol & IMKTextInput)?) {
-        if let client, !engPrefix.isEmpty {
-            client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                 replacementRange: notFoundRange)
-        }
-        resetEnglishSuggestState()
-        panel.hide()
-    }
-
-    private func resetEnglishSuggestState() {
-        engPrefix = ""
-        engCandidates = []
-    }
-
-    /// 英文候選面板：與中文候選共用游標定位／固定模式邏輯。
-    private func showEnglishPanel(client: NSObjectProtocol & IMKTextInput) {
-        guard !engCandidates.isEmpty else { panel.hide(); return }
-        let cursorRect = Self.queryCursorRect(client: client,
-                                              markedLength: max(0, client.markedRange().length))
-        let hasCursor: Bool = {
-            guard cursorRect.minX > 0 || cursorRect.minY > 0
-                  || cursorRect.size.height > 0 else { return false }
-            let pt = NSPoint(x: cursorRect.midX, y: cursorRect.midY)
-            return NSScreen.screens.contains(where: { $0.visibleFrame.contains(pt) })
-        }()
-        if hasCursor {
-            let pt = NSPoint(x: cursorRect.midX, y: cursorRect.midY)
-            panel.targetScreen = NSScreen.screens.first(where: { $0.frame.contains(pt) })
-        }
-        let origin: NSPoint
-        if YabomishPrefs.panelPosition == "fixed" {
-            panel.fallbackFixed = false; origin = .zero
-        } else if hasCursor {
-            panel.fallbackFixed = false; origin = NSPoint(x: cursorRect.minX, y: cursorRect.minY)
-        } else {
-            panel.fallbackFixed = true; origin = .zero
-        }
-        // 固定窗碰撞迴避用：餵入本輪插入點矩形（無效則 nil,迴避不動作）
-        panel.avoidanceCaretRect = hasCursor ? cursorRect : nil
-        panel.modeTag = engine.currentModeLabel
-        panel.thumbHintSide = nil   // 英文聯想非組字碼，不顯示拇指提示
-        panel.setEnglishContent(true)
-        panel.show(candidates: engCandidates, selKeys: Self.englishSelKeys,
-                   at: origin, composing: engPrefix, preselectFirst: false)
-    }
-
-    /// 方向鍵導候選。固定模式（或游標水平跟隨）：左右移動、上下翻頁；
-    /// 直式（游標跟隨）：上下移動、左右翻頁。回傳是否已由導向處理。
-    @discardableResult
-    private func navigateCandidates(_ keyCode: UInt16) -> Bool {
-        if panel.isFixedMode || YabomishPrefs.cursorHorizontal {
-            switch keyCode {
-            case 123: panel.movePrev(); return true
-            case 124: panel.moveNext(); return true
-            case 126: panel.pageUp(); return true
-            case 125: panel.pageDown(); return true
-            default: return false
-            }
-        } else {
-            switch keyCode {
-            case 126: panel.moveUp(); return true
-            case 125: panel.moveDown(); return true
-            case 123: panel.pageUp(); return true
-            case 124: panel.pageDown(); return true
-            default: return false
-            }
-        }
-    }
-
-    private static var _shiftDownKey = 0
-    private var newEngineLastShiftDown: TimeInterval {
-        get { (objc_getAssociatedObject(self, &Self._shiftDownKey) as? NSNumber)?.doubleValue ?? 0 }
-        set { objc_setAssociatedObject(self, &Self._shiftDownKey, NSNumber(value: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
-    }
-
-    /// 每行程只提示一次「密碼欄位暫停」toast（避免每個按鍵都彈窗）。
-    private static var didNotifySecureInput = false
-
-    private static var _shiftUsedKey = 0
-    private var newEngineShiftUsed: Bool {
-        get { (objc_getAssociatedObject(self, &Self._shiftUsedKey) as? NSNumber)?.boolValue ?? false }
-        set { objc_setAssociatedObject(self, &Self._shiftUsedKey, NSNumber(value: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
-    }
-
-    /// 中英切換鍵（issue #18）：englishToggleKey ∈ {shift, capslock, both, none}。
-    /// capslock/both → Caps Lock 變專用切換鍵，.capsLock flag 不再有「大寫」語意，
-    /// 系統 caps 狀態/LED 是否翻轉皆不影響打字行為（由呼叫端遮罩）。
-    /// capslock → Shift 快按不觸發切換，但 Shift 當修飾鍵（暫時英文/萬用碼/符號）照常用。
-    /// none → 兩鍵皆不切（英文僅從輸入法選單選），.capsLock 恢復大寫語意。
-    private var capsLockToggles: Bool {
-        let k = YabomishPrefs.englishToggleKey
-        return k == "capslock" || k == "both"
-    }
-    private var shiftToggles: Bool {
-        let k = YabomishPrefs.englishToggleKey
-        return k == "shift" || k == "both"
-    }
-
-    /// 切換鍵的顯示名（首次使用提示等文案用）。
-    private var toggleKeyDisplay: String {
-        switch YabomishPrefs.englishToggleKey {
-        case "capslock": return "⇪"
-        case "both": return "⇪/Shift"
-        case "none": return "選單"
-        default: return "Shift"
-        }
-    }
-
-    private func toggleEnglishModeAndIcon() {
-        if !engine.composing.isEmpty { engine.handleEscape() }
-        resetEnglishSuggest(client: engineClient ?? client())
-        engine.toggleEnglishMode()
-        if let client = engineClient ?? client() {
-            applyInputModeIcon(client: client)
-            if let bid = client.bundleIdentifier() {
-                YabomishPrefs.recordEnglishMode(bundleID: bid, english: engine.isEnglishMode)
-            }
         }
     }
 
@@ -1453,323 +1205,6 @@ extension YabomishInputController: InputEngineDelegate {
         }
     }
 
-    #if !MINIMAL
-    // variant-matrix llm-commands: LLM 浮窗/preset/runFM/runAI 家族整區編譯期剔除——
-    // nano 離線承諾,不編入可達網路或 spawn 行程的 LLM 路徑(protocol 有預設 no-op)。
-    /// `,,AI` 裸指令：開獨立浮動輸入窗（nonactivating，client 焦點不動），
-    /// 可打中文/空白/任意輸入法內容；Enter 送出 → engineDidRequestLLM。
-    /// prefill 為 preset 樣板展開結果。開窗當下讀一次剪貼簿快照，窗內 {clip} 與送出共用它。
-    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {
-        let clip = Self.clipboardSnapshot()
-        let filled = prefill.replacingOccurrences(of: "{clip}", with: clip.text)
-        LLMPromptPanel.shared.show(prefill: filled) { [weak self] prompt in
-            // 送出沿用開窗時的快照，窗內 {clip} 與 CLI 模板的 {clip} 是同一份，送出時不再讀剪貼簿。
-            self?.requestLLM(prompt, clip: clip, ai: ai)
-        }
-    }
-
-    /// `,,PR` 裸指令：開 preset 選擇器；選中後把樣板送進 LLM 輸入窗讓使用者修改。
-    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {
-        guard !items.isEmpty else {
-            DebugLog.log("engineDidOpenPresetPicker: empty")
-            engineDidShowToast("無 preset — AI 分頁（設定程式）新增 type:preset 條目")
-            return
-        }
-        PresetPickerPanel.shared.show(items: items) { [weak self] prompt, ai in
-            self?.engineDidOpenLLMPrompt(prefill: prompt, ai: ai)
-        }
-    }
-
-
-    // MARK: - ,,AI prompt mode
-
-    /// 產生中的 fm 工作代次：切 app / deactivate / 新 prompt 會讓舊結果作廢。
-    /// static 全 app 共享——per-instance 計數器各算各的，兩個 controller 互不作廢。
-    private static var _llmGeneration = 0
-    private var llmGeneration: Int {
-        get { Self._llmGeneration }
-        set { Self._llmGeneration = newValue }
-    }
-
-    /// `,,AI<prompt>`（protocol 入口）：無樣板 → 剪貼簿只供 CLI 的 {clip} 佔位符。
-    /// 直送沒有輸入窗，剪貼簿在這次呼叫時讀一次。
-    func engineDidRequestLLM(_ prompt: String) {
-        requestLLM(prompt, clip: Self.clipboardSnapshot(), ai: nil)
-    }
-
-    /// 非同步呼叫 aiCommand 或 HTTP provider。完成時若當初觸發的 client
-    /// 仍有效且代次未過期 → commit 到游標；否則寫入剪貼簿 + toast。
-    /// 逾時 CLI 30s / HTTP 60s。
-    /// clip 是開窗（或直送）當下的剪貼簿快照，CLI 模板的 {clip} 用的就是它。
-    /// 送出時不再讀取剪貼簿。
-    /// ⚠️ HTTP 一律不自動附加剪貼簿——{clip} 佔位符是唯一的剪貼簿入口，
-    /// 避免裸 ,,AI 把剪貼簿全文送上第三方 API。
-    private func requestLLM(_ prompt: String, clip: (text: String, truncated: Bool),
-                            ai: CommaCommandRunner.PresetAI?) {
-        llmGeneration += 1
-        let gen = llmGeneration
-        let client = engineClient   // weak 參考先取強引用快照
-        DebugLog.log("requestLLM: gen=\(gen) prompt=\(prompt.prefix(40))")
-        // 生成中提示依有效來源分流（與 runFM 相同），不看全域模式。
-        let mode = CommaCommandRunner.effectiveAI(ai)?.mode ?? YabomishPrefs.aiMode
-        var label = (mode == "http" || mode == "agent") ? "AI 生成中…" : "fm 生成中…"
-        if clip.truncated {
-            label += "（剪貼簿超過 \(ClipboardProcessor.promptClipLimit) 字，已截斷）"
-        }
-        showModeToast(label)
-
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Self.runFM(prompt: prompt, clip: clip.text, ai: ai) { msg in
-                DispatchQueue.main.async { self?.showModeToast(msg) }
-            }
-            DispatchQueue.main.async {
-                guard let self = self else {
-                    // controller 已釋放（例如切換輸入法）：結果仍放進剪貼簿，不靜默丟棄
-                    if case .success(let text) = result { Self.putOnClipboard(text) }
-                    return
-                }
-                let stale = self.llmGeneration != gen
-                if stale {
-                    DebugLog.log("engineDidRequestLLM: stale gen (app 已切換)")
-                }
-                switch result {
-                case .success(let text):
-                    // 觸發時的 client 仍是當前 session 的 client 才直接送到游標；
-                    // 換欄位/換 app（含 stale）後寫入舊 client 會插錯地方 → 改放剪貼簿。
-                    // 注意：stale 不是丟棄——結果是使用者要的，靜默吞掉最糟。
-                    if !stale, let client, self.engineClient === client {
-                        let range = client.markedRange()
-                        client.insertText(text, replacementRange: range)
-                    } else {
-                        Self.putOnClipboard(text)
-                        self.showModeToast("焦點已切換：LLM 結果已放入剪貼簿")
-                    }
-                case .failure(let msg):
-                    // stale 時失敗訊息仍要給——使用者至少知道為什麼沒結果。
-                    self.showModeToast("LLM 失敗：\(msg)")
-                }
-            }
-        }
-    }
-
-    /// 讀剪貼簿並截到 promptClipLimit 字元。開窗或直送時呼叫一次，之後不再讀取。
-    private static func clipboardSnapshot() -> (text: String, truncated: Bool) {
-        ClipboardProcessor.capForPrompt(ClipboardProcessor.plainText() ?? "",
-                                        limit: ClipboardProcessor.promptClipLimit)
-    }
-
-    /// 把結果放進剪貼簿：焦點已離開或 controller 已釋放時的出口。
-    private static func putOnClipboard(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
-
-    private enum FMResult { case success(String), failure(String) }
-
-    /// 依有效 aiMode 分流：agent → runAIAgent；http → runAIHTTP；其餘（cli）→ runAICLI。
-    /// cli = spawn aiCommand（可帶 {clip} 剪貼簿 argv）；
-    /// http = POST aiBaseURL（只送 prompt——剪貼簿經 {clip} 佔位符已內嵌）。
-    /// notify 只用於非致命提示（例如進階參數 JSON 無效），在背景執行緒呼叫，由呼叫端轉到主執行緒。
-    private static func runFM(prompt: String, clip: String,
-                              ai: CommaCommandRunner.PresetAI?,
-                              notify: (String) -> Void) -> FMResult {
-        let effective = CommaCommandRunner.effectiveAI(ai)
-        let mode = effective?.mode ?? YabomishPrefs.aiMode
-        if mode == "agent" { return runAIAgent(prompt: prompt, ai: effective) }
-        if mode == "http" { return runAIHTTP(prompt: prompt, ai: effective, notify: notify) }
-        return runAICLI(prompt: prompt, clip: clip, ai: effective)
-    }
-
-    /// preset ai.mode "agent"：送到本機 agent（loopback 限定），回覆當成 LLM 結果。
-    /// url 由 preset 覆寫；clip 不送（agent 端點不吃模板，剪貼簿已在 prompt 層代換）。
-    private static func runAIAgent(prompt: String,
-                                   ai: CommaCommandRunner.PresetAI?) -> FMResult {
-        switch CommaCommandRunner.agentReply(payload: prompt, url: ai?.url) {
-        case "AGENT_BAD_ENDPOINT":
-            return .failure("agent 端點僅允許本機位址（127.0.0.1 / localhost / ::1）")
-        case .some(let reply):
-            return .success(reply)
-        case .none:
-            return .failure("agent 無回應（確認本機服務在跑：127.0.0.1:8765/ask）")
-        }
-    }
-
-    /// POST OpenAI Chat Completions：{base_url}/chat/completions，
-    /// body {model, messages:[{role:user, content: prompt}]}，回 choices[0].message.content。
-    /// api_key 有值才帶 Bearer。目前只實作 chat_completions——
-    /// codex_responses/anthropic_messages 第二期。
-    /// ⚠️ 剪貼簿絕不進 HTTP body：{clip} 只由 prompt 層的佔位符代換，
-    /// 使用者在浮動窗親眼看過才送。
-    private static func runAIHTTP(prompt: String, ai: CommaCommandRunner.PresetAI?,
-                                  notify: (String) -> Void) -> FMResult {
-        // api_mode 目前只實作 chat_completions；其他 mode 寫死送錯 shape 會
-        // 靜默 4xx——先回「尚未支援」比 debug HTTP dump 友善。
-        guard YabomishPrefs.aiAPIMode == "chat_completions" else {
-            return .failure("api_mode=\(YabomishPrefs.aiAPIMode) 尚未支援——目前只有 chat_completions")
-        }
-        let baseURL = ai?.baseURL ?? YabomishPrefs.aiBaseURL
-        guard let base = URL(string: baseURL
-                                   .trimmingCharacters(in: .whitespaces)
-                                   .trimmingCharacters(in: CharacterSet(charactersIn: "/"))),
-              var comp = URLComponents(url: base, resolvingAgainstBaseURL: false)
-        else { return .failure("aiBaseURL 不是合法 URL") }
-        comp.path = base.path + "/chat/completions"
-        guard let url = comp.url else { return .failure("aiBaseURL 組合失敗") }
-
-        let content = prompt
-        var body: [String: Any] = [
-            "messages": [["role": "user", "content": content]],
-        ]
-        let model = ai?.model ?? YabomishPrefs.aiModel
-        if !model.isEmpty { body["model"] = model }
-        // 進階參數（逐鍵合併）：全域 aiExtra 最底層 < 端點 extra < preset extra（同鍵覆寫）。
-        // 端點與 preset 的合併已在 effectiveAI 完成。保留鍵 model/messages 不許覆寫，
-        // extra 只補 effort/reasoning/thinking 之類。全域 aiExtra 格式錯誤時仍送出請求，只提示並略過。
-        var extras: [String: CommaCommandRunner.JSONValue] = [:]
-        if !YabomishPrefs.aiExtra.isEmpty {
-            if let d = YabomishPrefs.aiExtra.data(using: .utf8),
-               let g = try? JSONDecoder().decode([String: CommaCommandRunner.JSONValue].self, from: d) {
-                extras = g
-            } else {
-                notify("進階參數（JSON）格式錯誤，已略過")
-            }
-        }
-        if let p = ai?.extra { for (k, v) in p { extras[k] = v } }
-        for (k, v) in extras where k != "model" && k != "messages" {
-            body[k] = v.foundation
-        }
-        guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
-            return .failure("request body 編碼失敗")
-        }
-
-        var req = URLRequest(url: url, timeoutInterval: 60)
-        req.httpMethod = "POST"
-        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        // API key 解析順序：preset 明寫 → 合併後 keyAccount 指定的
-        // Keychain 項目 → "default" account → 舊版 plist 殘值（aiAPIKey）。
-        // 機密正規來源是 Keychain（AIKeychain），plist 僅殘值相容。
-        // ⚠️ 全域 key（default/plist）只在目標網址等於全域 API 連線時才用——
-        // endpoint/自訂 baseURL 綁到別的伺服器時，帶全域 key 等於把金鑰
-        // 洩給第三方端點（正是「已存端點」要避免的事故）。
-        let norm: (String) -> String = {
-            $0.trimmingCharacters(in: .whitespaces)
-              .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-              .lowercased()
-        }
-        let sameTarget = norm(baseURL) == norm(YabomishPrefs.aiBaseURL)
-        let presetKey = ai?.apiKey.flatMap { $0.isEmpty ? nil : $0 }
-        let accountKey = ai?.keyAccount.flatMap { AIKeychain.read(account: $0) }
-        let apiKey = presetKey ?? accountKey
-            ?? (sameTarget ? AIKeychain.read(account: "default") : nil)
-            ?? (sameTarget ? YabomishPrefs.aiAPIKey : nil)
-        if let apiKey, !apiKey.isEmpty {
-            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        }
-        req.httpBody = bodyData
-
-        let sem = DispatchSemaphore(value: 0)
-        // 回呼在 URLSession 的執行緒寫入結果。逾時後回呼仍可能晚到，所以結果放在鎖內的 box。
-        let outcome = LockedBox<FMResult>(.failure("無回應"))
-        URLSession.shared.dataTask(with: req) { data, resp, error in
-            defer { sem.signal() }
-            if let error { outcome.value = .failure("HTTP 失敗：\(error.localizedDescription)"); return }
-            guard let http = resp as? HTTPURLResponse else { outcome.value = .failure("非 HTTP 回應"); return }
-            guard http.statusCode == 200, let data else {
-                let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                outcome.value = .failure("HTTP \(http.statusCode)：\(msg.prefix(120))")
-                return
-            }
-            // OpenAI chat completions: choices[0].message.content
-            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let choices = json["choices"] as? [[String: Any]],
-                  let msg = choices.first?["message"] as? [String: Any],
-                  let text = msg["content"] as? String, !text.isEmpty
-            else { outcome.value = .failure("回應格式非 chat.completions"); return }
-            outcome.value = .success(text)
-        }.resume()
-        // 逾時後不再讀 box：晚到的回呼只會寫進沒有人讀的值
-        guard sem.wait(timeout: .now() + 60) == .success else { return .failure("逾時（60s）") }
-        return outcome.value
-    }
-
-    /// 同步執行 `aiCommand` 樣板（預設 `/usr/bin/fm respond {prompt}`），
-    /// 回傳 stdout 或錯誤描述。在背景佇列呼叫。
-    /// 樣板以空白切 argv：第一欄是可執行檔，{prompt} 佔位符整欄替換；
-    /// {clip} 佔位符同理（呼叫端已在 main thread 取好的剪貼簿快照——
-    /// NSPasteboard 在背景執行緒讀不保證安全）。沒寫 {prompt} 時 prompt 追加為最後一欄。
-    /// args 內不支援引號跳脫（MVP）。
-    /// ⚠️ 注意：{prompt}/{clip} 內容會進 argv — ps auxww 看得到，不適合放機密。
-    private static func runAICLI(prompt: String, clip: String,
-                                  ai: CommaCommandRunner.PresetAI?) -> FMResult {
-        // command 樣板：preset.command 優先，否則全域 aiCommand。
-        // 端點合併已在 runFM 的 effectiveAI 完成；AIEndpoint 無 command 欄
-        // ——cli 端點不支援，不會從 ai-endpoints.json 補樣板。
-        let tmpl = ai?.command ?? YabomishPrefs.aiCommand
-        let argv = CommaCommandRunner.buildCLIArgv(template: tmpl, prompt: prompt, clip: clip)
-        guard let exec = argv.first, !exec.isEmpty else {
-            return .failure("aiCommand 為空")
-        }
-        let execURL: URL
-        if exec.contains("/") {
-            execURL = URL(fileURLWithPath: exec)
-        } else {
-            // 無路徑 → 走 PATH：/usr/bin/env 做 lookup，與使用者在 shell 打的行為一致
-            execURL = URL(fileURLWithPath: "/usr/bin/env")
-        }
-        if exec.contains("/"), !FileManager.default.isExecutableFile(atPath: exec) {
-            return .failure("\(exec) 不存在或不可執行")
-        }
-        let p = Process()
-        p.executableURL = execURL
-        p.arguments = exec.contains("/") ? Array(argv.dropFirst()) : argv
-        let out = Pipe(); let err = Pipe()
-        p.standardOutput = out; p.standardError = err
-        do { try p.run() } catch {
-            return .failure("fm 啟動失敗：\(error.localizedDescription)")
-        }
-        // Watchdog：30 秒仍在執行 → SIGTERM；再過 2 秒仍未結束 → SIGKILL。
-        // 只有 watchdog 設定的旗標才算逾時：子程序自行結束或被其他訊號終止，不會誤報，
-        // 已結束的程序也不會再收到 SIGTERM。
-        let timedOut = LockedBox(false)
-        let watchdog = DispatchWorkItem {
-            guard p.isRunning else { return }
-            timedOut.value = true
-            p.terminate()
-            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
-                if p.isRunning { kill(p.processIdentifier, SIGKILL) }
-            }
-        }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: watchdog)
-        // 兩條 pipe 各開一條 drain 執行緒：先 waitUntilExit 再讀會在
-        // 輸出 >64KB（pipe buffer）時 deadlock——child 卡在 write 永不 exit。
-        var outData = Data(); var errData = Data()
-        let drain = DispatchGroup()
-        drain.enter()
-        DispatchQueue.global().async {
-            outData = out.fileHandleForReading.readDataToEndOfFile(); drain.leave()
-        }
-        drain.enter()
-        DispatchQueue.global().async {
-            errData = err.fileHandleForReading.readDataToEndOfFile(); drain.leave()
-        }
-        p.waitUntilExit()
-        watchdog.cancel()
-        drain.wait()
-        let stdout = String(data: outData, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let stderr = String(data: errData, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if timedOut.value { return .failure("逾時（30s）") }
-        guard p.terminationStatus == 0 else {
-            // fm 常見錯誤：license 未同意、模型未就緒、裝置不支援 → 把 stderr 給使用者
-            let detail = stderr.isEmpty ? "exit \(p.terminationStatus)" : stderr
-            return .failure(detail.count > 60 ? String(detail.prefix(60)) + "…" : detail)
-        }
-        guard !stdout.isEmpty else { return .failure("fm 無輸出") }
-        return .success(stdout)
-    }
-    #endif  // !MINIMAL (llm-commands)
-
     func engineDidSuggest(_ suggestions: [String]) {
         guard let client = engineClient else { return }
         DebugLog.log("engineDidSuggest: \(suggestions.count) suggestions")
@@ -1823,7 +1258,7 @@ extension YabomishInputController: InputEngineDelegate {
 
     // MARK: - Cursor rect (OpenVanilla approach, fixes Chrome omnibox)
 
-    private static func queryCursorRect(client: IMKTextInput, markedLength: Int) -> NSRect {
+    static func queryCursorRect(client: IMKTextInput, markedLength: Int) -> NSRect {
         // Primary: attributes(forCharacterIndex:lineHeightRectangle:)
         // Works in Chrome omnibox where firstRect returns garbage.
         var rect = NSRect.zero
