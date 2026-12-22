@@ -343,6 +343,23 @@ cp -R "$IM_SRC" "/Library/Input Methods/"
 chmod -R a+rX "$APP"
 
 if [ "__BAKED_HAS_PREFS__" = "1" ]; then
+    # 換檔前先殺運行中的 stable prefs:rm -rf 對活體換檔,舊進程成半殘殭屍,
+    # 使用者再開會喚醒殭屍而非新版。三變體進程同名,stable 的特徵是
+    # 「無 -prefsSuite 參數」——逐 pid 過濾精準殺,不誤傷 dev/nano。
+    for spid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+        ps -p "$spid" -o command= 2>/dev/null | grep -q "prefsSuite" || kill "$spid" 2>/dev/null
+    done
+    for _k in 1 2 3 4 5 6 7 8 9 10; do
+        _alive=0
+        for apid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+            ps -p "$apid" -o command= 2>/dev/null | grep -q "prefsSuite" || _alive=1
+        done
+        [ "$_alive" = "0" ] && break
+        sleep 0.1
+    done
+    for spid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+        ps -p "$spid" -o command= 2>/dev/null | grep -q "prefsSuite" || kill -9 "$spid" 2>/dev/null
+    done
     rm -rf "/Applications/YabomishPrefs.app"
     cp -R "$PREFS_SRC" "/Applications/"
     chmod -R a+rX "/Applications/YabomishPrefs.app"
