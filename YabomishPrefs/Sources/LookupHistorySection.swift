@@ -119,7 +119,7 @@ struct LookupHistorySection: View {
             exportedPath = nil
         } else {
             // #36：與 IM 共寫 freq.db，BUSY 時不可假裝清除成功
-            os_log(.error, "LookupHistorySection: 清除查字歷史失敗（\(String(cString: sqlite3_errmsg(db)))）")
+            os_log(.error, "LookupHistorySection: 清除查字歷史失敗（\(String(cString: sqlite3_errmsg(db)), privacy: .public)）")
         }
     }
 

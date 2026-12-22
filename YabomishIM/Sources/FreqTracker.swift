@@ -530,7 +530,9 @@ final class FreqTracker {
         // Backup first
         let backup = dir + "/freq.json.bak"
         if !FileManager.default.fileExists(atPath: backup) {
-            try? FileManager.default.copyItem(atPath: jsonPath, toPath: backup)
+            // 保險副本失敗不中止遷移（解碼失敗時原檔照樣保留,雙重保險），但必須留痕。
+            do { try FileManager.default.copyItem(atPath: jsonPath, toPath: backup) }
+            catch { DebugLog.log("FreqTracker migrateFromJSON backup: \(error.localizedDescription)") }
         }
         do {
             let s = try JSONDecoder().decode(JSONStorage.self, from: data)
