@@ -173,7 +173,7 @@ struct CandidateTab: View {
                             Stepper("\(Int(store.fixedAvoidanceGap)) pt", value: $store.fixedAvoidanceGap, in: 0...40, step: 2)
                         }
                     }
-                    Text("輸入位置貼近螢幕底部時（如終端機），固定窗會遮住正在輸入的那一行。碰撞時自動抬升到輸入行上方，或暫時改為跟隨游標。打字中隨時可用 ,,RP 指令讓固定窗歸位中央。")
+                    Text("輸入位置貼近螢幕底部時（如終端機），固定窗會遮住正在輸入的那一行。碰撞時自動抬升到輸入行上方，或暫時改為跟隨游標。打字中隨時可用 ,,RP 指令讓固定窗歸位中央。注意:手動拖拉固定窗後會自動關閉迴避(手動定位優先),要恢復請回這裡重新開啟。")
                         .font(Typo.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

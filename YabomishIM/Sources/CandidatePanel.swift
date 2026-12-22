@@ -1027,6 +1027,13 @@ final class CandidatePanel: NSPanel {
         guard abs(frame.origin.y - dragStartY) > 0.5 else { return }
         let dockH = dockBottomHeight(screen: screen)
         YabomishPrefs.fixedYOffset = frame.origin.y - screen.frame.minY - dockH
+        // 手動定位優先於自動化:拖過即關閉碰撞迴避——使用者已明示「我要它在這」,
+        // 迴避再搬就是軟體與人打架。恢復路徑:設定頁重新開啟(狀態全在可見偏好鍵,
+        // 不做隱藏旗標;,,RP 只管位置歸位,不洗明示的 off)。
+        if YabomishPrefs.fixedAvoidance != "off" {
+            YabomishPrefs.fixedAvoidance = "off"
+            DebugLog.log("YabomishIM: 固定窗拖拉->碰撞迴避已關閉(設定可重開)")
+        }
     }
 
     // MARK: - Fixed mode: right-click context menu
