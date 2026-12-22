@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.server_url == 'https://github.com'  # Forgejo 無 Pages,skip 防噪音
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -30,6 +31,7 @@ jobs:
           path: site/dist
 
   deploy:
+    if: github.server_url == 'https://github.com'  # Forgejo 無 Pages,skip 防噪音
     needs: build
     runs-on: ubuntu-latest
     permissions:
