@@ -599,7 +599,7 @@ struct YabomishPrefs {
     /// 英文模式下的字典補全聯想（移植自 iOS 版；預設開）
     static var englishNextWord: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishNextWord }
-        set { snapshotLock.lock(); _snapshot.englishNextWord = newValue; snapshotLock.unlock() }
+        set { defaults.set(newValue, forKey: "englishNextWord"); refreshSnapshot() }
     }
     static var englishSuggest: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishSuggest }

@@ -312,6 +312,7 @@ cd yabomish && ./yabomish.sh
 | 維基語料 | 中文維基百科 zhwiki dump | CC-BY-SA 3.0 |
 | 新聞詞頻 | 國家教育研究院 新聞語料庫 | 政府開放資料 |
 | 萌典字頻 | [萌典](https://www.moedict.tw/) | CC0 |
+| 英文詞組聯想 | Leipzig Corpora Collection + Tatoeba 口語句 | CC BY |
 | Emoji | [Unicode CLDR](https://cldr.unicode.org/) | Unicode License |
 | App 圖示（icns） | [Twemoji](https://twemoji.twitter.com/) fried-shrimp（鏡像・加深底改作） | CC-BY 4.0（署名見 `NOTICE`） |
 

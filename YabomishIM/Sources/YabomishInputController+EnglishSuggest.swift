@@ -64,7 +64,16 @@ extension YabomishInputController {
             return true
         }
         if keyCode == 53 { // Escape：丟棄組字不落底文
-            guard !engPrefix.isEmpty else { return false }
+            guard !engPrefix.isEmpty else {
+                // 前綴空但預測在列:Escape=斷鏈意圖,收面板+清前一詞,吞鍵不透傳
+                if !engCandidates.isEmpty {
+                    engCandidates = []
+                    panel.hide()
+                    engState.lastCommittedWord = ""
+                    return true
+                }
+                return false
+            }
             resetEnglishSuggest(client: client)
             return true
         }
