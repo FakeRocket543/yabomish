@@ -1,5 +1,8 @@
 import SwiftUI
 
+// 精靈視覺規格（ui-ux-pro-max 移植 macOS）：
+// type scale: 大標 .title(26) / 節標 15 semibold / 內文 15 / 說明 13 secondary
+// spacing: 8pt 節奏（8/16/24/32）;快捷鍵 kbd 膠囊＋說明雙欄;主按鈕 borderedProminent
 struct WelcomeView: View {
     @Bindable var store: PrefsStore
     @State private var page = 0
@@ -10,18 +13,16 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // macOS 無 iOS 式 paging dots：TabView(.automatic) 只剩空白頂欄，
-            // 改 ZStack/if 切頁＋手刻 dots
             ZStack {
                 if page == 0 {
                     welcomePage(
                         icon: "doc.text",
                         title: "匯入字表",
                         lines: [
-                            "首次使用需要匯入嘸蝦米字表（liu.cin）。",
+                            "首次使用需要匯入嘸蝦米字表(liu.cin)。",
                             "切換到 Yabomish 時會自動引導匯入。",
                         ],
-                        status: cinExists ? "✓ 已偵測到 liu.cin，可直接開始使用" : nil
+                        status: cinExists ? "已偵測到 liu.cin,可直接開始使用" : nil
                     )
                 } else if page == 1 {
                     welcomePage(
@@ -31,7 +32,7 @@ struct WelcomeView: View {
                             "系統設定 → 鍵盤 → 輸入方式",
                             "點「+」→ 找到「繁體中文」→「Yabomish」",
                             "加入後即可從狀態列切換使用。",
-                            "（若清單中找不到,請登出再登入一次）",
+                            "(若清單中找不到,請登出再登入一次)",
                         ]
                     )
                 } else if page == 2 {
@@ -46,35 +47,39 @@ struct WelcomeView: View {
             HStack {
                 Button("略過") { onDone() }
                     .foregroundStyle(.secondary)
+                    .font(.system(size: 14))
                 if page > 0 {
                     Button("上一步") { withAnimation { page -= 1 } }
+                        .font(.system(size: 14))
                 }
                 Spacer()
-                // 頁碼指示
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(0..<pageCount, id: \.self) { i in
                         Circle()
                             .fill(i == page ? Color.accentColor : Color.secondary.opacity(0.3))
-                            .frame(width: 7, height: 7)
+                            .frame(width: i == page ? 9 : 7, height: i == page ? 9 : 7)
                     }
                 }
                 Spacer()
                 if page < pageCount - 1 {
                     Button("下一步") { withAnimation { page += 1 } }
                         .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                 } else {
                     Button("開始使用") { onDone() }
                         .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                 }
             }
-            .padding(.horizontal, 24).padding(.vertical, 14)
+            .padding(.horizontal, 24).padding(.vertical, 16)
         }
-        .frame(minWidth: 460, minHeight: 380)
+        .frame(minWidth: 560, minHeight: 460)
         .padding(12)
         .onAppear { detectCin() }
     }
 
-    /// 第一頁偵測 liu.cin 是否已存在（存在即顯示狀態，不再催匯入）
     private func detectCin() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let path = dir.appendingPathComponent("Yabomish/liu.cin").path
@@ -86,15 +91,29 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private func choicePage() -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 24) {
             Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 40))
+                .font(.system(size: 52))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(Color.accentColor)
-            Text("首次設定").font(.title2.bold())
+            Text("首次設定").font(.title.bold())
 
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("中英切換鍵").font(.headline)
+            VStack(alignment: .leading, spacing: 20) {
+                #if !MINIMAL
+                // 快速模版:只動「聯想+方向鍵」體驗組合——切換鍵是肌肉記憶,
+                // 模版覆蓋會惹怒用戶。點了即套用,下方開關即時連動(同一 store binding)。
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("快速模版").font(.system(size: 15, weight: .semibold))
+                    HStack(spacing: 10) {
+                        templateButton("傳統純粹", "hand.raised", suggest: false, arrows: false)
+                        templateButton("推薦", "star.fill", suggest: true, arrows: true)
+                        templateButton("文書工作", "tablecells", suggest: true, arrows: false)
+                    }
+                }
+                Divider()
+                #endif
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("中英切換鍵").font(.system(size: 15, weight: .semibold))
                     Picker("中英切換鍵", selection: $store.englishToggleKey) {
                         Text("Shift 快按").tag("shift")
                         Text("⇪ Caps").tag("capslock")
@@ -103,25 +122,30 @@ struct WelcomeView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .controlSize(.large)
                 }
                 #if !MINIMAL
                 // nano 離線契約:無聯想引擎,兩個聯想開關在 MINIMAL 無消費者不顯示
                 Divider()
                 Toggle(isOn: $store.suggestEnabled) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("聯想輸入").font(.headline)
-                        Text("打完字依上下文提示下一字;不習慣可關").font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("聯想輸入").font(.system(size: 15, weight: .semibold))
+                        Text("打完字依上下文提示下一字;不習慣可關")
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                 }
+                .toggleStyle(.switch)
                 Toggle(isOn: $store.arrowNavigateSuggest) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("方向鍵瀏覽聯想候選").font(.headline)
-                        Text("關閉後方向鍵直接移游標——試算表、編輯器工作建議關").font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("方向鍵瀏覽聯想候選").font(.system(size: 15, weight: .semibold))
+                        Text("關閉後方向鍵直接移游標——試算表、編輯器工作建議關")
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                 }
+                .toggleStyle(.switch)
                 #endif
             }
-            .frame(maxWidth: 340)
+            .frame(maxWidth: 400)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -130,50 +154,121 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private func shortcutPage() -> some View {
-        #if MINIMAL
-        // variant-matrix: nano=單一繁中,無注音/拼音/同音字/聯想;
-        // CommaCommandHelp 同款分流,兩教學面一致
-        welcomePage(
-            icon: "command",
-            title: "常用快捷鍵",
-            lines: [
-                "Shift 單擊　　切換中／英文（預設,可改）",
-                "Shift+Space　全形空白",
-                "Shift+*　　　萬用字元",
-                "Tab / 方向鍵　翻頁選字",
-            ]
-        )
-        #else
-        welcomePage(
-            icon: "command",
-            title: "常用快捷鍵",
-            lines: [
-                "Shift 單擊　　切換中／英文（預設,可改）",
-                ",,ZH　　　　　注音反查模式",
-                "Shift+Space　全形空白",
-                "Shift+*　　　萬用字元",
-                "Tab / 方向鍵　翻頁選字（預設,可改）",
-            ]
-        )
-        #endif
+        VStack(spacing: 24) {
+            Image(systemName: "command")
+                .font(.system(size: 52))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color.accentColor)
+            Text("常用快捷鍵").font(.title.bold())
+            VStack(alignment: .leading, spacing: 12) {
+                #if MINIMAL
+                // variant-matrix: nano=單一繁中,無注音/拼音/同音字/聯想;
+                // CommaCommandHelp 同款分流,兩教學面一致
+                keyRow("Shift", "切換中/英文(預設,可改)")
+                keyRow("Shift+Space", "全形空白")
+                keyRow("Shift+*", "萬用字元")
+                keyRow("Tab / 方向鍵", "翻頁選字")
+                #else
+                keyRow("Shift", "切換中/英文(預設,可改)")
+                keyRow(",,ZH", "注音反查模式")
+                keyRow("Shift+Space", "全形空白")
+                keyRow("Shift+*", "萬用字元")
+                keyRow("Tab / 方向鍵", "翻頁選字(預設,可改)")
+                #endif
+            }
+            .frame(maxWidth: 420)
+            Text("全部可在「偏好設定 → 快捷鍵」修改")
+                .font(.system(size: 13)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    #if !MINIMAL
+    /// 模版膠囊:一次性套用(寫入 store),非持久綁定——用戶之後微調不脫離狀態
+    @ViewBuilder
+    private func templateButton(_ name: String, _ icon: String, suggest: Bool, arrows: Bool) -> some View {
+        // 選中態判定:聯想關時方向鍵值無意義(它只瀏覽聯想),不列入比對——
+        // 否則「傳統純粹」在 suggest=false/arrows=true 殘值下永不亮
+        let isActive = store.suggestEnabled == suggest && (!suggest || store.arrowNavigateSuggest == arrows)
+        return Button {
+            withAnimation {
+                store.suggestEnabled = suggest
+                store.arrowNavigateSuggest = arrows
+            }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 20))
+                Text(name)
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(isActive ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(isActive ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: isActive ? 1.5 : 0.5)
+            )
+            .foregroundStyle(isActive ? Color.accentColor : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+    #endif
+
+    /// kbd 膠囊＋說明雙欄列
+    @ViewBuilder
+    private func keyRow(_ keys: String, _ desc: String) -> some View {
+        HStack(spacing: 16) {
+            Text(keys)
+                .font(.system(size: 14, weight: .medium, design: .monospaced))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.secondary.opacity(0.12))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5)
+                )
+                .frame(minWidth: 130, alignment: .center)
+            Text(desc)
+                .font(.system(size: 15))
+            Spacer()
+        }
+    }
+
+    // MARK: - P1/P2 通用資訊頁
 
     @ViewBuilder
     private func welcomePage(icon: String, title: String, lines: [String], status: String? = nil) -> some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 24) {
             Image(systemName: icon)
-                .font(.system(size: 40))
+                .font(.system(size: 52))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(Color.accentColor)
             Text(title)
-                .font(.title2.bold())
-            VStack(alignment: .leading, spacing: 6) {
+                .font(.title.bold())
+            VStack(alignment: .leading, spacing: 12) {
                 ForEach(lines, id: \.self) { line in
-                    Text(line).font(.body)
+                    Text(line)
+                        .font(.system(size: 15))
+                        .lineSpacing(4)
                 }
             }
-            .frame(maxWidth: 340)
+            .frame(maxWidth: 400)
             if let status {
-                Text(status).font(.body).foregroundStyle(Color.green)
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.green)
+                    Text(status).font(.system(size: 14, weight: .medium))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(
+                    Capsule().fill(Color.green.opacity(0.12))
+                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
