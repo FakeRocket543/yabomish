@@ -241,7 +241,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 |:---:|:---:|
 | ![AI](docs/images/prefs-ai.webp) | ![關於](docs/images/prefs-about.webp) |
 
-首次開啟有四頁引導（匯入字表 → 登出再登入 → 加入輸入方式 → 常用快捷鍵）。
+首次開啟有四頁引導（匯入字表 → 加入輸入方式 → 首次設定 → 常用快捷鍵）：第三頁可直接決定中英切換鍵、聯想輸入、方向鍵行為，不必事後翻設定；找不到輸入法時才需登出再登入。
 
 ## YabomishDev 實驗變體（開發者）
 
