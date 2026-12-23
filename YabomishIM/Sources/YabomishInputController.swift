@@ -907,14 +907,15 @@ extension YabomishInputController {
         }
     }
 
-    // MARK: - 啟用時模式解析（inputModePolicy 三檔）
+    // MARK: - 啟用時模式解析（inputModePolicy 四檔）
 
     /// 啟用時依 inputModePolicy 決定目標模式再推送；取代舊版無條件盲推
     /// （fresh controller 引擎初始中文,盲推會在系統交付前洗掉使用者的選單 English 選擇）。
     /// remember：per-app 記憶表是唯一事實來源,【每次】啟用都按 bundle-id 重查——
     /// 不依賴 controller 實例留存（macOS 對實例生命週期無保證：重建/共用皆可能,
     /// 舊版「引擎態即記憶」在實例未留存時永遠讀不到回程中文記憶,英文持續侵權）。
-    /// 無記憶時：系統現行 mode(valueForTag 可讀時) → 回落中文。reset 兩檔：強制。
+    /// 無記憶時：系統現行 mode(valueForTag 可讀時) → 回落中文。
+    /// reset 兩檔：強制。global(#31)：全域鍵最後切換者贏,無記錄落中文。
     private func resolveInputModeOnActivation(client: NSObjectProtocol & IMKTextInput) {
         let policy = YabomishPrefs.inputModePolicy
         let targetEnglish: Bool
