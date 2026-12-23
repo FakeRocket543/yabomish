@@ -170,6 +170,36 @@ def apply_variant_aliases(entries: dict[str, list[str]]) -> int:
                 added += 1
     return added
 
+def build_english_2w(tsv_path: str, out_path: str, top_k: int = 8):
+    """Norvig count_2w.txt (word1 word2\\tcount) → WBMM。
+    只留雙方皆純小寫字母的 bigram(濾掉數字/大寫起頭/專名碎片),
+    每 key 取 count 前 top_k——next-word 候選只需頭部幾個。"""
+    import re
+    alpha = re.compile(r'^[a-z]+$')
+    per_key = {}
+    with open(tsv_path, encoding='utf8', errors='replace') as f:
+        for line in f:
+            parts = line.rstrip('\n').split('\t')
+            if len(parts) != 2:
+                continue
+            words = parts[0].split(' ')
+            if len(words) != 2:
+                continue
+            w1, w2 = words
+            if not (alpha.match(w1) and alpha.match(w2)):
+                continue
+            try:
+                cnt = int(parts[1])
+            except ValueError:
+                continue
+            per_key.setdefault(w1, []).append((w2, cnt))
+    entries = {}
+    for w1, pairs in per_key.items():
+        pairs.sort(key=lambda x: -x[1])
+        entries[w1] = [w for w, _ in pairs[:top_k]]
+    print(f"English 2w: {len(per_key)} keys → WBMM (top{top_k}/key)")
+    build_wbmm(entries, out_path)
+
 def build_bigram_json(json_path: str, out_path: str):
     """Build WBMM from word_bigram.json {key: [val1, val2, ...]}.
 
@@ -207,6 +237,8 @@ if __name__ == '__main__':
         build_prefix(sys.argv[2], sys.argv[3], min_len)
     elif mode == 'bigram_json':
         build_bigram_json(sys.argv[2], sys.argv[3])
+    elif mode == 'english_2w':
+        build_english_2w(sys.argv[2], sys.argv[3])
     else:
         print(f"Unknown mode: {mode}")
         sys.exit(1)

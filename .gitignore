@@ -62,3 +62,4 @@ YabomishPrefs/YabomishNanoPrefs.app
 .agents/
 .research/
 .nano-e2e/
+yabomish_data/english_bigram/count_2w.txt

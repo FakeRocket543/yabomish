@@ -11,7 +11,7 @@ RES="$ROOT/YabomishIM/Resources"
 OUT="$ROOT/build"
 mkdir -p "$OUT"
 
-LITE_FILES="bigram.bin trigram.bin word_ngram.bin word_news.bin chengyu.bin phrases.bin ner_phrases.bin yoji.bin emoji_char_map.json region_tw.txt region_cn.txt"
+LITE_FILES="bigram.bin trigram.bin word_ngram.bin english_bigram.bin word_news.bin chengyu.bin phrases.bin ner_phrases.bin yoji.bin emoji_char_map.json region_tw.txt region_cn.txt"
 
 missing=0
 for f in $LITE_FILES; do
