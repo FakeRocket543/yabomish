@@ -196,12 +196,32 @@ struct HelpTab: View {
 
     // MARK: - 輕量 markdown 渲染(子集:#/##/### 標題、- 清單含兩空格縮排、其餘內文)
 
+    /// 關聯圖解說圖(tools/help-deps.html → headless Chrome 渲染,透明底雙主題通用)。
+    /// NSImage 對非 @2x 命名 png 以像素=點顯示,須手動設半寬高才是 retina 正解。
+    private func helpDepsImage() -> NSImage? {
+        guard let url = Bundle.main.url(forResource: "help-deps", withExtension: "png"),
+              let img = NSImage(contentsOf: url) else { return nil }
+        let rep = img.representations.first
+        if let px = rep?.pixelsWide, let py = rep?.pixelsHigh, px > 0, py > 0 {
+            img.size = NSSize(width: px / 2, height: py / 2)
+        }
+        return img
+    }
+
     @ViewBuilder
     private func helpMarkdown(_ md: String) -> some View {
         let lines = md.components(separatedBy: "\n")
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 helpLine(line)
+                // 關聯圖是 2D 空間關係,文字樹載不動——標題下注入圖解,文字樹保留供搜尋/精確查
+                if line.hasPrefix("## 設定關聯圖"), let img = helpDepsImage() {
+                    Image(nsImage: img)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: 660)
+                        .padding(.vertical, 6)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

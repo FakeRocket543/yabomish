@@ -226,6 +226,7 @@ build_prefs() {
         cp "$PREFS_DIR/Resources/AppIconDev.icns" "$PREFS_APP/Contents/Resources/"
     fi
     [ -f "$PREFS_DIR/Resources/help.md" ] && cp "$PREFS_DIR/Resources/help.md" "$PREFS_APP/Contents/Resources/"
+    [ -f "$PREFS_DIR/Resources/help-deps.png" ] && cp "$PREFS_DIR/Resources/help-deps.png" "$PREFS_APP/Contents/Resources/"
 
     local HASH; HASH=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
     local STAMP; STAMP=$(date +%Y%m%d.%H%M)

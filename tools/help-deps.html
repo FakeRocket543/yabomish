@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { width:680px; padding:18px 20px; background:transparent;
+         font-family:-apple-system,"PingFang TC","Helvetica Neue",sans-serif; }
+  .panel { border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .pa { display:inline-block; background:rgba(124,92,252,.10); border:1px solid rgba(124,92,252,.55); }
+  .pb { background:rgba(107,114,128,.06); border:1px solid rgba(107,114,128,.25); }
+  .row { display:flex; align-items:flex-start; }
+  .gate { color:#fff; font-weight:700; font-size:15px; border-radius:8px;
+          padding:6px 14px; white-space:nowrap; }
+  .purple { background:#7C5CFC; } .teal { background:#0E7490; }
+  .blue { background:#2563EB; }   .orange { background:#C2410C; }
+  .mid { background:#EDE9FE; color:#5B21B6; font-weight:600; font-size:13px;
+         border-radius:7px; padding:4px 10px; white-space:nowrap;
+         border:1px solid #C4B5FD; }
+  .leaf { background:#F3F4F6; color:#1F2937; font-size:12.5px; border-radius:6px;
+          padding:3px 9px; white-space:nowrap; border:1px solid #D1D5DB;
+          display:inline-block; }
+  .children { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .linkline { color:#808088; font-size:13px; padding:4px 2px 0; }
+  .col { display:flex; flex-direction:column; gap:6px; }
+  .sub { margin-left:14px; padding-left:10px; border-left:2px solid #C4B5FD;
+         display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .sysrow { display:flex; gap:12px; }
+  .sys { flex:1; border-radius:12px; padding:12px 14px;
+         background:rgba(107,114,128,.06); border:1px solid rgba(107,114,128,.25); }
+  .note { color:#808088; font-size:11.5px; margin-top:4px; line-height:1.5; }
+  .tag { font-size:10.5px; color:#fff; background:rgba(0,0,0,.28);
+         border-radius:4px; padding:1px 5px; margin-left:6px; font-weight:500; }
+</style></head><body>
+
+<div class="panel pa">
+  <div class="row" style="align-items:center">
+    <span class="gate purple">聯想輸入<span class="tag">聯想頁 · 總開關</span></span>
+    <span class="linkline">關掉它,下面全部灰階</span>
+  </div>
+  <div class="children">
+    <span class="leaf">方向鍵瀏覽候選</span>
+    <span class="leaf">聯想預先反白</span>
+    <span class="leaf">語境切換</span>
+    <span class="leaf">聯想層順序</span>
+    <span class="leaf">詞級語料來源</span>
+  </div>
+  <div class="children" style="margin-top:10px; align-items:center">
+    <span class="mid">AFM 停頓補全(子開關·需 macOS 26)</span>
+  </div>
+  <div class="sub" style="margin-top:6px">
+    <span class="leaf">下一句建議</span>
+    <span class="leaf">英文續寫</span>
+    <span class="leaf">候選數</span>
+    <span class="leaf">停頓秒數</span>
+    <span class="leaf">建議顯示秒數</span>
+  </div>
+</div>
+
+<div class="sysrow">
+  <div class="sys">
+    <span class="gate teal" style="font-size:13.5px">英文聯想輸入<span class="tag">英數頁</span></span>
+    <div class="children">
+      <span class="leaf">英文補全候選</span>
+    </div>
+    <div class="note">關閉只停補全;「自訂詞」清單保留可管理</div>
+  </div>
+  <div class="sys">
+    <span class="gate blue" style="font-size:13.5px">選字窗位置<span class="tag">候選窗頁</span></span>
+    <div class="children">
+      <span class="leaf">游標跟隨:字型大小 · 橫向候選</span>
+      <span class="leaf">固定位置:字型 · 背景透明度 · 碰撞迴避 · 抬升間隙</span>
+    </div>
+    <div class="note">二選一,各自帶專屬項</div>
+  </div>
+  <div class="sys">
+    <span class="gate orange" style="font-size:13.5px">描邊<span class="tag">候選窗頁</span></span>
+    <div class="children">
+      <span class="leaf">描邊顏色</span>
+      <span class="leaf">描邊粗細</span>
+    </div>
+    <div class="note">開啟後才能設定</div>
+  </div>
+</div>
+
+</body></html>
