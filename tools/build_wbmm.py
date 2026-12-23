@@ -135,18 +135,41 @@ def build_prefix(txt_path: str, out_path: str, min_len: int = 2):
     print(f"Prefix: {len(terms)} terms → {len(entries)} prefix keys")
     build_wbmm(dict(entries), out_path)
 
+# 值清洗:起頭須為字母/數字/CJK,全體僅 字母/數字/CJK/+_.-——
+# wiki markup 殘渣(&nbsp;、“Location、User:Shizhao、-- by)會原樣變候選,
+# 合法接續(10月、1日、iPhone、UTC)不受影响。
+_CLEAN_VAL = re.compile(
+    r'^[A-Za-z0-9\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]'
+    r'[A-Za-z0-9\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u00b7\u3007\u3040-\u30ff+_.\-]*$')
+# 接續類(第二字起)比首字寬:·中點譯名(本·拉登)、〇(林〇翰)、
+# 假名(日本詞殘留)皆非 markup;首字規則不變,·開頭的殘段仍丟。
+
+def _is_clean_val(s: str) -> bool:
+    return bool(_CLEAN_VAL.match(s))
+
 def build_bigram_json(json_path: str, out_path: str):
-    """Build WBMM from word_bigram.json {key: [val1, val2, ...]}. Filters junk keys."""
+    """Build WBMM from word_bigram.json {key: [val1, val2, ...]}.
+
+    兩道瘦身,皆由查詢端語義推出:
+    - key>4 字永不命中:查詢 prefix 上限 4 字(SuggestionEngine stride 4...2,
+      精确二分),長 key 是死重(約15%)。
+    - 值未洗即污染:wiki markup 殘渣會原樣插入候選。
+    """
     import json
     with open(json_path) as f:
         data = json.load(f)
     entries = {}
+    dropped_keys = dropped_vals = 0
     for k, vals in data.items():
-        if not _is_clean_key(k): continue
-        clean = [v for v in vals if len(v) >= 1]
+        if not _is_clean_key(k) or len(k) > 4:
+            dropped_keys += 1
+            continue
+        clean = [v for v in vals if _is_clean_val(v)]
+        dropped_vals += len(vals) - len(clean)
         if clean:
             entries[k] = clean
-    print(f"Bigram JSON: {len(data)} → {len(entries)} clean keys")
+    print(f"Bigram JSON: {len(data)} keys → {len(entries)} "
+          f"(剪長key {dropped_keys}, 洗值丟 {dropped_vals})")
     build_wbmm(entries, out_path)
 
 if __name__ == '__main__':

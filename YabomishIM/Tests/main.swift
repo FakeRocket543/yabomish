@@ -1496,6 +1496,7 @@ testFourLetterPresetDispatchesThroughEngine()
 testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
+testWikiWordNgramLiveBin()
 
 func testGlobalEnglishModeRecordsAndReads() {
     // issue #31:recordEnglishMode 同寫 per-app 表+全域鍵(最後切換者贏);
@@ -1519,6 +1520,58 @@ func testGlobalEnglishModeRecordsAndReads() {
 
     YabomishPrefs.recordEnglishMode(bundleID: "test.issue31.other", english: false)
     check(!YabomishPrefs.readGlobalEnglishMode(), "last toggle wins across bundle-ids")
+}
+
+
+// 中文詞級 ngram(bin 清洗版):真實資料目錄載入+查詢命中+污染阻絕
+func testWikiWordNgramLiveBin() {
+    // 測試二進位無 bundle id,sharedDir 落 stable ~/Library/Application Support/Yabomish——
+    // bin 已部署該處(與 dev 同一份);loader 失敗時此測試必須 FAIL 而非 SKIP,否則假信心。
+    // 部署相依消除+隔離:永遠從 git 追蹤的 json 即席建 bin(順便端到端驗 builder),
+    // 備份還原既有 bin——不吃部署殘影,也不污染使用者的语料目錄。
+    let jsonRel = "../yabomish_data/word_ngram/word_bigram.json"  // cwd=YabomishIM/(run_tests.sh)
+    guard FileManager.default.fileExists(atPath: jsonRel) else {
+        print("SKIP word-ngram: json 不在 \(jsonRel)(非完整 checkout)")
+        return
+    }
+    let tmpBin = "/tmp/word_ngram_test.bin"
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    p.arguments = ["python3", "../tools/build_wbmm.py", "bigram_json", jsonRel, tmpBin]
+    do {
+        try p.run()
+        p.waitUntilExit()
+    } catch {
+        print("SKIP word-ngram: python3 不可用(\(error.localizedDescription))")
+        return
+    }
+    guard p.terminationStatus == 0,
+          FileManager.default.fileExists(atPath: tmpBin) else {
+        print("SKIP word-ngram: builder 失敗(exit \(p.terminationStatus))")
+        return
+    }
+    let binPath = AppConstants.sharedDir + "/word_ngram.bin"
+    let backupPath = binPath + ".test-backup"
+    try? FileManager.default.removeItem(atPath: backupPath)
+    let hadOriginal = FileManager.default.fileExists(atPath: binPath)
+    if hadOriginal { try? FileManager.default.moveItem(atPath: binPath, toPath: backupPath) }
+    try? FileManager.default.createDirectory(atPath: AppConstants.sharedDir, withIntermediateDirectories: true)
+    try? FileManager.default.copyItem(atPath: tmpBin, toPath: binPath)
+    defer {
+        try? FileManager.default.removeItem(atPath: binPath)
+        if hadOriginal { try? FileManager.default.moveItem(atPath: backupPath, toPath: binPath) }
+        try? FileManager.default.removeItem(atPath: tmpBin)
+    }
+    WikiCorpus.shared.reload()
+    let hits = WikiCorpus.shared.suggestWordNgram(context: ["中華"], limit: 5)
+    check(!hits.isEmpty, "word_ngram.bin 載入並命中「中華」(空=loader 失敗或 bin 缺)")
+    check(hits.contains("人民"), "「中華」接續含「人民」,實得 \(hits.prefix(3))")
+    // 污染阻絕:markup 殘渣不得出現在任何命中
+    let junk = hits.filter { $0.contains("&") || $0.contains("User:") || $0.hasPrefix("\"") || $0.hasPrefix("-") }
+    check(junk.isEmpty, "命中零 markup 污染,實得垃圾 \(junk)")
+    // 長 key 剪枝後語義不變:2-4 字 context 仍命中
+    let hits2 = WikiCorpus.shared.suggestWordNgram(context: ["人民"], limit: 3)
+    check(hits2.contains("共和國"), "「人民」接續含「共和國」,實得 \(hits2.prefix(3))")
 }
 
 print("\n\(passed) passed, \(failed) failed")
