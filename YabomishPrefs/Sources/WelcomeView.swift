@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WelcomeView: View {
+    @Bindable var store: PrefsStore
     @State private var page = 0
     @State private var cinExists = false
     var onDone: () -> Void
@@ -24,36 +25,19 @@ struct WelcomeView: View {
                     )
                 } else if page == 1 {
                     welcomePage(
-                        icon: "arrow.counterclockwise.circle",
-                        title: "登出再登入",
-                        lines: [
-                            "安裝完成後，請先登出再登入，",
-                            "讓系統重新載入輸入法清單。",
-                            "（僅首次安裝需要，之後更新不用）",
-                        ]
-                    )
-                } else if page == 2 {
-                    welcomePage(
                         icon: "keyboard",
                         title: "加入輸入方式",
                         lines: [
                             "系統設定 → 鍵盤 → 輸入方式",
                             "點「+」→ 找到「繁體中文」→「Yabomish」",
                             "加入後即可從狀態列切換使用。",
+                            "（若清單中找不到,請登出再登入一次）",
                         ]
                     )
+                } else if page == 2 {
+                    choicePage()
                 } else {
-                    welcomePage(
-                        icon: "command",
-                        title: "常用快捷鍵",
-                        lines: [
-                            "Shift 單擊　　切換中／英文",
-                            ",,ZH　　　　　注音反查模式",
-                            "Shift+Space　全形空白",
-                            "Shift+*　　　萬用字元",
-                            "Tab / 方向鍵　翻頁選字",
-                        ]
-                    )
+                    shortcutPage()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,7 +69,7 @@ struct WelcomeView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 14)
         }
-        .frame(minWidth: 460, minHeight: 340)
+        .frame(minWidth: 460, minHeight: 380)
         .padding(12)
         .onAppear { detectCin() }
     }
@@ -96,6 +80,82 @@ struct WelcomeView: View {
         let path = dir.appendingPathComponent("Yabomish/liu.cin").path
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
         cinExists = size > 0
+    }
+
+    // MARK: - P3 首次設定（真正寫入偏好的唯一頁）
+
+    @ViewBuilder
+    private func choicePage() -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 40))
+                .foregroundStyle(Color.accentColor)
+            Text("首次設定").font(.title2.bold())
+
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("中英切換鍵").font(.headline)
+                    Picker("中英切換鍵", selection: $store.englishToggleKey) {
+                        Text("Shift 快按").tag("shift")
+                        Text("⇪ Caps").tag("capslock")
+                        Text("兩者").tag("both")
+                        Text("不用").tag("none")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                #if !MINIMAL
+                // nano 離線契約:無聯想引擎,兩個聯想開關在 MINIMAL 無消費者不顯示
+                Divider()
+                Toggle(isOn: $store.suggestEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("聯想輸入").font(.headline)
+                        Text("打完字依上下文提示下一字;不習慣可關").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: $store.arrowNavigateSuggest) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("方向鍵瀏覽聯想候選").font(.headline)
+                        Text("關閉後方向鍵直接移游標——試算表、編輯器工作建議關").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                #endif
+            }
+            .frame(maxWidth: 340)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - P4 快捷鍵（變體分流:nano 不教編譯期不存在的功能）
+
+    @ViewBuilder
+    private func shortcutPage() -> some View {
+        #if MINIMAL
+        // variant-matrix: nano=單一繁中,無注音/拼音/同音字/聯想;
+        // CommaCommandHelp 同款分流,兩教學面一致
+        welcomePage(
+            icon: "command",
+            title: "常用快捷鍵",
+            lines: [
+                "Shift 單擊　　切換中／英文（預設,可改）",
+                "Shift+Space　全形空白",
+                "Shift+*　　　萬用字元",
+                "Tab / 方向鍵　翻頁選字",
+            ]
+        )
+        #else
+        welcomePage(
+            icon: "command",
+            title: "常用快捷鍵",
+            lines: [
+                "Shift 單擊　　切換中／英文（預設,可改）",
+                ",,ZH　　　　　注音反查模式",
+                "Shift+Space　全形空白",
+                "Shift+*　　　萬用字元",
+                "Tab / 方向鍵　翻頁選字（預設,可改）",
+            ]
+        )
+        #endif
     }
 
     @ViewBuilder
