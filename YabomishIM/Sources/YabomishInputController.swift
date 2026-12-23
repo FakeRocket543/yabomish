@@ -506,7 +506,7 @@ class YabomishInputController: IMKInputController {
         #if !MINIMAL
         // 網路版（dl）安裝：首次啟用自動下載語料。完成後即時重載，不需重啟輸入法。
         // 失敗時靜默（僅記錄），下次啟用自動重試；離線時打字／查碼不受影響。
-        if YabomishPrefs.corpusVariant != "none" && !DataDownloader.isDataAvailable && !DataDownloader.isInBackoff && !DataDownloader.isDownloadInProgress {
+        if DataDownloader.needsDownload && !DataDownloader.isInBackoff && !DataDownloader.isDownloadInProgress {
             showModeToast("下載聯想語料中…")
             DataDownloader.ensureData { [weak self] ok in
                 DispatchQueue.main.async {

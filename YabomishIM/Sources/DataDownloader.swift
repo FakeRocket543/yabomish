@@ -138,6 +138,24 @@ enum DataDownloader {
         return false
     }
 
+    /// 是否需要(補)下載——純函數版,真值表可測:
+    /// none 永假;無語料時 lite/full 皆真;已裝語料僅「期望 full 而已裝非 full」
+    /// 為真(升級補差量);full→lite 不動(full superset,多餘檔案無害)。
+    static func needsDownload(variant: String, dataAvailable: Bool, downloadedVariant: String) -> Bool {
+        if variant == "none" { return false }
+        if !dataAvailable { return true }
+        return variant == "full" && downloadedVariant != "full"
+    }
+
+    /// 讀真實狀態的便捷屬性;controller 呼叫閘的唯一判據——
+    /// 不可只用 !isDataAvailable:已裝 lite 時 ensureData 永不觸發,升級成死碼。
+    static var needsDownload: Bool {
+        needsDownload(
+            variant: YabomishPrefs.corpusVariant,
+            dataAvailable: isDataAvailable,
+            downloadedVariant: YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") ?? "lite")
+    }
+
     /// 串流計算 SHA-256：FileHandle 分段讀取，避免整檔載入記憶體，
     /// 也不受 CC_LONG（32-bit 長度）對超大檔的截斷影響
     private static func sha256(of url: URL) -> String? {
@@ -204,14 +222,13 @@ enum DataDownloader {
     }
 
     static func ensureData(completion: @escaping (Bool) -> Void) {
-        // 「暫不使用語料」:不下載(已裝語料照用——none 是下載閘,不是聯想開關)
-        if YabomishPrefs.corpusVariant == "none" { completion(false); return }
-        if isDataAvailable {
-            // 升級偵測:已裝 lite 但期望 full → 放行補下全量;
-            // 反向(full→lite)不動,full 是 superset,多餘檔案無害
-            let downloaded = YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") ?? "lite"
-            let needsUpgrade = YabomishPrefs.corpusVariant == "full" && downloaded != "full"
-            if !needsUpgrade { completion(true); return }
+        // 單一真值源:與 controller 呼叫閘同款 needsDownload——
+        // none 早退;已裝且無升級需求即返;已裝 lite 而期望 full 放行補差量
+        let downloaded = YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") ?? "lite"
+        if !needsDownload(variant: YabomishPrefs.corpusVariant,
+                          dataAvailable: isDataAvailable,
+                          downloadedVariant: downloaded) {
+            completion(isDataAvailable); return
         }
 
         // 防重複下載：activateServer 每次切換視窗都會觸發，下載期間的重入

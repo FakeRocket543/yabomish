@@ -65,6 +65,19 @@ func testDataDownloaderBackoff() {
     DataDownloader.resetBackoff()
 }
 
+func testNeedsDownloadTruthTable() {
+    // 方案 C 升級閘真值表(controller 呼叫閘唯一判據):
+    // none 永假;無語料 lite/full 皆真;已裝僅「期望 full 且已裝非 full」真。
+    check(!DataDownloader.needsDownload(variant: "none", dataAvailable: false, downloadedVariant: "lite"), "none+無語料=false")
+    check(!DataDownloader.needsDownload(variant: "none", dataAvailable: true, downloadedVariant: "lite"), "none+有語料=false")
+    check(DataDownloader.needsDownload(variant: "lite", dataAvailable: false, downloadedVariant: "lite"), "lite+無語料=true")
+    check(!DataDownloader.needsDownload(variant: "lite", dataAvailable: true, downloadedVariant: "lite"), "lite+已裝lite=false")
+    check(DataDownloader.needsDownload(variant: "full", dataAvailable: false, downloadedVariant: "lite"), "full+無語料=true")
+    check(DataDownloader.needsDownload(variant: "full", dataAvailable: true, downloadedVariant: "lite"), "full+已裝lite=true(升級)")
+    check(!DataDownloader.needsDownload(variant: "full", dataAvailable: true, downloadedVariant: "full"), "full+已裝full=false")
+    check(!DataDownloader.needsDownload(variant: "lite", dataAvailable: true, downloadedVariant: "full"), "lite+已裝full=false(superset 不動)")
+}
+
 func testHarness() {
     check(true, "true is true")
     check(!false, "not-false is true")
@@ -1481,5 +1494,6 @@ testContextProfileLayerOrderDecodesOldFiles()
 testDefaultPresetKeysAreEmptyCodes()
 testFourLetterPresetDispatchesThroughEngine()
 testDataDownloaderBackoff()
+testNeedsDownloadTruthTable()
 print("\n\(passed) passed, \(failed) failed")
 exit(failed > 0 ? 1 : 0)
