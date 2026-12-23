@@ -104,8 +104,9 @@ struct SettingsHeader: View {
     let title: String
     init(_ title: String) { self.title = title }
     var body: some View {
+        // 15>body 14:原版 13 比內文還小,層級倒置——字級+字重雙對比才看得出誰管誰
         Text(title)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 15, weight: .semibold))
             .padding(.leading, 12)
     }
 }

@@ -29,12 +29,10 @@ struct HelpTab: View {
         SettingsPage {
 
                 // ── 共用說明文件 ──
+                // AttributedString(markdown:) 對區塊結構(標題/清單/縮排)支援不全,
+                // 整篇塌成一行流——自寫逐行渲染,字級層級全部由原生 SwiftUI 呈現
                 if !helpText.isEmpty {
-                    if let attr = try? AttributedString(markdown: helpText) {
-                        Text(attr)
-                    } else {
-                        Text(helpText)
-                    }
+                    helpMarkdown(helpText)
                     SectionDivider()
                 }
 
@@ -194,6 +192,52 @@ struct HelpTab: View {
     private func loadHelp() {
         guard let url = Bundle.main.url(forResource: "help", withExtension: "md") else { return }
         helpText = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    // MARK: - 輕量 markdown 渲染(子集:#/##/### 標題、- 清單含兩空格縮排、其餘內文)
+
+    @ViewBuilder
+    private func helpMarkdown(_ md: String) -> some View {
+        let lines = md.components(separatedBy: "\n")
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                helpLine(line)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func helpLine(_ line: String) -> some View {
+        if line.hasPrefix("### ") {
+            Text(String(line.dropFirst(4))).font(Typo.h3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+        } else if line.hasPrefix("## ") {
+            Text(String(line.dropFirst(3))).font(Typo.h2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
+        } else if line.hasPrefix("# ") {
+            Text(String(line.dropFirst(2))).font(Typo.h1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if line.trimmingCharacters(in: .whitespaces).hasPrefix("- ") {
+            // 兩空格=一層縮排(關聯圖樹狀結構賴此呈現)
+            let indent = line.prefix(while: { $0 == " " }).count
+            let text = String(line.trimmingCharacters(in: .whitespaces).dropFirst(2))
+            HStack(alignment: .top, spacing: 6) {
+                Text(indent > 0 ? "–" : "•")
+                    .font(Typo.body)
+                    .foregroundStyle(.tertiary)
+                Text(text).font(Typo.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.leading, CGFloat(indent / 2) * 16 + 4)
+        } else if line.trimmingCharacters(in: .whitespaces).isEmpty {
+            EmptyView()
+        } else {
+            Text(line).font(Typo.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     // MARK: - Guide (numbered steps)
