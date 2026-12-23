@@ -90,6 +90,9 @@ def main() -> int:
         print(__doc__, file=sys.stderr)
         return 1
     leipzig_path, tatoeba_path, out_path = sys.argv[1:4]
+    # count<N 噪尾截除(預設 2;1=全留)。實測 count<2 佔 75% 對,
+    # 截除後 bin 3.1MB→1.3MB、20 詞探針品質無損
+    min_count = int(__import__("os").environ.get("MIN_COUNT", "2"))
 
     counts: dict = defaultdict(int)
     load_leipzig(leipzig_path, counts)
@@ -101,13 +104,17 @@ def main() -> int:
         by_key[prev].append((nxt, c))
 
     n_out = 0
+    n_drop = 0
     with open(out_path, "w", encoding="utf-8") as f:
         for prev in sorted(by_key):
             for nxt, c in sorted(by_key[prev], key=lambda x: -x[1]):
+                if c < min_count:
+                    n_drop += 1
+                    continue
                 f.write(f"{prev} {nxt}\t{c}\n")
                 n_out += 1
 
-    print(f"合併: {len(by_key)} keys, {n_out} bigrams -> {out_path}", file=sys.stderr)
+    print(f"合併: {len(by_key)} keys, {n_out} bigrams(截 {n_drop} 條 count<{min_count})-> {out_path}", file=sys.stderr)
     return 0
 
 

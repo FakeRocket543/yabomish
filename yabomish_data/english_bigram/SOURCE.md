@@ -29,8 +29,8 @@ bunzip2 eng_sentences.tsv.bz2
 
 # 合併 -> bin
 python3 tools/build_english_bigram.py leipzig_en_bigrams_50k.txt eng_sentences.tsv merged.tsv
-awk -F'\t' '$2 >= 2' merged.tsv > merged_c2.tsv
-python3 tools/build_wbmm.py english_2w merged_c2.tsv english_bigram.bin
+python3 tools/build_wbmm.py english_2w merged.tsv english_bigram.bin
+# (MIN_COUNT 環境變數控制截尾,預設 2)
 ```
 
 (eng_sentences.tsv/leipzig TSV 體積大或屬中間產物,皆不入 git)
