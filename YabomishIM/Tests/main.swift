@@ -1572,6 +1572,11 @@ func testWikiWordNgramLiveBin() {
     // 長 key 剪枝後語義不變:2-4 字 context 仍命中
     let hits2 = WikiCorpus.shared.suggestWordNgram(context: ["人民"], limit: 3)
     check(hits2.contains("共和國"), "「人民」接續含「共和國」,實得 \(hits2.prefix(3))")
+    // 異體別名回歸:台灣慣用「台」形必命中,且與「臺」形同值——builder 別名機制防默默弄丟
+    let hitsT = WikiCorpus.shared.suggestWordNgram(context: ["台灣"], limit: 4)
+    let hitsTT = WikiCorpus.shared.suggestWordNgram(context: ["臺灣"], limit: 4)
+    check(!hitsT.isEmpty, "異體別名:「台灣」命中,實得 \(hitsT.prefix(3))")
+    check(hitsT == hitsTT, "台/臺 同值:\(hitsT.prefix(2)) vs \(hitsTT.prefix(2))")
 }
 
 print("\n\(passed) passed, \(failed) failed")
