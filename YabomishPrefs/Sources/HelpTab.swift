@@ -4,6 +4,7 @@ struct HelpTab: View {
     @State private var helpText: String = ""
     @State private var helpQuery = ""
     @State private var collapsedGuides: Set<String> = []
+    @State private var depsTreeExpanded = false
 
     /// dev suite → YabomishDev（與 PrefsStore.dataDirName 同規則）
     private var dataDirName: String {
@@ -215,45 +216,42 @@ struct HelpTab: View {
         var lines: [String]
     }
 
-    private func parseBlocks(_ md: String) -> [HelpBlock] {
-        var blocks: [HelpBlock] = []
-        var cur = HelpBlock(title: "", lines: [])
-        for line in md.components(separatedBy: "\n") {
-            if line.hasPrefix("## ") {
-                blocks.append(cur)
-                cur = HelpBlock(title: String(line.dropFirst(3)), lines: [])
+    /// 「前綴行切組」共用器:parseBlocks(##)與 parseFaq(###)本是同一循環
+    private func groupLines(_ lines: [String], by prefix: String) -> [(String, [String])] {
+        var groups: [(String, [String])] = [("", [])]
+        for line in lines {
+            if line.hasPrefix(prefix) {
+                groups.append((String(line.dropFirst(prefix.count)), []))
             } else {
-                cur.lines.append(line)
+                groups[groups.count - 1].1.append(line)
             }
         }
-        blocks.append(cur)
-        return blocks
+        return groups
+    }
+
+    private func parseBlocks(_ md: String) -> [HelpBlock] {
+        groupLines(md.components(separatedBy: "\n"), by: "## ").map { HelpBlock(title: $0.0, lines: $0.1) }
     }
 
     @ViewBuilder
     private func helpMarkdown(_ md: String) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            ForEach(Array(parseBlocks(md).enumerated()), id: \.offset) { _, block in
-                if block.title.isEmpty {
-                    // 前言塊(# 標題+導言):逐行平淡渲染
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
-                            helpLine(line)
-                        }
-                    }
-                } else if block.title == "設定關聯圖" {
+            ForEach(parseBlocks(md).indices, id: \.self) { bi in
+                let block = parseBlocks(md)[bi]
+                if block.title == "設定關聯圖" {
                     helpDepsSection(block)
                 } else if block.title == "情境 FAQ" {
                     helpFaqSection(block)
                 } else if block.title == "快速模版對照" {
                     helpTemplateSection(block)
                 } else {
+                    // 前言塊(title 空)與一般塊同構:標題行有無而已
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(block.title).font(Typo.h2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
-                            helpLine(line)
+                        if !block.title.isEmpty {
+                            Text(block.title).font(Typo.h2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        helpLines(block.lines)
                     }
                 }
             }
@@ -277,14 +275,14 @@ struct HelpTab: View {
             }
             let prose = block.lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") }
             let tree = block.lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") }
-            ForEach(Array(prose.enumerated()), id: \.offset) { _, line in
-                helpLine(line)
-            }
-            DisclosureGroup {
+            helpLines(prose)
+            // 搜尋時自動展開——命中的樹節點才看得見(原註解宣稱可搜尋但永遠收合)
+            DisclosureGroup(isExpanded: Binding(
+                get: { !helpQuery.trimmingCharacters(in: .whitespaces).isEmpty || depsTreeExpanded },
+                set: { depsTreeExpanded = $0 }
+            )) {
                 VStack(alignment: .leading, spacing: 5) {
-                    ForEach(Array(tree.enumerated()), id: \.offset) { _, line in
-                        helpLine(line)
-                    }
+                    helpLines(tree)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 4)
@@ -320,9 +318,7 @@ struct HelpTab: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated()), id: \.offset) { _, line in
-                    helpLine(line)
-                }
+                helpLines(lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
             }
             .padding(.leading, 25)
         }
@@ -332,22 +328,9 @@ struct HelpTab: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Typo.strokeOff, lineWidth: 0.5))
     }
 
-    /// 依 ### 分組:(問題, 回答行)——result builder 不容命令式迴圈,解析獨立於 builder
+    /// 依 ### 分組:(問題, 回答行);首組(### 前的散行)本就不屬任何問答,丟
     private func parseFaq(_ block: HelpBlock) -> [(String, [String])] {
-        var qas: [(String, [String])] = []
-        var curQ: String? = nil
-        var curLines: [String] = []
-        for line in block.lines {
-            if line.hasPrefix("### ") {
-                if let q = curQ { qas.append((q, curLines)) }
-                curQ = String(line.dropFirst(4))
-                curLines = []
-            } else {
-                curLines.append(line)
-            }
-        }
-        if let q = curQ { qas.append((q, curLines)) }
-        return qas
+        Array(groupLines(block.lines, by: "### ").dropFirst())
     }
 
     /// 模版對照:並列比較該用卡片排,不該是一維流水文
@@ -358,9 +341,7 @@ struct HelpTab: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             let bullets = block.lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") }
             let prose = block.lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") && !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            ForEach(Array(prose.enumerated()), id: \.offset) { _, line in
-                helpLine(line)
-            }
+            helpLines(prose)
             // 前三條=三模版(「名稱:內容」),橫排卡片;其餘 bullet 照舊流水
             let cards = bullets.prefix(3).map {
                 String($0.trimmingCharacters(in: .whitespaces).dropFirst(2))
@@ -382,22 +363,22 @@ struct HelpTab: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Typo.strokeOff, lineWidth: 0.5))
                 }
             }
-            ForEach(Array(bullets.dropFirst(3).enumerated()), id: \.offset) { _, line in
-                helpLine(line)
-            }
+            helpLines(Array(bullets.dropFirst(3)))
         }
     }
 
     @ViewBuilder
+    private func helpLines(_ lines: [String]) -> some View {
+        ForEach(lines.indices, id: \.self) { helpLine(lines[$0]) }
+    }
+
+    @ViewBuilder
     private func helpLine(_ line: String) -> some View {
+        // 無 ## 分支:parseBlocks 已切走所有 ## 行,呼叫端永遠拿不到
         if line.hasPrefix("### ") {
             Text(String(line.dropFirst(4))).font(Typo.h3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 6)
-        } else if line.hasPrefix("## ") {
-            Text(String(line.dropFirst(3))).font(Typo.h2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 10)
         } else if line.hasPrefix("# ") {
             Text(String(line.dropFirst(2))).font(Typo.h1)
                 .frame(maxWidth: .infinity, alignment: .leading)
