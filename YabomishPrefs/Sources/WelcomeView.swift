@@ -222,7 +222,8 @@ struct WelcomeView: View {
         // 選中態判定:聯想關時方向鍵值無意義(它只瀏覽聯想),不列入比對——
         // 否則「傳統純粹」在 suggest=false/arrows=true 殘值下永不亮
         let isActive = store.suggestEnabled == suggest && (!suggest || store.arrowNavigateSuggest == arrows)
-        return Button {
+        // 無 return:@ViewBuilder 內明確 return 會禁用 result builder 語義(compiler warning)
+        Button {
             withAnimation {
                 store.suggestEnabled = suggest
                 store.arrowNavigateSuggest = arrows

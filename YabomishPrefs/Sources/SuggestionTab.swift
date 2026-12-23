@@ -32,60 +32,69 @@ struct SuggestionTab: View {
                 InsetDivider()
                 SegmentedRow("聯想語料", selection: $store.corpusVariant,
                     options: [("lite", "基本款"), ("full", "全量"), ("none", "暫不用")])
-                    InsetDivider()
-                    ToggleRow(label: "方向鍵瀏覽聯想候選", icon: "arrow.up.arrow.down",
-                              desc: "打完字聯想候選顯示中,方向鍵用來瀏覽候選(預設開)。關閉後方向鍵直接穿給 app 並關掉候選窗——試算表、編輯器移游標不再被劫;數字鍵選字與滑鼠點選不受影響",
-                              on: $store.arrowNavigateSuggest)
+                InsetDivider()
+                ToggleRow(label: "方向鍵瀏覽聯想候選", icon: "arrow.up.arrow.down",
+                          desc: "打完字聯想候選顯示中,方向鍵用來瀏覽候選(預設開)。關閉後方向鍵直接穿給 app 並關掉候選窗——試算表、編輯器移游標不再被劫;數字鍵選字與滑鼠點選不受影響",
+                          disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入",
+                          on: $store.arrowNavigateSuggest)
                 InsetDivider()
                 ToggleRow(label: "聯想預先反白", icon: "highlighter",
                           desc: "反白聯想列第一個候選（預設關）",
+                          disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入",
                           on: $store.suggestPreselect)
                 InsetDivider()
                 ToggleRow(label: "AFM 停頓補全", icon: "sparkles",
                           desc: "停頓 1.2 秒後由系統小模型續寫（預設關；需 macOS 26，僅本機）",
+                          disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入",
                           on: $store.afmSuggest)
-                if store.afmSuggest {
-                    InsetDivider()
-                    ToggleRow(label: "AFM 下一句建議", icon: "text.append",
-                              desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
-                              on: $store.afmNextSentence)
-                    InsetDivider()
-                    ToggleRow(label: "AFM 英文續寫", icon: "character.cursor.ibeam",
-                              desc: "英數模式停頓後以英文續寫（預設關；打字中不搶候選窗，停頓且組字已空才觸發）",
-                              on: $store.afmInEnglishMode)
-                    InsetDivider()
-                    SegmentedRow("AFM 候選數", selection: Binding(
-                        get: { String(store.afmCandidateCount) },
-                        set: { store.afmCandidateCount = Int($0) ?? 2 }),
-                        options: [("1", "1 條"), ("2", "2 條"), ("3", "3 條")])
-                    InsetDivider()
-                    SegmentedRow("AFM 停頓秒數", selection: Binding(
-                        get: { store.afmPauseSeconds <= 0.9 ? "0.6" : (store.afmPauseSeconds <= 1.6 ? "1.2" : "2.0") },
-                        set: { store.afmPauseSeconds = Double($0) ?? 1.2 }),
-                        options: [("0.6", "0.6 秒"), ("1.2", "1.2 秒"), ("2.0", "2.0 秒")])
-                    InsetDivider()
-                    SegmentedRow("建議顯示秒數", selection: Binding(
-                        get: { String(Int(store.afmDisplayTimeout)) },
-                        set: { store.afmDisplayTimeout = Double($0) ?? 6.0 }),
-                        options: [("0", "不清除"), ("3", "3 秒"), ("6", "6 秒"), ("10", "10 秒")])
-                }
+                InsetDivider()
+                ToggleRow(label: "AFM 下一句建議", icon: "text.append",
+                          desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
+                          disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"),
+                          on: $store.afmNextSentence)
+                InsetDivider()
+                ToggleRow(label: "AFM 英文續寫", icon: "character.cursor.ibeam",
+                          desc: "英數模式停頓後以英文續寫（預設關；打字中不搶候選窗，停頓且組字已空才觸發）",
+                          disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"),
+                          on: $store.afmInEnglishMode)
+                InsetDivider()
+                SegmentedRow("AFM 候選數", selection: Binding(
+                    get: { String(store.afmCandidateCount) },
+                    set: { store.afmCandidateCount = Int($0) ?? 2 }),
+                    options: [("1", "1 條"), ("2", "2 條"), ("3", "3 條")],
+                    disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
+                InsetDivider()
+                SegmentedRow("AFM 停頓秒數", selection: Binding(
+                    get: { store.afmPauseSeconds <= 0.9 ? "0.6" : (store.afmPauseSeconds <= 1.6 ? "1.2" : "2.0") },
+                    set: { store.afmPauseSeconds = Double($0) ?? 1.2 }),
+                    options: [("0.6", "0.6 秒"), ("1.2", "1.2 秒"), ("2.0", "2.0 秒")],
+                    disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
+                InsetDivider()
+                SegmentedRow("建議顯示秒數", selection: Binding(
+                    get: { String(Int(store.afmDisplayTimeout)) },
+                    set: { store.afmDisplayTimeout = Double($0) ?? 6.0 }),
+                    options: [("0", "不清除"), ("3", "3 秒"), ("6", "6 秒"), ("10", "10 秒")],
+                    disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
             }
 
             SettingsSection(title: "語境切換",
-                            footnote: "點擊切換 ｜ 右鍵或 ⋯ 編輯或複製 ｜ 輸入法中 ,,X + 碼 切換（如 ,,XTW）。,,XRS 重置為預設 ｜ ,,XS 儲存當前設定 ｜ ,,XI 顯示當前語境") {
+                            footnote: "點擊切換 ｜ 右鍵或 ⋯ 編輯或複製 ｜ 輸入法中 ,,X + 碼 切換（如 ,,XTW）。,,XRS 重置為預設 ｜ ,,XS 儲存當前設定 ｜ ,,XI 顯示當前語境",
+                            disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入") {
                 ContextBar(store: store)
                     .padding(.horizontal, 12).padding(.vertical, 8)
             }
 
             SettingsSection(title: "聯想層順序",
-                            footnote: "上下拖放調整優先順序；Emoji 排最前時一定看得到，排其餘位置則文字聯想優先、聯想列有空位才顯示。") {
+                            footnote: "上下拖放調整優先順序；Emoji 排最前時一定看得到，排其餘位置則文字聯想優先、聯想列有空位才顯示。",
+                            disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入") {
                 ForEach(Array(layerOrder.enumerated()), id: \.element.id) { i, layer in
                     if i > 0 { InsetDivider() }
                     layerRow(layer, index: i)
                 }
             }
 
-            SettingsSection(title: "詞級語料來源") {
+            SettingsSection(title: "詞級語料來源",
+                            disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入") {
                 ChoiceRow(label: "萌典", icon: "character.book.closed",
                           desc: "教育部詞組",
                           selected: store.wordCorpus == "moedict") { store.wordCorpus = "moedict" }

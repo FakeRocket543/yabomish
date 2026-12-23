@@ -40,12 +40,26 @@ struct InsetDivider: View {
 struct SettingsSection<Content: View>: View {
     var title: String? = nil
     var footnote: String? = nil
+    /// 父開關 gate：非 nil 時群組盒灰階停用、註腳前綴原因（即時 computed，父開關一撥即時亮/灰）
+    var disabledReason: String? = nil
     @ViewBuilder var content: () -> Content
+
+    private var effectiveFootnote: String? {
+        switch (disabledReason, footnote) {
+        case let (.some(reason), .some(note)): return reason + " — " + note
+        case let (.some(reason), .none): return reason
+        case let (.none, .some(note)): return note
+        case (.none, .none): return nil
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title { SettingsHeader(title) }
             SettingsGroupBox(content: content)
-            if let footnote { SettingsFootnote(footnote) }
+                .disabled(disabledReason != nil)
+                .opacity(disabledReason != nil ? 0.5 : 1)
+            if let effectiveFootnote { SettingsFootnote(effectiveFootnote) }
         }
     }
 }
@@ -119,17 +133,25 @@ struct SegmentedRow<Selection: Hashable>: View {
     let label: String
     @Binding var selection: Selection
     let options: [(Selection, String)]
+    /// 父開關 gate：非 nil 時整列灰階停用、標題下顯示原因小字
+    var disabledReason: String? = nil
 
     init(_ label: String, selection: Binding<Selection>,
-         options: [(Selection, String)]) {
+         options: [(Selection, String)], disabledReason: String? = nil) {
         self.label = label
         self._selection = selection
         self.options = options
+        self.disabledReason = disabledReason
     }
 
     var body: some View {
         HStack {
-            Text(label).font(Typo.body)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(Typo.body)
+                if let disabledReason {
+                    Text(disabledReason).font(Typo.caption).foregroundStyle(.secondary)
+                }
+            }
             Spacer()
             Picker("", selection: $selection) {
                 ForEach(options, id: \.0) { Text($0.1).tag($0.0) }
@@ -137,9 +159,12 @@ struct SegmentedRow<Selection: Hashable>: View {
             .labelsHidden()
             .pickerStyle(.segmented)
             .frame(maxWidth: 300)
+            .disabled(disabledReason != nil)
+            .accessibilityHint(disabledReason ?? "")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .opacity(disabledReason != nil ? 0.5 : 1)
     }
 }
 
@@ -149,7 +174,13 @@ struct ToggleRow: View {
     let icon: String
     let desc: String
     var badge: String? = nil
+    /// 父開關 gate：非 nil 時 Toggle 停用、整列淡化、desc 前綴原因
+    var disabledReason: String? = nil
     @Binding var on: Bool
+
+    private var effectiveDesc: String {
+        disabledReason.map { $0 + " — " + desc } ?? desc
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -159,7 +190,7 @@ struct ToggleRow: View {
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(label).font(Typo.body)
-                Text(desc).font(Typo.caption).foregroundStyle(.secondary)
+                Text(effectiveDesc).font(Typo.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             if let badge {
@@ -169,12 +200,14 @@ struct ToggleRow: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                .disabled(disabledReason != nil)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .opacity(disabledReason != nil ? 0.5 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
-        .accessibilityHint(desc)
+        .accessibilityHint(effectiveDesc)
         .accessibilityValue(on ? "已啟用" : "已停用")
     }
 }

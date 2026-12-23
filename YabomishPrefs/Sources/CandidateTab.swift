@@ -31,8 +31,10 @@ struct CandidateTab: View {
 
             SettingsSection(title: "字型大小") {
                 VStack(spacing: 10) {
-                    sliderRow(label: "游標模式", value: $store.fontSize, in: 10...30, step: 1, format: { "\(Int($0)) pt" })
-                    sliderRow(label: "固定模式", value: $store.fixedFontSize, in: 10...30, step: 1, format: { "\(Int($0)) pt" })
+                    sliderRow(label: "游標模式", value: $store.fontSize, in: 10...30, step: 1, format: { "\(Int($0)) pt" },
+                              disabledReason: store.panelPosition == "cursor" ? nil : "需選擇跟隨游標")
+                    sliderRow(label: "固定模式", value: $store.fixedFontSize, in: 10...30, step: 1, format: { "\(Int($0)) pt" },
+                              disabledReason: store.panelPosition == "cursor" ? "需選擇固定位置" : nil)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
@@ -53,22 +55,27 @@ struct CandidateTab: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 InsetDivider()
                 HStack {
-                    Text("描邊").font(Typo.body)
-                    Spacer()
-                    if store.toastStroke {
-                        ColorPicker("", selection: $store.toastStrokeColor.asColor(), supportsOpacity: false)
-                            .labelsHidden()
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("描邊").font(Typo.body)
+                        if !store.toastStroke {
+                            Text("需開啟候選字描邊").font(Typo.caption).foregroundStyle(.secondary)
+                        }
                     }
+                    Spacer()
+                    ColorPicker("", selection: $store.toastStrokeColor.asColor(), supportsOpacity: false)
+                        .labelsHidden()
+                        .disabled(!store.toastStroke)
+                        .opacity(store.toastStroke ? 1 : 0.5)
                     Toggle("", isOn: $store.toastStroke)
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                if store.toastStroke {
-                    InsetDivider()
-                    sliderRow(label: "描邊粗細", value: $store.toastStrokeWidth, in: 0.5...4.0, step: 0.5, format: { "\($0) px" })
-                }
+                .accessibilityHint(store.toastStroke ? "" : "需開啟候選字描邊")
+                InsetDivider()
+                sliderRow(label: "描邊粗細", value: $store.toastStrokeWidth, in: 0.5...4.0, step: 0.5, format: { "\($0) px" },
+                          disabledReason: store.toastStroke ? nil : "需開啟候選字描邊")
             }
 
             SettingsSection(title: "英文候選",
@@ -135,9 +142,11 @@ struct CandidateTab: View {
                 }
             }
 
-            SettingsSection(title: "固定窗背景") {
+            SettingsSection(title: "固定窗背景",
+                            disabledReason: store.panelPosition == "cursor" ? "需選擇固定位置" : nil) {
                 VStack(spacing: 10) {
-                    sliderRow(label: "透明度", value: $store.fixedAlpha, in: 0.3...1.0, step: 0.05, format: { "\(Int($0 * 100))%" })
+                    sliderRow(label: "透明度", value: $store.fixedAlpha, in: 0.3...1.0, step: 0.05, format: { "\(Int($0 * 100))%" },
+                              disabledReason: store.panelPosition == "cursor" ? "需選擇固定位置" : nil)
                     HStack {
                         Text("對齊").font(Typo.body)
                         Spacer()
@@ -166,13 +175,14 @@ struct CandidateTab: View {
                         .pickerStyle(.segmented)
                         .frame(width: 220)
                     }
-                    if store.fixedAvoidance == "raise" {
-                        HStack {
-                            Text("抬升間隙").font(Typo.body)
-                            Spacer()
-                            Stepper("\(Int(store.fixedAvoidanceGap)) pt", value: $store.fixedAvoidanceGap, in: 0...40, step: 2)
-                        }
+                    HStack {
+                        Text("抬升間隙").font(Typo.body)
+                        Spacer()
+                        Stepper("\(Int(store.fixedAvoidanceGap)) pt", value: $store.fixedAvoidanceGap, in: 0...40, step: 2)
                     }
+                    .disabled(store.fixedAvoidance != "raise")
+                    .opacity(store.fixedAvoidance == "raise" ? 1 : 0.5)
+                    .accessibilityHint(store.fixedAvoidance == "raise" ? "" : "需選擇自動抬升")
                     Text("輸入位置貼近螢幕底部時（如終端機），固定窗會遮住正在輸入的那一行。碰撞時自動抬升到輸入行上方，或暫時改為跟隨游標。打字中隨時可用 ,,RP 指令讓固定窗歸位中央。注意:手動拖拉固定窗後會自動關閉迴避(手動定位優先),要恢復請回這裡重新開啟。")
                         .font(Typo.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -183,6 +193,7 @@ struct CandidateTab: View {
             SettingsSection(title: "顯示") {
                 ToggleRow(label: "橫向候選", icon: "rectangle.grid.1x2",
                           desc: "游標模式下候選橫排（預設直排）",
+                          disabledReason: store.panelPosition == "cursor" ? nil : "需選擇跟隨游標",
                           on: $store.cursorHorizontal)
                 InsetDivider()
                 ToggleRow(label: "高對比", icon: "bold",
@@ -310,18 +321,27 @@ struct CandidateTab: View {
 
     /// 字級／透明度列：Slider＋Stepper 共用同一 binding（鍵盤可操作），右側值 mono 顯示
     @ViewBuilder
-    private func sliderRow(label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, format: @escaping (Double) -> String) -> some View {
+    private func sliderRow(label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, format: @escaping (Double) -> String, disabledReason: String? = nil) -> some View {
         HStack {
-            Text(label).font(Typo.body).frame(width: 80, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(Typo.body).frame(width: 80, alignment: .leading)
+                if let disabledReason {
+                    Text(disabledReason).font(Typo.caption).foregroundStyle(.secondary)
+                }
+            }
             Slider(value: value, in: range, step: step)
+                .disabled(disabledReason != nil)
             Stepper("", value: value, in: range, step: step)
                 .labelsHidden()
+                .disabled(disabledReason != nil)
             Text(format(value.wrappedValue)).font(Typo.bodyMono)
                 .frame(minWidth: 48, alignment: .trailing)
         }
+        .opacity(disabledReason != nil ? 0.5 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
         .accessibilityValue(format(value.wrappedValue))
+        .accessibilityHint(disabledReason ?? "")
     }
 }
 
