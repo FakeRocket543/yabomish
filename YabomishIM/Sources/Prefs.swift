@@ -87,6 +87,7 @@ struct YabomishPrefs {
         var inputModePolicy = "remember"
         var allowSecureInput = false
         var englishSuggest = true
+        var englishNextWord = true
         #if os(iOS)
         var punctuationPairing = true
         #else
@@ -180,6 +181,7 @@ struct YabomishPrefs {
         if !["remember", "resetChinese", "resetEnglish", "global"].contains(s.inputModePolicy) { s.inputModePolicy = "remember" }
         s.allowSecureInput = defaults.object(forKey: "allowSecureInput") as? Bool ?? false
         s.englishSuggest = defaults.object(forKey: "englishSuggest") as? Bool ?? true
+        s.englishNextWord = defaults.object(forKey: "englishNextWord") as? Bool ?? true
         #if os(iOS)
         s.punctuationPairing = defaults.object(forKey: "punctuationPairing") as? Bool ?? true
         #else
@@ -595,6 +597,10 @@ struct YabomishPrefs {
     }
 
     /// 英文模式下的字典補全聯想（移植自 iOS 版；預設開）
+    static var englishNextWord: Bool {
+        get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishNextWord }
+        set { snapshotLock.lock(); _snapshot.englishNextWord = newValue; snapshotLock.unlock() }
+    }
     static var englishSuggest: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishSuggest }
         set { defaults.set(newValue, forKey: "englishSuggest"); refreshSnapshot() }
@@ -662,7 +668,7 @@ struct YabomishPrefs {
                 "homophoneMultiReading", "homophoneAutoExit", "suggestEnabled", "useNewEngine",
                 "fuzzyMatch", "suggestStrategy", "wordCorpus", "regionVariant", "charSuggest",
                 "emojiSuggest", "emojiFirst", "suggestPreselect", "corpusVariant", "shiftDigitOutput",
-                "englishToggleKey", "inputModePolicy", "allowSecureInput", "englishSuggest", "visualEffects",
+                "englishToggleKey", "inputModePolicy", "allowSecureInput", "englishSuggest", "englishNextWord", "visualEffects",
                 "punctuationPairing", "debugMode", "highContrast", "syncFolder", "currentContext",
                 "domainOrder", "suggestLayerOrder", "outputSimplified"
             ]

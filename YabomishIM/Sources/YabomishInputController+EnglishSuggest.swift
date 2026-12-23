@@ -14,6 +14,7 @@ extension YabomishInputController {
     private final class EnglishSuggestState {
         var prefix = ""               // marked 組字中的前綴（保留實際大小寫）
         var candidates: [String] = [] // 目前面板上的候選快照
+        var lastCommittedWord = ""    // 最近送出的英文詞——next-word 觸發鍵;Escape/模式切換才清
         lazy var userDict = UserEnglishDict(dir: AppConstants.sharedDir)
     }
     private static var _engStateKey = 0
@@ -48,7 +49,11 @@ extension YabomishInputController {
             return true
         }
         if keyCode == 51 { // Backspace
-            guard !engPrefix.isEmpty else { return false }
+            guard !engPrefix.isEmpty else {
+                // 前綴空=退的是觸發空格本身:next-word 預測語境已死,殘影收掉
+                if !engCandidates.isEmpty { engCandidates = []; panel.hide() }
+                return false
+            }
             engPrefix.removeLast()
             updateEnglishComposing(client: client)
             return true
@@ -66,7 +71,10 @@ extension YabomishInputController {
         // 其餘鍵（空白／Enter／Tab／標點／方向）：先落前綴再放行原按鍵
         commitEnglishComposing(client: client)
         // 詞界空白直送不經 IM——補入 AFM 語境,免英文單字在語境中黏連
-        if keyCode == 49 { engine.recordExternalCommitForAFM(" ") }
+        if keyCode == 49 {
+            engine.recordExternalCommitForAFM(" ")
+            showEnglishNextWord(client: client)
+        }
         return false
     }
 
@@ -104,9 +112,22 @@ extension YabomishInputController {
         guard !engPrefix.isEmpty else { return }
         let committed = engPrefix  // reset 前先留副本：AFM 語境記帳用
         client.insertText(committed, replacementRange: notFoundRange)
+        engState.lastCommittedWord = committed
         resetEnglishSuggestState()
         panel.hide()
         engine.recordExternalCommitForAFM(committed)
+    }
+
+    /// 空白落詞後的 next-word 預測:前一詞有 bigram 命中即出候選,
+    /// 使用者按數字選(鏈式:選中詞成為新的前一詞)或繼續打字自然取代。
+    private func showEnglishNextWord(client: NSObjectProtocol & IMKTextInput) {
+        guard YabomishPrefs.englishNextWord else { return }
+        let last = engState.lastCommittedWord.lowercased()
+        guard !last.isEmpty else { return }
+        let preds = EnglishBigram.shared.nextWords(after: last, limit: 6)
+        guard !preds.isEmpty else { return }
+        engCandidates = preds
+        showEnglishPanel(client: client)
     }
 
     /// 選候選：insertText 會以送出的詞取代 marked 組字。
@@ -130,6 +151,7 @@ extension YabomishInputController {
             showCodeHintToast("已加入字典：\(w.lowercased())")
         }
         client.insertText(w, replacementRange: notFoundRange)
+        engState.lastCommittedWord = w
         resetEnglishSuggestState()
         panel.hide()
         engine.recordExternalCommitForAFM(w)
@@ -141,6 +163,7 @@ extension YabomishInputController {
             client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                                  replacementRange: notFoundRange)
         }
+        engState.lastCommittedWord = ""   // Escape/模式切換才清——commit 鏈不斷
         resetEnglishSuggestState()
         panel.hide()
     }

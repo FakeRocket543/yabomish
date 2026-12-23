@@ -1577,6 +1577,13 @@ func testWikiWordNgramLiveBin() {
     let hitsTT = WikiCorpus.shared.suggestWordNgram(context: ["臺灣"], limit: 4)
     check(!hitsT.isEmpty, "異體別名:「台灣」命中,實得 \(hitsT.prefix(3))")
     check(hitsT == hitsTT, "台/臺 同值:\(hitsT.prefix(2)) vs \(hitsTT.prefix(2))")
+
+    // 英文 next-word bigram:loader+語義命中(bin 已部署 stable 目錄)
+    EnglishBigram.shared.reload()
+    let en = EnglishBigram.shared.nextWords(after: "thank", limit: 5)
+    check(en.contains("you"), "英文 next-word:thank→you,實得 \(en.prefix(3))")
+    let en2 = EnglishBigram.shared.nextWords(after: "going", limit: 3)
+    check(en2.first == "to", "going→to 為首選,實得 \(en2)")
 }
 
 print("\n\(passed) passed, \(failed) failed")

@@ -23,6 +23,10 @@ struct EnglishTab: View {
                 ToggleRow(label: "英文聯想輸入", icon: "textformat.abc",
                           desc: "英文模式顯示單字補全（預設開）",
                           on: $store.englishSuggest)
+                InsetDivider()
+                ToggleRow(label: "英文接續預測", icon: "text.word.spacing",
+                          desc: "空白落詞後預測下一個英文單字（bigram,鏈式可連選；預設開）",
+                          on: $store.englishNextWord)
             }
 
             SettingsSection(title: "自訂詞（\(words.count)）",

@@ -351,6 +351,11 @@ import Foundation
         get { access(keyPath: \.englishSuggest); return ud.object(forKey: "englishSuggest") as? Bool ?? true }
         set { withMutation(keyPath: \.englishSuggest) { ud.set(newValue, forKey: "englishSuggest") }; postChange() }
     }
+    /// 英文 next-word 預測(bigram,空格落詞後出接續候選)
+    var englishNextWord: Bool {
+        get { access(keyPath: \.englishNextWord); return ud.object(forKey: "englishNextWord") as? Bool ?? true }
+        set { withMutation(keyPath: \.englishNextWord) { ud.set(newValue, forKey: "englishNextWord") }; postChange() }
+    }
 
     /// 密碼／安全欄位放行（預設關）：開啟後 macOS 安全輸入期間 IM 照常組字；
     /// 安全期間 debug 記錄與字頻學習一律靜音（IM 端強制，與本開關無關）。

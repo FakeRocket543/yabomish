@@ -139,7 +139,7 @@ build_im() {
     # corpus_manifest.json 自 GitHub Releases 下載並解壓至 Application Support，
     # WikiCorpus.resolvePath 優先讀 Application Support，下載後即生效）
     if [ "$mode" != "min" ] && [ "$mode" != "dl" ] && [ "$mode" != "nano" ]; then
-        for f in emoji_char_map.json bigram.bin trigram.bin word_ngram.bin word_news.bin chengyu.bin \
+        for f in emoji_char_map.json bigram.bin trigram.bin word_ngram.bin english_bigram.bin word_news.bin chengyu.bin \
                  phrases.bin ner_phrases.bin yoji.bin region_tw.txt region_cn.txt; do
             [ -f "$ROOT/YabomishIM/Resources/$f" ] && cp "$ROOT/YabomishIM/Resources/$f" "$IM_APP/Contents/Resources/"
         done
