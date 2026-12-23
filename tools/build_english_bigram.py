@@ -25,7 +25,9 @@ import sys
 from collections import defaultdict
 
 # lowercase ascii word, optional trailing contraction chunk (don't/it's/ain't)
-TOKEN_RE = re.compile(r"[a-z]+(?:'[a-z]+)?")
+# 邊界防護:\w 前後不許黏連——18th 的 th、café 的 caf 這類膠合碎片不入料
+# (python re 的 \w 預設 unicode 感知,é 也算字元故 café 整詞被擋,正確)
+TOKEN_RE = re.compile(r"(?<!\w)[a-z]+(?:'[a-z]+)?(?!\w)")
 MIN_LEN1_OK = {"i", "a"}  # 單字母只留這兩個——其餘孤字母多為縮寫殘渣
 
 # Tatoeba 例句癖:tom/mary 是語料庫吉祥物名,總量與 you 同數量級,
@@ -39,7 +41,8 @@ def norm(word: str) -> str:
 
 
 def word_ok(w: str) -> bool:
-    if w in DENYLIST:
+    # tom's/mary's 是 denylist 詞的屈折,按詞基剔除
+    if w.split("'")[0] in DENYLIST:
         return False
     if len(w) >= 2:
         return True
@@ -53,7 +56,7 @@ def load_leipzig(path: str, counts: dict) -> dict:
         p = line.rstrip("\n").split("\t")
         if len(p) != 3:
             continue
-        prev, nxt = norm(p[0]), norm(p[1])
+        prev, nxt = norm(p[0].lower()), norm(p[1].lower())  # 上游已小寫,lower 是防禦性保險
         try:
             freq = int(p[2])
         except ValueError:
