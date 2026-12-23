@@ -12,7 +12,7 @@ extension AITab {
     // MARK: - 精靈
 
     var wizardIntro: some View {
-        SettingsSection(footnote: "打 ,,AI 可以向 AI 提問；下面的「一鍵指令」能把剪貼簿內容一鍵翻譯、改寫。先花 30 秒選好要用的 AI。") {
+        SettingsSection(footnote: "打 ,,AI 可以向 AI 提問；下面的「一鍵指令」能把剪貼簿內容一鍵翻譯、改寫。先花 30 秒選好要用的 AI。", footnoteInline: true) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(wizardTitle).font(Typo.body.weight(.semibold))
                 HStack(spacing: 4) {
@@ -67,7 +67,7 @@ extension AITab {
                 .padding(.horizontal, 12).padding(.vertical, 14)
             }
         case .choose:
-            SettingsSection(footnote: "只列偵測到的；沒有的話選「雲端服務商」（需要該服務的 API key）。") {
+            SettingsSection(footnote: "只列偵測到的；沒有的話選「雲端服務商」（需要該服務的 API key）。", footnoteInline: true) {
                 VStack(spacing: 8) {
                     ForEach(options) { opt in
                         Button {
@@ -210,7 +210,7 @@ extension AITab {
     var configureSection: some View {
         switch chosen?.kind {
         case .builtin:
-            SettingsSection(footnote: "使用 macOS 內建的 Apple Intelligence，不需要金鑰、離線可用。") {
+            SettingsSection(footnote: "使用 macOS 內建的 Apple Intelligence，不需要金鑰、離線可用。", footnoteInline: true) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("將使用 /usr/bin/fm respond")
                         .font(Typo.caption).foregroundStyle(.secondary)
@@ -219,7 +219,7 @@ extension AITab {
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
         case .local:
-            SettingsSection(footnote: "選一個模型；之後隨時可以在下方手動區改。") {
+            SettingsSection(footnote: "選一個模型；之後隨時可以在下方手動區改。", footnoteInline: true) {
                 VStack(alignment: .leading, spacing: 8) {
                     if chosen?.models.isEmpty == true {
                         Text("服務沒回報模型清單，請稍後在手動區填模型名稱。")
@@ -242,7 +242,7 @@ extension AITab {
         case .cloud:
             // ⚠️ 精靈步驟全部綁本地 @State——直接綁 store 的話
             // 「跳過，直接手動設定」也會把半套設定寫進全域。
-            SettingsSection(footnote: "選服務商會自動帶入網址與預設模型；API key 到服務商後台複製。") {
+            SettingsSection(footnote: "選服務商會自動帶入網址與預設模型；API key 到服務商後台複製。", footnoteInline: true) {
                 VStack(alignment: .leading, spacing: 8) {
                     Picker("服務商", selection: providerSelection) {
                         Text("自訂").tag("custom")
@@ -301,7 +301,7 @@ extension AITab {
     // MARK: 精靈－測試步驟
 
     var testSection: some View {
-        SettingsSection(footnote: "送一句「請只回覆：OK」給 AI，確認設定可用。失敗的話可以回上一步調整。") {
+        SettingsSection(footnote: "送一句「請只回覆：OK」給 AI，確認設定可用。失敗的話可以回上一步調整。", footnoteInline: true) {
             VStack(alignment: .leading, spacing: 10) {
                 configSummary
                 HStack {

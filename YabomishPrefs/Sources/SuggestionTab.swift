@@ -94,6 +94,7 @@ struct SuggestionTab: View {
             }
 
             SettingsSection(title: "詞級語料來源",
+                            footnote: "三擇一,影響詞級聯想來源。萌典:教育部詞組(條目嚴謹);維基:維基百科斷詞(新詞專有名詞多);新聞:台灣新聞斷詞(貼近日常用語)。",
                             disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入") {
                 ChoiceRow(label: "萌典", icon: "character.book.closed",
                           desc: "教育部詞組",
