@@ -340,7 +340,7 @@ import Foundation
         get { access(keyPath: \.englishToggleKey); return ud.string(forKey: "englishToggleKey") ?? "shift" }
         set { withMutation(keyPath: \.englishToggleKey) { ud.set(newValue, forKey: "englishToggleKey") }; postChange() }
     }
-    /// 輸入模式策略："remember"（預設）/ "resetChinese" / "resetEnglish"
+    /// 輸入模式策略："remember"（預設）/ "global" / "resetChinese" / "resetEnglish"
     var inputModePolicy: String {
         get { access(keyPath: \.inputModePolicy); return ud.string(forKey: "inputModePolicy") ?? "remember" }
         set { withMutation(keyPath: \.inputModePolicy) { ud.set(newValue, forKey: "inputModePolicy") }; postChange() }

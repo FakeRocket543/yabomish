@@ -1495,5 +1495,31 @@ testDefaultPresetKeysAreEmptyCodes()
 testFourLetterPresetDispatchesThroughEngine()
 testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
+testGlobalEnglishModeRecordsAndReads()
+
+func testGlobalEnglishModeRecordsAndReads() {
+    // issue #31:recordEnglishMode 同寫 per-app 表+全域鍵(最後切換者贏);
+    // 未記錄時全域讀回落中文(false)。寫入咽喉收斂在 recordEnglishMode 單點。
+    let ud = YabomishPrefs.defaults
+    let memKey = "appModeMemory"
+    let gKey = "globalEnglishMode"
+    let prevMem = ud.object(forKey: memKey)
+    let prevG = ud.object(forKey: gKey)
+    defer {
+        if let prevMem = prevMem { ud.set(prevMem, forKey: memKey) } else { ud.removeObject(forKey: memKey) }
+        if let prevG = prevG { ud.set(prevG, forKey: gKey) } else { ud.removeObject(forKey: gKey) }
+    }
+
+    ud.removeObject(forKey: gKey)
+    check(!YabomishPrefs.readGlobalEnglishMode(), "global mode defaults to Chinese")
+
+    YabomishPrefs.recordEnglishMode(bundleID: "test.issue31.probe", english: true)
+    check(YabomishPrefs.readGlobalEnglishMode(), "global key follows toggle to English")
+    check(YabomishPrefs.rememberedEnglishMode(bundleID: "test.issue31.probe") == true, "per-app table still written")
+
+    YabomishPrefs.recordEnglishMode(bundleID: "test.issue31.other", english: false)
+    check(!YabomishPrefs.readGlobalEnglishMode(), "last toggle wins across bundle-ids")
+}
+
 print("\n\(passed) passed, \(failed) failed")
 exit(failed > 0 ? 1 : 0)

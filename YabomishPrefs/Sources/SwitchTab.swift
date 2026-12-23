@@ -27,10 +27,14 @@ struct SwitchTab: View {
             }
 
             SettingsSection(title: "啟用時的輸入模式",
-                            footnote: "切回 app 或首次進入時該在哪個模式。「記住」會依 app 分別保存你的切換（跨重開機有效）；重置型則每次啟用強制回到指定模式——shift 派、英文優勢 workflow 可選英文。無論哪檔，shift/⇪ 切換照常即時生效。") {
+                            footnote: "切回 app 或首次進入時該在哪個模式。「記住」會依 app 分別保存你的切換（跨重開機有效）；「全域」全機只有一個中英模式，最後切換者贏——注意在任何 app 切換會影響所有 app；重置型則每次啟用強制回到指定模式。無論哪檔，shift/⇪ 切換照常即時生效。") {
                 ChoiceRow(label: "記住各 app", icon: "memorychip",
                           desc: "各 app 恢復上次模式（預設）",
                           selected: store.inputModePolicy == "remember") { store.inputModePolicy = "remember" }
+                InsetDivider()
+                ChoiceRow(label: "全域共用", icon: "globe",
+                          desc: "不分 app，最後切換的模式全機生效",
+                          selected: store.inputModePolicy == "global") { store.inputModePolicy = "global" }
                 InsetDivider()
                 ChoiceRow(label: "一律重置中文", icon: "character.bubble",
                           desc: "每次啟用回到繁體中文輸入",

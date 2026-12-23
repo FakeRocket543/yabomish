@@ -924,6 +924,9 @@ extension YabomishInputController {
             targetEnglish = true
         case "resetChinese":
             targetEnglish = false
+        case "global":
+            // 全域共用(issue #31):最後切換者贏。鍵無記錄時落中文,與新機行為一致。
+            targetEnglish = YabomishPrefs.readGlobalEnglishMode()
         default: // remember
             if let bid = client.bundleIdentifier(),
                let remembered = YabomishPrefs.rememberedEnglishMode(bundleID: bid) {

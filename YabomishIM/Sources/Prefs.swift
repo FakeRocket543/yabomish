@@ -177,7 +177,7 @@ struct YabomishPrefs {
         // 合法值只有四種；異常值（舊版/手改）一律回落 shift 保現行行為
         if !["shift", "capslock", "both", "none"].contains(s.englishToggleKey) { s.englishToggleKey = "shift" }
         s.inputModePolicy = defaults.string(forKey: "inputModePolicy") ?? "remember"
-        if !["remember", "resetChinese", "resetEnglish"].contains(s.inputModePolicy) { s.inputModePolicy = "remember" }
+        if !["remember", "resetChinese", "resetEnglish", "global"].contains(s.inputModePolicy) { s.inputModePolicy = "remember" }
         s.allowSecureInput = defaults.object(forKey: "allowSecureInput") as? Bool ?? false
         s.englishSuggest = defaults.object(forKey: "englishSuggest") as? Bool ?? true
         #if os(iOS)
@@ -912,6 +912,8 @@ struct YabomishPrefs {
     // MARK: - Per-app 模式記憶（remember 策略的持久層；不進 snapshot——非熱讀）
 
     private static let appModeMemoryKey = "appModeMemory"
+    /// 全域中英模式共用鍵(issue #31):inputModePolicy="global" 時的唯一事實來源。
+    private static let globalEnglishModeKey = "globalEnglishMode"
 
     /// 讀某 bundle-id 上次明示的模式（true=英文）；無記錄回 nil。
     static func rememberedEnglishMode(bundleID: String) -> Bool? {
@@ -920,10 +922,20 @@ struct YabomishPrefs {
 
     /// 寫某 bundle-id 的模式記憶。僅使用者明示切換（shift/選單）時呼叫——
     /// 政策驅動的啟用推送不寫，表內只留「意圖」，不留「衍生狀態」。
+    /// 同寫全域鍵:無論政策一律寫(最後切換者贏),policy 只影響讀——
+    /// 未選 global 者此鍵躺著無害,日後切政策無縫銜接。寫入咽喉本來就
+    /// 收斂在此(shift 與選單兩路),正確性由收斂結構保證。
     static func recordEnglishMode(bundleID: String, english: Bool) {
         var table = defaults.dictionary(forKey: appModeMemoryKey) ?? [:]
         table[bundleID] = english
         defaults.set(table, forKey: appModeMemoryKey)
+        defaults.set(english, forKey: globalEnglishModeKey)
+    }
+
+    /// 讀全域中英模式(issue #31);無記錄回 false(中文)。照 per-app 先例直讀
+    /// defaults 不進 snapshot——啟用瞬間才讀,不在打字熱路徑。
+    static func readGlobalEnglishMode() -> Bool {
+        defaults.object(forKey: globalEnglishModeKey) as? Bool ?? false
     }
 
     /// 密碼／安全欄位放行：macOS Secure Event Input 啟用時，預設（false）
