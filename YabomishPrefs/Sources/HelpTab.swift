@@ -208,23 +208,184 @@ struct HelpTab: View {
         return img
     }
 
+    // 分段渲染:md 依 ## 切塊,各塊依語義給不同視覺處理——
+    // 一維文字流載不動 FAQ 的問答邊界與模版並列比較(pro-max:內容為王、留白是設計)
+    private struct HelpBlock {
+        var title: String   // ## 標題;前言塊為 ""
+        var lines: [String]
+    }
+
+    private func parseBlocks(_ md: String) -> [HelpBlock] {
+        var blocks: [HelpBlock] = []
+        var cur = HelpBlock(title: "", lines: [])
+        for line in md.components(separatedBy: "\n") {
+            if line.hasPrefix("## ") {
+                blocks.append(cur)
+                cur = HelpBlock(title: String(line.dropFirst(3)), lines: [])
+            } else {
+                cur.lines.append(line)
+            }
+        }
+        blocks.append(cur)
+        return blocks
+    }
+
     @ViewBuilder
     private func helpMarkdown(_ md: String) -> some View {
-        let lines = md.components(separatedBy: "\n")
-        VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                helpLine(line)
-                // 關聯圖是 2D 空間關係,文字樹載不動——標題下注入圖解,文字樹保留供搜尋/精確查
-                if line.hasPrefix("## 設定關聯圖"), let img = helpDepsImage() {
-                    Image(nsImage: img)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 660)
-                        .padding(.vertical, 6)
+        VStack(alignment: .leading, spacing: 20) {
+            ForEach(Array(parseBlocks(md).enumerated()), id: \.offset) { _, block in
+                if block.title.isEmpty {
+                    // 前言塊(# 標題+導言):逐行平淡渲染
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
+                            helpLine(line)
+                        }
+                    }
+                } else if block.title == "設定關聯圖" {
+                    helpDepsSection(block)
+                } else if block.title == "情境 FAQ" {
+                    helpFaqSection(block)
+                } else if block.title == "快速模版對照" {
+                    helpTemplateSection(block)
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(block.title).font(Typo.h2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
+                            helpLine(line)
+                        }
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 關聯圖:圖解為主,文字樹收進折疊(圖解已承擔理解,全展開的 81 行是噪音;
+    /// 搜尋命中時文字樹仍可由頁首搜尋框定位—— DisclosureGroup 預設收合)
+    @ViewBuilder
+    private func helpDepsSection(_ block: HelpBlock) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(block.title).font(Typo.h2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let img = helpDepsImage() {
+                Image(nsImage: img)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 660)
+                    .padding(.vertical, 2)
+            }
+            let prose = block.lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") }
+            let tree = block.lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") }
+            ForEach(Array(prose.enumerated()), id: \.offset) { _, line in
+                helpLine(line)
+            }
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(tree.enumerated()), id: \.offset) { _, line in
+                        helpLine(line)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+            } label: {
+                Text("文字版關聯樹").font(Typo.hint).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// FAQ:每個 ### 一張 Q&A 卡——問題有邊界才掃得到(pro-max:卡片式分組)
+    @ViewBuilder
+    private func helpFaqSection(_ block: HelpBlock) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(block.title).font(Typo.h2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(parseFaq(block).enumerated()), id: \.offset) { _, qa in
+                helpFaqCard(qa.0, lines: qa.1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func helpFaqCard(_ q: String, lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                Text("?")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 17, height: 17)
+                    .background(Typo.accent, in: Circle())
+                    .padding(.top, 1)
+                Text(q).font(.system(size: 14, weight: .semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated()), id: \.offset) { _, line in
+                    helpLine(line)
+                }
+            }
+            .padding(.leading, 25)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Typo.strokeOff, lineWidth: 0.5))
+    }
+
+    /// 依 ### 分組:(問題, 回答行)——result builder 不容命令式迴圈,解析獨立於 builder
+    private func parseFaq(_ block: HelpBlock) -> [(String, [String])] {
+        var qas: [(String, [String])] = []
+        var curQ: String? = nil
+        var curLines: [String] = []
+        for line in block.lines {
+            if line.hasPrefix("### ") {
+                if let q = curQ { qas.append((q, curLines)) }
+                curQ = String(line.dropFirst(4))
+                curLines = []
+            } else {
+                curLines.append(line)
+            }
+        }
+        if let q = curQ { qas.append((q, curLines)) }
+        return qas
+    }
+
+    /// 模版對照:並列比較該用卡片排,不該是一維流水文
+    @ViewBuilder
+    private func helpTemplateSection(_ block: HelpBlock) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(block.title).font(Typo.h2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            let bullets = block.lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") }
+            let prose = block.lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("- ") && !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            ForEach(Array(prose.enumerated()), id: \.offset) { _, line in
+                helpLine(line)
+            }
+            // 前三條=三模版(「名稱:內容」),橫排卡片;其餘 bullet 照舊流水
+            let cards = bullets.prefix(3).map {
+                String($0.trimmingCharacters(in: .whitespaces).dropFirst(2))
+            }
+            HStack(spacing: 8) {
+                ForEach(Array(cards.enumerated()), id: \.offset) { _, c in
+                    let parts = c.split(separator: "\u{FF1A}", maxSplits: 1).map(String.init) // 全形冒號(help.md 一律全形)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(parts.first ?? c).font(.system(size: 13, weight: .semibold))
+                        if parts.count > 1 {
+                            Text(parts[1]).font(Typo.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Typo.strokeOff, lineWidth: 0.5))
+                }
+            }
+            ForEach(Array(bullets.dropFirst(3).enumerated()), id: \.offset) { _, line in
+                helpLine(line)
+            }
+        }
     }
 
     @ViewBuilder
