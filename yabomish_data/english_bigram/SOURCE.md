@@ -6,7 +6,7 @@ next-word 預測語料,**全程 CC BY 洗白鏈**(取代初版 Norvig count_2w,�
 
 | 來源 | 內容 | 授權 | 角色 |
 |---|---|---|---|
-| Leipzig Corpora Collection `eng_web_2014_1M` | 右鄰共現(經 predictive-bigrams 衍生 TSV) | CC BY | web 寄存器主體 |
+| Leipzig Corpora Collection `eng_web_2014_1M` | 右鄰共現(經 predictive-bigrams 衍生 TSV) | CC BY(見下「授權鏈備忘」) | web 寄存器主體 |
 | Tatoeba `eng_sentences.tsv` | 204 萬口語句,自行斷詞取句內 bigram | CC BY 2.0 | 口語/對話寄存器(i→don't 類) |
 
 - 兩者同為百萬句級,raw count 直接加總(重疊對=證據融合)
@@ -15,6 +15,16 @@ next-word 預測語料,**全程 CC BY 洗白鏈**(取代初版 Norvig count_2w,�
 - Tatoeba 吉祥物名 tom/mary 屬資料集人造偏差(量級堪比 you),denylist 剔除
 - 縮寫式 don't/it's 連撇號收——口語寄存器主體
 - count<2 噪尾截除(75% 對,品質無損體積 3.1MB→1.3MB)
+
+## 授權鏈備忘(誠實版)
+
+Leipzig 原始資料為 CC BY。但本建置實際通路是 predictive-bigrams 的
+衍生 TSV——該 repo **無 LICENSE 檔**(GitHub API: license null),
+僅 README 聲明衍生資料以 CC BY 隨 Leipzig 署名轉散布。CC BY 本身
+允許衍生再散布,故鏈合法成立;但嚴格說這是「二手衍生+自述授權」,
+不是從原廠直接再生。**待辦:downloads.wortschatz-leipzig.de 恢復
+可達後,以 eng_web_2014_1M 原包重新生成取代**(2026-12-24 實測
+139.18.x.x 全網段從台灣 100% 丟包,SAW 學院倉庫同段同死)。
 
 ## 重建
 
