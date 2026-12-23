@@ -147,6 +147,29 @@ _CLEAN_VAL = re.compile(
 def _is_clean_val(s: str) -> bool:
     return bool(_CLEAN_VAL.match(s))
 
+# 異體別名:語料標準形→台灣慣用形,單向(台灣/電台/平台/宣布/無線)。
+# 只加不逆向——「台州」之類的台是正字非異體,逆向會生出不存在詞。
+# key 層級別名:使用者的已送字 context 常含慣用字形,精確二分查不到就整條死。
+_VARIANT_SUBST = [('臺', '台'), ('佈', '布'), ('綫', '線')]
+
+def apply_variant_aliases(entries: dict[str, list[str]]) -> int:
+    """對含語料標準形的 key 生出慣用形別名;撞 key 時既有值優先、補不重複項。"""
+    added = 0
+    for canon, vals in list(entries.items()):
+        for a, b in _VARIANT_SUBST:
+            if a not in canon:
+                continue
+            alias = canon.replace(a, b)
+            if alias == canon:
+                continue
+            if alias in entries:
+                have = entries[alias]
+                have.extend(v for v in vals if v not in have)
+            else:
+                entries[alias] = list(vals)
+                added += 1
+    return added
+
 def build_bigram_json(json_path: str, out_path: str):
     """Build WBMM from word_bigram.json {key: [val1, val2, ...]}.
 
@@ -168,8 +191,9 @@ def build_bigram_json(json_path: str, out_path: str):
         dropped_vals += len(vals) - len(clean)
         if clean:
             entries[k] = clean
+    aliased = apply_variant_aliases(entries)
     print(f"Bigram JSON: {len(data)} keys → {len(entries)} "
-          f"(剪長key {dropped_keys}, 洗值丟 {dropped_vals})")
+          f"(剪長key {dropped_keys}, 洗值丟 {dropped_vals}, 異體別名 +{aliased})")
     build_wbmm(entries, out_path)
 
 if __name__ == '__main__':
