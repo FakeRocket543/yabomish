@@ -20,6 +20,7 @@ struct PinnedOrderSection: View {
     }
 
     var body: some View {
+        // VStack 寬度只跟最寬子視圖走,父層會把窄塊置中——必須撐滿寬才有真正的靠左
         VStack(alignment: .leading, spacing: 10) {
             // Input code
             HStack {
@@ -118,6 +119,7 @@ struct PinnedOrderSection: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { loadAll() }
     }
 
