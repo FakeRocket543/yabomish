@@ -153,7 +153,19 @@ enum DataDownloader {
         needsDownload(
             variant: YabomishPrefs.corpusVariant,
             dataAvailable: isDataAvailable,
-            downloadedVariant: YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") ?? "lite")
+            downloadedVariant: inferredDownloadedVariant)
+    }
+
+    /// 已裝變體推斷:0.5.4 起下載完成會寫 downloadedCorpusVariant;
+    /// 缺鍵(舊版用戶)以 terms_*.bin 存在與否後備推斷——專業詞典僅 full zip 含,
+    /// 既有 full 用戶免因缺鍵預設 lite 白重下 100MB。
+    private static var inferredDownloadedVariant: String {
+        if let v = YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") { return v }
+        if let files = try? FileManager.default.contentsOfDirectory(atPath: supportDir),
+           files.contains(where: { $0.hasPrefix("terms_") && $0.hasSuffix(".bin") }) {
+            return "full"
+        }
+        return "lite"
     }
 
     /// 串流計算 SHA-256：FileHandle 分段讀取，避免整檔載入記憶體，
@@ -224,10 +236,9 @@ enum DataDownloader {
     static func ensureData(completion: @escaping (Bool) -> Void) {
         // 單一真值源:與 controller 呼叫閘同款 needsDownload——
         // none 早退;已裝且無升級需求即返;已裝 lite 而期望 full 放行補差量
-        let downloaded = YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") ?? "lite"
         if !needsDownload(variant: YabomishPrefs.corpusVariant,
                           dataAvailable: isDataAvailable,
-                          downloadedVariant: downloaded) {
+                          downloadedVariant: inferredDownloadedVariant) {
             completion(isDataAvailable); return
         }
 

@@ -424,7 +424,10 @@ if [ "$VARIANT" != "nano" ]; then
     [ -f "$RES/yabomish_capture.sh" ] && cp "$RES/yabomish_capture.sh" "$UD/" && chmod +x "$UD/yabomish_capture.sh"
     [ ! -f "$UD/commands.json" ] && [ -f "$RES/commands-example.json" ] && cp "$RES/commands-example.json" "$UD/commands.json"
 
-    defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "lite"  # 方案C:stable 一律焙 lite,精靈可改
+    # 僅首裝寫入:corpusVariant 已是用戶偏好(精靈可選 full/none),
+    # 重裝/升級無條件覆寫會把「暫不用」打回 lite 偷跑下載
+    defaults read com.yabomishim.inputmethod.YabomishIM corpusVariant >/dev/null 2>&1 || \
+    defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "lite"
 fi
 
 killall "$IM_NAME" 2>/dev/null || true; sleep 1
@@ -571,6 +574,8 @@ CONSOLE_HOME=$(dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory | awk '{prin
 
 killall YabomishIM 2>/dev/null || true; sleep 1
 
+# 僅首裝寫入(理由同安裝器):重裝不覆寫用戶已選
+/usr/bin/sudo -u "$CONSOLE_USER" defaults read com.yabomishim.inputmethod.YabomishIM corpusVariant >/dev/null 2>&1 || \
 /usr/bin/sudo -u "$CONSOLE_USER" defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "lite"
 
 UD="$CONSOLE_HOME/Library/Application Support/Yabomish"
