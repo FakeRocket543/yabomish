@@ -101,7 +101,7 @@ struct InputTab: View {
                     PinnedOrderSection()
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("固定同碼字排序").font(.system(size: 13, weight: .semibold))
+                        Text("固定同碼字排序").font(.system(size: 15, weight: .semibold))
                         Text("指定某碼的候選字固定順序，不受學習排序影響。")
                             .font(Typo.caption).foregroundStyle(.secondary)
                     }
@@ -112,7 +112,7 @@ struct InputTab: View {
                     LookupHistorySection()
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("查字歷史").font(.system(size: 13, weight: .semibold))
+                        Text("查字歷史").font(.system(size: 15, weight: .semibold))
                         Text("反查模式（注音／同音／拼音）選字送出的自動記錄——就是「不會拆碼的字」清單，可匯出複習。")
                             .font(Typo.caption).foregroundStyle(.secondary)
                     }
