@@ -61,11 +61,12 @@ enum DataDownloader {
     }
     /// 預期 SHA-256；空字串或預留值代表略過驗證（語意同舊版 UPDATE_THIS_HASH_ON_RELEASE）
     static var expectedSHA256: String {
+        // url 僅作存在性檢查(兩者齊全才是有效條目),不用 let 綁定免得警告
         if YabomishPrefs.corpusVariant == "full",
-           let u = manifest?.full?.url, let s = manifest?.full?.sha256, !s.isEmpty {
+           manifest?.full?.url != nil, let s = manifest?.full?.sha256, !s.isEmpty {
             return s
         }
-        if let u = manifest?.url, let s = manifest?.sha256, !s.isEmpty { return s }
+        if manifest?.url != nil, let s = manifest?.sha256, !s.isEmpty { return s }
         return fallbackSHA256
     }
     /// 語料版本（僅供記錄用）

@@ -30,11 +30,11 @@ struct ShortcutTab: View {
 
     /// 字表編碼快取，依檔案路徑與修改時間失效（匯入新字表後自動重讀）。
     private static var cinCache: (path: String, mtime: Date, codes: Set<String>?)?
-    private static let dir: String = {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return appSupport.appendingPathComponent("Yabomish/tables").path + "/"
-    }()
-    private static let filePath = dir + "user_shortcuts.txt"
+    // dev-aware:prefs 寫死 stable 時,dev IM(依 bundle id 讀 YabomishDev)永遠看不到快捷碼
+    private static var dir: String {
+        commandsDataDir() + "/tables/"
+    }
+    private static var filePath: String { dir + "user_shortcuts.txt" }
 
     var body: some View {
         SettingsPage {
@@ -76,7 +76,7 @@ struct ShortcutTab: View {
                 listSection
 
 
-                Text("檔案路徑：~/Library/Application Support/Yabomish/tables/user_shortcuts.txt\n# 開頭為註解，可用來分類。修改後輸入 ,,RL + 空白鍵 即時重載。")
+                Text("檔案路徑：~/Library/Application Support/\(Self.commandsDataDir().components(separatedBy: "/").last ?? "Yabomish")/tables/user_shortcuts.txt\n# 開頭為註解，可用來分類。修改後輸入 ,,RL + 空白鍵 即時重載。")
                     .font(Typo.caption).foregroundStyle(.secondary)
         }
         .onAppear {
@@ -387,7 +387,9 @@ struct ShortcutTab: View {
               data.count >= 128,
               data[0] == 0x43, data[1] == 0x49, data[2] == 0x4E, data[3] == 0x4D
         else { return nil }
-        let entryCount = Int(data.u32(4))
+        // byte 7 與 binVersion 重疊:v1 bin 不遮罩會多算 1<<24 條,遍歷全讀垃圾
+        // (IM 端 CINTable 同款修正 82a5cf6;PinnedOrderSection 同步此修)
+        let entryCount = Int(data.u32(4) & 0x00FF_FFFF)
         let codesOff = Int(data.u32(96))
         let stringsOff = Int(data.u32(104))
         var codes = Set<String>()

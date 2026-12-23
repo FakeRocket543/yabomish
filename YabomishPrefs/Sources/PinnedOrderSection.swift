@@ -8,10 +8,16 @@ struct PinnedOrderSection: View {
     @State private var pinned: [String] = []
     @State private var allPinned: [(code: String, chars: String)] = []
 
-    private static let dbPath: String = {
+    /// dev suite → YabomishDev（與 PrefsStore.dataDirName 同規則）。
+    /// 寫死 stable 會讓 dev IM 讀不到釘選——IM 端 FreqTracker 依 bundle id 解析自己的目錄。
+    private static var dataDirName: String {
+        (UserDefaults.standard.string(forKey: "prefsSuite") ?? "").contains("Dev") ? "YabomishDev" : "Yabomish"
+    }
+
+    private static var dbPath: String {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return appSupport.appendingPathComponent("Yabomish/freq.db").path
-    }()
+        return appSupport.appendingPathComponent("\(dataDirName)/freq.db").path
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -125,10 +131,12 @@ struct PinnedOrderSection: View {
     }
 
     private func cinLookup(_ code: String) -> [String] {
-        // 與 IM/ShortcutTab 同序：使用者匯入的 liu.bin 優先於 bundle 內建
+        // 依 suite 解析的資料目錄優先,再退另一變體與 legacy——唯讀查詢,跨變體查無妨
+        let dir = Self.dataDirName
+        let other = dir == "YabomishDev" ? "Yabomish" : "YabomishDev"
         let paths = [
-            NSHomeDirectory() + "/Library/Application Support/Yabomish/liu.bin",
-            "/Library/Input Methods/YabomishIM.app/Contents/Resources/liu.bin",
+            NSHomeDirectory() + "/Library/Application Support/\(dir)/liu.bin",
+            NSHomeDirectory() + "/Library/Application Support/\(other)/liu.bin",
             NSHomeDirectory() + "/Library/YabomishIM/liu.bin",
         ]
         guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
@@ -136,7 +144,9 @@ struct PinnedOrderSection: View {
               data.count >= 128,
               data[0] == 0x43, data[1] == 0x49, data[2] == 0x4E, data[3] == 0x4D
         else { return [] }
-        let entryCount = Int(data.u32(4))
+        // byte 7 同時是 entryCount u32 最高位元組與 binVersion:v1 bin 不遮罩會多算
+        // 1<<24 條,二分搜第一步就越界 break——IM 端 CINTable 同款修正(82a5cf6)
+        let entryCount = Int(data.u32(4) & 0x00FF_FFFF)
         let codesOff = Int(data.u32(96))
         let valsOff = Int(data.u32(100))
         let stringsOff = Int(data.u32(104))

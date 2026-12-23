@@ -2,11 +2,13 @@ import Foundation
 
 #if !MINIMAL
 /// Plugin-style text snippets: short codes expand to long text.
-/// Loads from four sources (later override earlier):
+/// Loads from five sources (later override earlier):
 /// 1. Default bundle snippets in Resources/Plugins/
 /// 2. Plugin folders in ~/Library/Application Support/Yabomish/Plugins/
 /// 3. commands.json entries of type "text" (cross-platform sync contract)
 /// 4. user_snippets.json in the shared directory
+/// 5. user_shortcuts.txt——prefs 快捷碼頁的寫入目標,最高優先。
+///    （架構漂移修復:IM 曾完全不讀此檔,prefs 寫入的快捷碼無處消費）
 final class UserSnippets {
     static let shared = UserSnippets()
     private var snippets: [String: String] = [:]
@@ -47,6 +49,9 @@ final class UserSnippets {
             merged[code] = text
         }
         for (code, text) in userSnippets() {
+            merged[code] = text
+        }
+        for (code, text) in shortcutFileSnippets() {
             merged[code] = text
         }
 
@@ -125,6 +130,25 @@ final class UserSnippets {
         let path = userSnippetsPath()
         guard let data = FileManager.default.contents(atPath: path) else { return [:] }
         return decodeSnippets(data) ?? [:]
+    }
+
+    /// 5. prefs 快捷碼頁管理的 user_shortcuts.txt(tab 分隔,# 開頭註解行)。
+    ///    文件承諾的工作流:手編此檔+輸入法 ,,RL 重載——此源即該承諾的兌現端。
+    private func shortcutFileSnippets() -> [String: String] {
+        let path = AppConstants.sharedDir + "/tables/user_shortcuts.txt"
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return [:] }
+        var result: [String: String] = [:]
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let s = String(line)
+            if s.hasPrefix("#") { continue }
+            // 只在第一個 tab 切:內容本身可含 tab;無 tab 的行不是有效條目
+            guard let tab = s.firstIndex(of: "\t") else { continue }
+            let code = String(s[s.startIndex..<tab]).trimmingCharacters(in: .whitespaces)
+            let content = String(s[s.index(after: tab)...])
+            guard !code.isEmpty, !content.isEmpty else { continue }
+            result[code] = content
+        }
+        return result
     }
 
     private func decodeSnippets(_ data: Data) -> [String: String]? {
