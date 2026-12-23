@@ -23,15 +23,14 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.0-beta.1-lite.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.4.dmg`）：
 
-| 安裝包 | 內容 | 首次下載語料 |
+| 安裝包 | 內容 | 聯想語料 |
 |--------|------|------------|
-| **Yabomish-\<版號\>-lite.dmg** | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋基礎聯想（萌典／維基／新聞、成語、兩岸用詞） | 約 15MB |
-| **Yabomish-\<版號\>-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
+| **Yabomish-\<版號\>.dmg** | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋完整功能 | **首次精靈引導選擇**：基本款約 15MB／全量約 100MB（含 28 部專業詞典）／暫不使用，之後可在設定改 |
 | **Yabomish-\<版號\>-nano.dmg** | 輸入法＋nano 專用設定程式（同一 codebase 的 `-DMINIMAL` 變體：無聯想，描線版圖示） | 無下載 |
 
-雙擊安裝器（lite／full 為「安裝 Yabomish.app」、nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料在首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。
+雙擊安裝器（stable 為「安裝 Yabomish.app」、nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝並重啟輸入法、自動開啟系統設定的輸入方式列表（安裝訊息繁／簡／英三語）。語料首次打字時自動下載（SHA-256 驗證，下載完成即時生效；離線時打字、查碼、繁簡轉換不受影響）。0.5.4 起 lite/full 雙包合併為單一安裝包——語料等級改由首次精靈選擇，不再是安裝時的版本抉擇。
 
 **nano 版**以「Yabomish nano」獨立輸入法身分安裝（`/Library/Input Methods/YabomishNano.app`），與已安裝的 Yabomish 並存互不干擾、資料目錄各自獨立（`~/Library/Application Support/YabomishNano`）；無聯想語料、無網路下載——打字、查碼、繁簡轉換全離線。nano 是同一 codebase 的 `-DMINIMAL` 編譯變體＋身分替換，版號隨 stable；字表在裝置端編譯為 `.bin`，與 stable 同鏈。nano 設定程式隨包出貨，安裝至 `~/Applications/YabomishNanoPrefs.app`（使用者層、免 sudo；也可由輸入法選單「偏好設定⋯」或 `,,P` 開啟）。首次打字會引導匯入 `liu.cin`，之後可從輸入法選單「匯入字表⋯」更換、「輸出簡體中文」切換出簡體輸出、「自動送字」切換滿碼自動送字；灰階提示列「右鍵點候選窗:字級·位置調整」提醒候選窗右鍵選單。移除：`YABOMISH_NANO=1 ./yabomish.sh uninstall`。
 
@@ -425,7 +424,7 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 三層順序可拖拉調整，詞庫可逐一啟停。你的文化傾向與需求，由自己來排序。
 
-當然，你可以完全不用這些東西——安裝時選擇精簡版，跟上一版幾乎完全一樣，想打什麼就打什麼，不會跳出聯想詞，完全不會被語料攻擊。
+當然，你可以完全不用這些東西——精靈選「暫不用」或直接關掉聯想，想打什麼就打什麼，不會跳出聯想詞，完全不會被語料攻擊。
 
 ---
 

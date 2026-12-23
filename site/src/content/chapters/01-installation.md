@@ -31,13 +31,12 @@ order: 1
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|
-| **Yabomish-\<版號\>-lite.dmg** | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋基礎聯想 | 約 15MB |
-| **Yabomish-\<版號\>-full.dmg** | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
+| **Yabomish-\<版號\>.dmg** | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋完整功能 | 首次精靈引導選擇：基本款約 15MB／全量約 100MB／暫不使用 |
 | **Yabomish-\<版號\>-nano.dmg** | 輸入法＋nano 專用設定程式（`-DMINIMAL` 變體：無聯想，描線版圖示） | 無下載 |
 
 流程：雙擊「安裝 Yabomish.app」（nano 為「安裝 Yabomish nano.app」）→ 管理員授權 → 自動安裝輸入法與設定程式、重啟輸入法，並**自動開啟系統設定的輸入方式列表**（直接按 + 加入 Yabomish）。安裝訊息依系統語言顯示繁中／簡中／英文。nano 的設定程式安裝在使用者層 `~/Applications/YabomishNanoPrefs.app`（免 sudo）。
 
-語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。lite 與 full 的安裝包本身都不含語料；差異只在安裝器寫入的 `corpusVariant`：lite 首次下載約 15MB 基礎語料，full 下載約 100MB 全量語料（含 28 專業詞典）。
+語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。0.5.4 起 lite/full 合併為單一安裝包：語料等級由首次精靈引導選擇（基本款約 15MB／全量約 100MB 含 28 專業詞典／暫不使用），之後可隨時在「偏好設定 → 聯想」更改；基本款升級全量會自動補差量下載。
 
 > **0.5.0-beta.1 說明**：此版以 zip（build-only、未公證）內部散佈，下載後需右鍵「打開」通過 Gatekeeper；正式版走 DMG＋公證流程。nano 另有原始碼變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，隨包附 nano 設定程式），與極簡安裝同旗標、不同身分。
 

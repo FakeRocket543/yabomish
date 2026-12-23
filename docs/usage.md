@@ -8,8 +8,7 @@
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|
-| `Yabomish-<版號>-lite.dmg` | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋基礎聯想 | 約 15MB |
-| `Yabomish-<版號>-full.dmg` | 同上＋28 專業詞典＋一般詞庫 | 約 100MB |
+| `Yabomish-<版號>.dmg` | 輸入法＋設定程式（`/Applications/YabomishPrefs.app`）＋完整功能 | 首次精靈引導選擇：基本款約 15MB／全量約 100MB／暫不使用 |
 | `Yabomish-<版號>-nano.dmg` | 輸入法＋nano 專用設定程式（`-DMINIMAL`：無聯想，描線版圖示） | 無下載 |
 
 安裝完成後：

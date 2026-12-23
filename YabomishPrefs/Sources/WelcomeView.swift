@@ -75,7 +75,7 @@ struct WelcomeView: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 16)
         }
-        .frame(minWidth: 560, minHeight: 460)
+        .frame(minWidth: 560, minHeight: 540)
         .padding(12)
         .onAppear { detectCin() }
     }
@@ -91,6 +91,9 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private func choicePage() -> some View {
+        // ScrollView 保底:語料+AFM+模版+切換鍵+雙開關疊起來超過小窗高,
+        // 低解析度/縮放顯示不截內容;macOS 精靈慣例不滾動,此為溢出保險
+        ScrollView {
         VStack(spacing: 24) {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 52))
@@ -109,6 +112,33 @@ struct WelcomeView: View {
                         templateButton("推薦", "star.fill", suggest: true, arrows: true)
                         templateButton("文書工作", "tablecells", suggest: true, arrows: false)
                     }
+                }
+                Divider()
+                // 方案 C:lite SKU 消滅後,語料等級由精靈直選(寫 corpusVariant,
+                // IM 首次下載即按此值;none=不下載,已裝語料照用)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("聯想語料").font(.system(size: 15, weight: .semibold))
+                    Picker("聯想語料", selection: $store.corpusVariant) {
+                        Text("基本款").tag("lite")
+                        Text("全量").tag("full")
+                        Text("暫不用").tag("none")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.large)
+                    Text("基本款約 15MB;全量約 100MB 含 28 部專業詞典;暫不用=不下載,之後可在設定改")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+                if #available(macOS 26.0, *) {
+                    Divider()
+                    Toggle(isOn: $store.afmSuggest) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("AFM 停頓補全").font(.system(size: 15, weight: .semibold))
+                            Text("打字停頓時由系統小模型續寫句子;僅本機運算,可隨時關")
+                                .font(.system(size: 13)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .toggleStyle(.switch)
                 }
                 Divider()
                 #endif
@@ -146,6 +176,8 @@ struct WelcomeView: View {
                 #endif
             }
             .frame(maxWidth: 400)
+        }
+        .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

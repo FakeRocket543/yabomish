@@ -306,6 +306,13 @@ import Foundation
     }
     #endif
 
+    /// 語料等級:lite(基本款~15MB)/full(全量~100MB)/none(不下載)
+    /// 值域無夾限字串——IM 端 DataDownloader 只認三值,異常值落入 lite 分支(manifest url 後備)
+    var corpusVariant: String {
+        get { access(keyPath: \.corpusVariant); return ud.string(forKey: "corpusVariant") ?? "lite" }
+        set { withMutation(keyPath: \.corpusVariant) { ud.set(newValue, forKey: "corpusVariant") }; postChange() }
+    }
+
     // MARK: - Toggles
 
     var showActivateToast: Bool {

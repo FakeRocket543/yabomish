@@ -79,7 +79,7 @@ struct YabomishPrefs {
         var emojiSuggest = true
         var emojiFirst = true
         var suggestPreselect = false
-        var corpusVariant = "lite"
+        var corpusVariant = "lite"  // lite/full/none——none=不下載(精靈/聯想頁可選,已裝語料照用)
         var shiftDigitOutput = "symbol"
         var englishToggleKey = "shift"
         // 輸入模式策略(啟用時):remember=記住各 app(持久化 per bundle-id)/

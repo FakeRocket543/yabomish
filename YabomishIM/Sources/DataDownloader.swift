@@ -49,23 +49,25 @@ enum DataDownloader {
     /// 退回後備常數，避免「新網址配舊雜湊」造成下載永久失敗。
     /// corpusVariant == "full"（安裝時選「完整」）且 manifest 有 full 段時用全量語料；
     /// manifest 缺 full 段則退回 lite zip（優雅降級，避免 404 空手而回）。
-    static let dataURL: String = {
+    // computed 非 static-let:corpusVariant 可在精靈/設定運行時改,
+    // static-let 會鎖死首次讀值,升級(lite→full)永遠拿不到全量網址
+    static var dataURL: String {
         if YabomishPrefs.corpusVariant == "full",
            let u = manifest?.full?.url, let s = manifest?.full?.sha256, !s.isEmpty {
             return u
         }
         if let u = manifest?.url, let s = manifest?.sha256, !s.isEmpty { return u }
         return fallbackURL
-    }()
+    }
     /// 預期 SHA-256；空字串或預留值代表略過驗證（語意同舊版 UPDATE_THIS_HASH_ON_RELEASE）
-    static let expectedSHA256: String = {
+    static var expectedSHA256: String {
         if YabomishPrefs.corpusVariant == "full",
            let u = manifest?.full?.url, let s = manifest?.full?.sha256, !s.isEmpty {
             return s
         }
         if let u = manifest?.url, let s = manifest?.sha256, !s.isEmpty { return s }
         return fallbackSHA256
-    }()
+    }
     /// 語料版本（僅供記錄用）
     static let manifestVersion = manifest?.version ?? "0.3.59"
 
@@ -202,7 +204,15 @@ enum DataDownloader {
     }
 
     static func ensureData(completion: @escaping (Bool) -> Void) {
-        if isDataAvailable { completion(true); return }
+        // 「暫不使用語料」:不下載(已裝語料照用——none 是下載閘,不是聯想開關)
+        if YabomishPrefs.corpusVariant == "none" { completion(false); return }
+        if isDataAvailable {
+            // 升級偵測:已裝 lite 但期望 full → 放行補下全量;
+            // 反向(full→lite)不動,full 是 superset,多餘檔案無害
+            let downloaded = YabomishPrefs.defaults.string(forKey: "downloadedCorpusVariant") ?? "lite"
+            let needsUpgrade = YabomishPrefs.corpusVariant == "full" && downloaded != "full"
+            if !needsUpgrade { completion(true); return }
+        }
 
         // 防重複下載：activateServer 每次切換視窗都會觸發，下載期間的重入
         // 直接略過（由進行中的下載負責回報）
@@ -305,6 +315,9 @@ enum DataDownloader {
                 try? fm.removeItem(atPath: staging)
 
                 try? fm.removeItem(atPath: zipPath)
+                // 記錄本次下載的變體:升級偵測(lite→full 補下)的唯一依據;
+                // suite 與 YabomishPrefs 同源,直接 standard 即可
+                YabomishPrefs.defaults.set(YabomishPrefs.corpusVariant, forKey: "downloadedCorpusVariant")
                 DebugLog.log("YabomishIM: 語料下載完成")
                 finish(true)
             } catch {

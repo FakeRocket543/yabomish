@@ -384,17 +384,17 @@ SYS_LANG=$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[[:space:]"]
 case "$SYS_LANG" in
     zh-Hans*|zh-CN*|zh_SG*)
         L_DONE="安装完成。"; L_STEP="最后一步：到「系统设置 → 键盘 → 输入方式」按 + 添加 $IM_DISPLAY。"; L_BTN="打开键盘设置"; L_CANCEL="已取消安装。"
-        if [ "$VARIANT" = "full" ]; then L_NOTE="首次打字时会自动从 GitHub 下载全量语料＋专业词典（约100MB）。"
+        if [ "$VARIANT" != "nano" ]; then L_NOTE="首次使用精灵会引导选择联想语料（基本款15MB/全量100MB/暂不使用）。"
         elif [ "$VARIANT" = "nano" ]; then L_NOTE="$IM_DISPLAY：无联想语料、不下载任何东西——打字、查码、繁简转换全离线。"
         else L_NOTE="首次打字时会自动从 GitHub 下载联想语料（约15MB）。"; fi;;
     zh*)
         L_DONE="安裝完成。"; L_STEP="最後一步：到「系統設定 → 鍵盤 → 輸入方式」按 + 加入 $IM_DISPLAY。"; L_BTN="打開鍵盤設定"; L_CANCEL="已取消安裝。"
-        if [ "$VARIANT" = "full" ]; then L_NOTE="首次打字時會自動從 GitHub 下載全量語料＋專業詞典（約100MB）。"
+        if [ "$VARIANT" != "nano" ]; then L_NOTE="首次使用精靈會引導選擇聯想語料（基本款15MB/全量100MB/暫不使用）。"
         elif [ "$VARIANT" = "nano" ]; then L_NOTE="$IM_DISPLAY：無聯想語料、不下載任何東西——打字、查碼、繁簡轉換全離線。"
         else L_NOTE="首次打字時會自動從 GitHub 下載聯想語料（約15MB）。"; fi;;
     *)
         L_DONE="Installation complete."; L_STEP="Final step: System Settings → Keyboard → Input Sources, press + to add $IM_DISPLAY."; L_BTN="Open Keyboard Settings"; L_CANCEL="Installation cancelled."
-        if [ "$VARIANT" = "full" ]; then L_NOTE="The full corpus and 28 domain dictionaries (~100MB) download automatically on first use."
+        if [ "$VARIANT" != "nano" ]; then L_NOTE="The setup wizard guides you to pick a suggestion corpus (basic ~15MB / full ~100MB / none) on first launch."
         elif [ "$VARIANT" = "nano" ]; then L_NOTE="$IM_DISPLAY has no suggestion corpus and downloads nothing — typing, code lookup and conversion are fully offline."
         else L_NOTE="The suggestion corpus (~15MB) downloads automatically on first use."; fi;;
 esac
@@ -424,7 +424,7 @@ if [ "$VARIANT" != "nano" ]; then
     [ -f "$RES/yabomish_capture.sh" ] && cp "$RES/yabomish_capture.sh" "$UD/" && chmod +x "$UD/yabomish_capture.sh"
     [ ! -f "$UD/commands.json" ] && [ -f "$RES/commands-example.json" ] && cp "$RES/commands-example.json" "$UD/commands.json"
 
-    defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "$VARIANT"
+    defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "lite"  # 方案C:stable 一律焙 lite,精靈可改
 fi
 
 killall "$IM_NAME" 2>/dev/null || true; sleep 1
@@ -476,7 +476,7 @@ create_dmg() {
     local variant="${1:-lite}"
     # 檔名帶版號（v0.4.x 起），沿用 GH Release 資產命名慣例
     local DMG_NAME="$ROOT/Yabomish-${VER}-lite.dmg"
-    [ "$variant" = "full" ] && DMG_NAME="$ROOT/Yabomish-${VER}-full.dmg"
+    [ "$variant" = "stable" ] && DMG_NAME="$ROOT/Yabomish-${VER}.dmg"
     [ "$variant" = "nano" ] && DMG_NAME="$ROOT/Yabomish-${VER}-nano.dmg"
     local volname="Yabomish"
     [ "$variant" = "nano" ] && volname="Yabomish nano"
@@ -500,14 +500,15 @@ Yabomish nano 安裝說明
 macOS 14.0+（Apple Silicon 與 Intel）適用。
 EOF
         sed -i '' "s/__BAKED_NANO_DISPLAY__/$NANO_DISPLAY/g" "$ROOT/build/dmg_staging/README.txt"
-    elif [ "$variant" = "full" ]; then
+    elif [ "$variant" = "stable" ]; then
         cat > "$ROOT/build/dmg_staging/README.txt" <<'EOF'
-Yabomish 安裝說明（全量版）
-==========================
+Yabomish 安裝說明
+=================
 1. 雙擊「安裝 Yabomish.app」，輸入管理員密碼
    （輸入法 → /Library/Input Methods；偏好設定 → /Applications）
 2. 安裝完成會自動開啟「輸入方式」列表：按 + 加入 Yabomish
-3. 首次打字時自動從 GitHub 下載全量語料＋28 部專業詞典（約 100MB，
+3. 首次開啟偏好設定時，精靈會引導選擇聯想語料
+   （基本款約 15MB／全量約 100MB 含 28 部專業詞典／暫不使用），
    SHA-256 驗證後存於 ~/Library/Application Support/Yabomish/）
 離線時打字、查碼、繁簡轉換不受影響，僅聯想功能等語料就緒後生效。
 
@@ -545,7 +546,7 @@ EOF
 create_pkg() {
     local variant="${1:-lite}"
     local PKG_OUT="$ROOT/Yabomish-${VER}-lite.pkg"
-    [ "$variant" = "full" ] && PKG_OUT="$ROOT/Yabomish-${VER}-full.pkg"
+    [ "$variant" = "stable" ] && PKG_OUT="$ROOT/Yabomish-${VER}.pkg"
     make_one_pkg "$variant" "$PKG_OUT"
 }
 
@@ -570,7 +571,7 @@ CONSOLE_HOME=$(dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory | awk '{prin
 
 killall YabomishIM 2>/dev/null || true; sleep 1
 
-/usr/bin/sudo -u "$CONSOLE_USER" defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "__BAKED_VARIANT__"
+/usr/bin/sudo -u "$CONSOLE_USER" defaults write com.yabomishim.inputmethod.YabomishIM corpusVariant "lite"
 
 UD="$CONSOLE_HOME/Library/Application Support/Yabomish"
 mkdir -p "$UD/tables"
@@ -596,7 +597,7 @@ EOF
     chmod +x "$STAGE/scripts/postinstall"
 
     local WELCOME_NOTE="網路版：首次打字時自動從 GitHub 下載聯想語料（約 15MB）；離線時打字、查碼、繁簡轉換不受影響。"
-    [ "$variant" = "full" ] && WELCOME_NOTE="全量版：首次打字時自動從 GitHub 下載全量語料＋28 部專業詞典（約 100MB）。"
+    [ "$variant" = "stable" ] && WELCOME_NOTE="首次使用精靈會引導選擇聯想語料（基本款 15MB／全量 100MB／暫不使用）。"
 
     cat > "$STAGE/res/zh_TW.lproj/welcome.html" <<EOF
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:-apple-system,"PingFang TC";font-size:13px;line-height:1.6}</style></head>
@@ -625,7 +626,7 @@ EOF
 <li>Input method → <code>/Library/Input Methods</code></li>
 <li>Preferences → <code>/Applications</code></li></ul>
 <p>After installing, add Yabomish in System Settings → Keyboard → Input Sources (Traditional Chinese).</p>
-<p>$([ "$variant" = "full" ] && echo "Full build: full corpus plus 28 domain dictionaries (~100MB) download from GitHub on first use." || echo "Online build: suggestion corpus (~15MB) is downloaded from GitHub on first use.")</p>
+<p>$(echo "The setup wizard guides corpus selection (basic ~15MB / full ~100MB / none) on first launch.")</p>
 </body></html>
 EOF
     cat > "$STAGE/res/zh_TW.lproj/conclusion.html" <<'EOF'
@@ -690,10 +691,10 @@ PYINNER
 notarize() {
     local variant="${1:-lite}"
     local DMG_NAME="$ROOT/Yabomish-${VER}-lite.dmg"
-    [ "$variant" = "full" ] && DMG_NAME="$ROOT/Yabomish-${VER}-full.dmg"
+    [ "$variant" = "stable" ] && DMG_NAME="$ROOT/Yabomish-${VER}.dmg"
     [ "$variant" = "nano" ] && DMG_NAME="$ROOT/Yabomish-${VER}-nano.dmg"
     local PKG_OUT="$ROOT/Yabomish-${VER}-lite.pkg"
-    [ "$variant" = "full" ] && PKG_OUT="$ROOT/Yabomish-${VER}-full.pkg"
+    [ "$variant" = "stable" ] && PKG_OUT="$ROOT/Yabomish-${VER}.pkg"
     [ "$variant" = "nano" ] && PKG_OUT=""   # nano：DMG 為唯一散佈物
 
     local args=()
@@ -754,8 +755,10 @@ main() {
     check_xcode
     # 精簡（基礎語料）／全量（全量語料＋專業詞典）／nano（極簡＋獨立身分、描線版圖示）。
     # NO_DMG=1：build-only（安裝器 app 簽名後以 ditto zip 出貨，跳過 DMG/pkg/公證）；beta 內部測用。
-    local variant="${1:-lite}"
-    case "$variant" in full|nano) ;; *) variant="lite";; esac
+    # 方案 C(0.5.4):lite/full SKU 消滅——stable 單一出貨,語料等級改由精靈直選。
+    # 內部焙入值仍為 lite(保守預設,15MB);full 參數視同 stable 相容舊呼叫。
+    local variant="${1:-stable}"
+    case "$variant" in nano) ;; *) variant="stable";; esac
     if [ "$variant" = "nano" ]; then
         # nano：極簡二進位（-DMINIMAL）＋MINIMAL prefs wrapper、無語料無 pkg
         build_im nano

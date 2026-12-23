@@ -29,6 +29,9 @@ struct SuggestionTab: View {
                 ToggleRow(label: "聯想輸入", icon: "lightbulb",
                           desc: "送字後推薦候選",
                           on: $store.suggestEnabled)
+                InsetDivider()
+                SegmentedRow("聯想語料", selection: $store.corpusVariant,
+                    options: [("lite", "基本款"), ("full", "全量"), ("none", "暫不用")])
                     InsetDivider()
                     ToggleRow(label: "方向鍵瀏覽聯想候選", icon: "arrow.up.arrow.down",
                               desc: "打完字聯想候選顯示中,方向鍵用來瀏覽候選(預設開)。關閉後方向鍵直接穿給 app 並關掉候選窗——試算表、編輯器移游標不再被劫;數字鍵選字與滑鼠點選不受影響",
