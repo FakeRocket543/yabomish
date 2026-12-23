@@ -17,16 +17,21 @@ missing=0
 for f in $LITE_FILES; do
   [ -f "$RES/$f" ] || { echo "✗ 缺檔: Resources/$f" >&2; missing=1; }
 done
-# full = lite + terms_*.bin;terms 至少要有幾個才算完整
-nterms=$(ls "$RES"/terms_*.bin 2>/dev/null | wc -l | tr -d ' ')
-[ "$nterms" -ge 30 ] || { echo "✗ terms_*.bin 只有 $nterms 個(預期 ≥30)" >&2; missing=1; }
+# full = lite + terms_*.bin;預期數衍生自源頭 WikiCorpus.swift domainKeys,
+# 不用裸魔法數字(領域加減時跟著動,零 terms 時 nullglob 也不會靜默死)
+shopt -s nullglob
+terms=( "$RES"/terms_*.bin )
+shopt -u nullglob
+nterms=${#terms[@]}
+# 檔名在 swift 是字串字面量無 .bin 後綴;grep 零命中時 exit 1 會被 pipefail 放大,故 || true
+expected=$(grep -o '"terms_[a-zA-Z_]*"' "$ROOT/YabomishIM/Sources/Shared/WikiCorpus.swift" | sort -u | wc -l | tr -d ' ' || true)
+[ "$nterms" -ge "$expected" ] || { echo "✗ terms_*.bin 只有 $nterms 個(預期 ≥$expected,衍生自 domainKeys)" >&2; missing=1; }
 [ "$missing" = 0 ] || { echo "語料不全,中止——補齊再跑" >&2; exit 1; }
 
 cd "$RES"
 rm -f "$OUT/yabomish-corpus-lite-$V.zip" "$OUT/yabomish-corpus-full-$V.zip"
 zip -q "$OUT/yabomish-corpus-lite-$V.zip" $LITE_FILES
 zip -q "$OUT/yabomish-corpus-full-$V.zip" $LITE_FILES terms_*.bin
-cd "$ROOT"
 
 shasum -a 256 "$OUT/yabomish-corpus-lite-$V.zip" "$OUT/yabomish-corpus-full-$V.zip" | tee "$OUT/corpus-hashes.txt"
 echo "✓ lite/full zip 於 build/;hash 已寫 corpus-hashes.txt"

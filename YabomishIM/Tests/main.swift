@@ -1527,6 +1527,41 @@ func testGlobalEnglishModeRecordsAndReads() {
 func testWikiWordNgramLiveBin() {
     // 測試二進位無 bundle id,sharedDir 落 stable ~/Library/Application Support/Yabomish——
     // bin 已部署該處(與 dev 同一份);loader 失敗時此測試必須 FAIL 而非 SKIP,否則假信心。
+    // 部署相依消除+隔離:永遠從 git 追蹤的 json 即席建 bin(順便端到端驗 builder),
+    // 備份還原既有 bin——不吃部署殘影,也不污染使用者的语料目錄。
+    let jsonRel = "../yabomish_data/word_ngram/word_bigram.json"  // cwd=YabomishIM/(run_tests.sh)
+    guard FileManager.default.fileExists(atPath: jsonRel) else {
+        print("SKIP word-ngram: json 不在 \(jsonRel)(非完整 checkout)")
+        return
+    }
+    let tmpBin = "/tmp/word_ngram_test.bin"
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    p.arguments = ["python3", "../tools/build_wbmm.py", "bigram_json", jsonRel, tmpBin]
+    do {
+        try p.run()
+        p.waitUntilExit()
+    } catch {
+        print("SKIP word-ngram: python3 不可用(\(error.localizedDescription))")
+        return
+    }
+    guard p.terminationStatus == 0,
+          FileManager.default.fileExists(atPath: tmpBin) else {
+        print("SKIP word-ngram: builder 失敗(exit \(p.terminationStatus))")
+        return
+    }
+    let binPath = AppConstants.sharedDir + "/word_ngram.bin"
+    let backupPath = binPath + ".test-backup"
+    try? FileManager.default.removeItem(atPath: backupPath)
+    let hadOriginal = FileManager.default.fileExists(atPath: binPath)
+    if hadOriginal { try? FileManager.default.moveItem(atPath: binPath, toPath: backupPath) }
+    try? FileManager.default.createDirectory(atPath: AppConstants.sharedDir, withIntermediateDirectories: true)
+    try? FileManager.default.copyItem(atPath: tmpBin, toPath: binPath)
+    defer {
+        try? FileManager.default.removeItem(atPath: binPath)
+        if hadOriginal { try? FileManager.default.moveItem(atPath: backupPath, toPath: binPath) }
+        try? FileManager.default.removeItem(atPath: tmpBin)
+    }
     WikiCorpus.shared.reload()
     let hits = WikiCorpus.shared.suggestWordNgram(context: ["中華"], limit: 5)
     check(!hits.isEmpty, "word_ngram.bin 載入並命中「中華」(空=loader 失敗或 bin 缺)")

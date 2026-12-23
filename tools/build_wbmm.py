@@ -140,7 +140,9 @@ def build_prefix(txt_path: str, out_path: str, min_len: int = 2):
 # 合法接續(10月、1日、iPhone、UTC)不受影响。
 _CLEAN_VAL = re.compile(
     r'^[A-Za-z0-9\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]'
-    r'[A-Za-z0-9\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff+_.\-]*$')
+    r'[A-Za-z0-9\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u00b7\u3007\u3040-\u30ff+_.\-]*$')
+# 接續類(第二字起)比首字寬:·中點譯名(本·拉登)、〇(林〇翰)、
+# 假名(日本詞殘留)皆非 markup;首字規則不變,·開頭的殘段仍丟。
 
 def _is_clean_val(s: str) -> bool:
     return bool(_CLEAN_VAL.match(s))
