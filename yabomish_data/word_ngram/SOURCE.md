@@ -10,3 +10,5 @@
 
 - **上架**: Resources/*.bin 為 gitignore 建置產物,由 `tools/build_corpus_zips.sh <版號>` 打入語料 zip(缺檔 fail-fast),隨 release 上傳;不走 git。
 - **狀態**: 2026-12-23 首次實際建置上架管線——此前 SOP 清單雖列名,Resources 無檔,zip 靜默跳件多年。
+
+異體別名: builder 對 臺→台/佈→布/綫→線 生單向別名(+356 key),台灣慣用字形可查。
