@@ -412,7 +412,7 @@ EOF
         [ -n "$PBLD" ] && /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $PBLD" "$WAPP/Contents/Info.plist"
         cat > "$WAPP/Contents/MacOS/launch" <<EOF
 #!/bin/bash
-cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $NANO_BID
+cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $NANO_BID "\$@"
 EOF
         chmod +x "$WAPP/Contents/MacOS/launch" "$WAPP/Contents/MacOS/YabomishPrefs"
         sign_app "$WAPP" "${NANO_BID}.prefs"
@@ -460,7 +460,7 @@ EOF
         [ -n "$PBLD" ] && /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $PBLD" "$WAPP/Contents/Info.plist"
         cat > "$WAPP/Contents/MacOS/launch" <<EOF
 #!/bin/bash
-cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $IM_BUNDLE_ID
+cd "\$(dirname "\$0")" && exec ./YabomishPrefs -prefsSuite $IM_BUNDLE_ID "\$@"
 EOF
         chmod +x "$WAPP/Contents/MacOS/launch" "$WAPP/Contents/MacOS/YabomishPrefs"
         # dev prefs 用 wrapper 自己的 bundle ID 重簽：與 stable prefs（com.yabomish.prefs）
