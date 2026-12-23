@@ -1584,6 +1584,11 @@ func testWikiWordNgramLiveBin() {
     check(en.contains("you"), "英文 next-word:thank→you,實得 \(en.prefix(3))")
     let en2 = EnglishBigram.shared.nextWords(after: "going", limit: 3)
     check(en2.first == "to", "going→to 為首選,實得 \(en2)")
+    // 洗白版签名品質:口語寄存器縮寫鏈(Norvig 版無此——撇號被濾)
+    let enI = EnglishBigram.shared.nextWords(after: "i", limit: 3)
+    check(enI.first == "don't", "i→don't 榜首(口語寄存器),實得 \(enI)")
+    let enDont = EnglishBigram.shared.nextWords(after: "don't", limit: 5)
+    check(enDont.contains("know") || enDont.contains("think"), "don't 接 think/know,實得 \(enDont)")
 }
 
 print("\n\(passed) passed, \(failed) failed")
