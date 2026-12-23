@@ -827,10 +827,15 @@ extension YabomishInputController {
 
         // Arrow keys
         if panel.isVisible_ && (keyCode >= 123 && keyCode <= 126) {
-            if engine.composing.isEmpty && engine.currentCandidates.isEmpty {
-                engine.clearCandidates()
-                panel.hide()
-                return false
+            // 組字已空(打完字):候選空、或「方向鍵瀏覽聯想」關閉時,
+            // 方向鍵穿透給 app(試算表/編輯器移游標),候選窗一併消掉。
+            // 數字鍵選字與滑鼠點選不受影響;組字中導航不變。
+            if engine.composing.isEmpty {
+                if engine.currentCandidates.isEmpty || !YabomishPrefs.arrowNavigateSuggest {
+                    engine.clearCandidates()
+                    panel.hide()
+                    return false
+                }
             }
             if navigateCandidates(keyCode) { return true }
         }
@@ -994,6 +999,13 @@ extension YabomishInputController {
 
         // Candidates showing: selection/navigation
         if !engine.currentCandidates.isEmpty {
+            // 純聯想態＋方向鍵瀏覽關閉:方向鍵穿透給 app(見主流路同段註)
+            if (123...126).contains(Int(keyCode)), engine.composing.isEmpty,
+               !YabomishPrefs.arrowNavigateSuggest {
+                engine.clearCandidates()
+                panel.hide()
+                return false
+            }
             if let digit = keyCodeToDigit[keyCode], let selected = panel.selectByKey(digit) {
                 let idx = candidateIndex(of: selected)
                 engine.selectCandidate(at: idx)
@@ -1040,6 +1052,13 @@ extension YabomishInputController {
 
         // Candidates showing: selection/navigation
         if !engine.currentCandidates.isEmpty {
+            // 純聯想態＋方向鍵瀏覽關閉:方向鍵穿透給 app(見主流路同段註)
+            if (123...126).contains(Int(keyCode)), engine.composing.isEmpty,
+               !YabomishPrefs.arrowNavigateSuggest {
+                engine.clearCandidates()
+                panel.hide()
+                return false
+            }
             if let digit = keyCodeToDigit[keyCode], let selected = panel.selectByKey(digit) {
                 let idx = candidateIndex(of: selected)
                 engine.selectPinyinCandidate(at: idx)

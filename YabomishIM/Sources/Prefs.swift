@@ -63,6 +63,7 @@ struct YabomishPrefs {
         var homophoneMultiReading = false
         var homophoneAutoExit = false
         var suggestEnabled = true
+        var arrowNavigateSuggest = true  // 純聯想態方向鍵瀏覽候選（預設開＝維持現狀；關＝穿透給 app）
         var afmSuggest = false  // Apple Foundation Models 停頓補全（預設關，macOS 26+）
         var afmInEnglishMode = false  // AFM 英數模式 opt-in(POC;預設關——英數多 exact-string,噪音率不同)
         var afmCandidateCount: Int = 2  // AFM 候選數（1...3）
@@ -154,6 +155,7 @@ struct YabomishPrefs {
         s.homophoneMultiReading = defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
+        s.arrowNavigateSuggest = defaults.object(forKey: "arrowNavigateSuggest") as? Bool ?? true
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
         s.afmInEnglishMode = defaults.object(forKey: "afmInEnglishMode") as? Bool ?? false
         s.afmPauseSeconds = min(2.0, max(0.6, defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2))  // 載入夾限（手改 plist 防越界）
@@ -698,6 +700,17 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(newValue, forKey: "suggestEnabled")
+            refreshSnapshot()
+        }
+    }
+    /// 純聯想態（打完字、composing 空）方向鍵是否瀏覽候選；關＝穿透給 app。
+    static var arrowNavigateSuggest: Bool {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.arrowNavigateSuggest
+        }
+        set {
+            defaults.set(newValue, forKey: "arrowNavigateSuggest")
             refreshSnapshot()
         }
     }

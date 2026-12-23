@@ -25,6 +25,10 @@ import Foundation
         get { access(keyPath: \.suggestEnabled); return ud.object(forKey: "suggestEnabled") as? Bool ?? true }
         set { withMutation(keyPath: \.suggestEnabled) { ud.set(newValue, forKey: "suggestEnabled") }; postChange() }
     }
+    var arrowNavigateSuggest: Bool {
+        get { access(keyPath: \.arrowNavigateSuggest); return ud.object(forKey: "arrowNavigateSuggest") as? Bool ?? true }
+        set { withMutation(keyPath: \.arrowNavigateSuggest) { ud.set(newValue, forKey: "arrowNavigateSuggest") }; postChange() }
+    }
     var suggestStrategy: String {
         get { access(keyPath: \.suggestStrategy); return ud.string(forKey: "suggestStrategy") ?? "general" }
         set {
