@@ -63,3 +63,6 @@ YabomishPrefs/YabomishNanoPrefs.app
 .research/
 .nano-e2e/
 yabomish_data/english_bigram/count_2w.txt
+yabomish_data/english_bigram/eng_sentences.tsv*
+yabomish_data/english_bigram/leipzig_en_bigrams_50k.txt
+yabomish_data/english_bigram/merged*.tsv

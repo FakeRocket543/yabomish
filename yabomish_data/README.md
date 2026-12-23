@@ -26,6 +26,7 @@
 | `region/` | `region_tw.txt` / `region_cn.txt` | 82K / 82K | NAER 兩岸對照名詞 | 政府開放資料 |
 | `char_bigram/` | `bigram.bin` / `trigram.bin` | — | 維基百科字級 n-gram | CC-BY-SA 3.0 |
 | `emoji/` | (runtime 用) | — | CLDR emoji 中文標注 | Unicode License |
+| `english_bigram/` | 英文 next-word bigram(Leipzig+Tatoeba 合併) |
 
 ## 授權摘要
 

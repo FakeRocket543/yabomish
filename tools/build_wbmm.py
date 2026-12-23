@@ -175,7 +175,7 @@ def build_english_2w(tsv_path: str, out_path: str, top_k: int = 8):
     只留雙方皆純小寫字母的 bigram(濾掉數字/大寫起頭/專名碎片),
     每 key 取 count 前 top_k——next-word 候選只需頭部幾個。"""
     import re
-    alpha = re.compile(r'^[a-z]+$')
+    alpha = re.compile(r"^[a-z]+(?:'[a-z]+)?$")  # 縮寫式(don't/it's)是口語寄存器主體,連撇號收
     per_key = {}
     with open(tsv_path, encoding='utf8', errors='replace') as f:
         for line in f:
