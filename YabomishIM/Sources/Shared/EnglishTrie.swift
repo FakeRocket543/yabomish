@@ -1,7 +1,8 @@
 import Foundation
 
 /// Prefix trie for English word completion（移植自 yabomish iOS 版）。
-/// Loads google-10000-english (Public Domain) — ~80KB, <1ms lookup.
+/// Loads english_10k.txt — Tatoeba eng_sentences.tsv (CC BY 2.0) frequency-ranked
+/// 10,000 lowercase [a-z] words; built by tools/build_english_10k.py.
 final class EnglishTrie {
 
     /// var：e2e 測試可注入小型詞表（`EnglishTrie.shared = EnglishTrie(words: [...])`）。

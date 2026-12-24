@@ -27,6 +27,7 @@
 | `char_bigram/` | `bigram.bin` / `trigram.bin` | — | 維基百科字級 n-gram | CC-BY-SA 3.0 |
 | `emoji/` | (runtime 用) | — | CLDR emoji 中文標注 | Unicode License |
 | `english_bigram/` | `english_bigram.bin` | 31.9K keys | Leipzig eng_web + Tatoeba 口語句 | CC BY |
+| `english_bigram/`（詞表） | `english_10k.txt` | 10K 詞 | Tatoeba eng_sentences.tsv 頻率統計 | CC BY 2.0 |
 
 ## 授權摘要
 
@@ -36,6 +37,7 @@
 - **MIT**：chinese-xinhua 歇後語，保留 MIT 聲明即可。
 - **MPL 2.0 / LGPL 2.0+**：Kengdic 韓語辭典，雙授權擇一。MPL 2.0 要求修改的 MPL 檔案開源（build script 已開源）。
 - **Unicode License**：CLDR emoji 資料。
+- **CC BY 2.0**：Tatoeba 英文口語句衍生（英文 next-word bigram 口語半部 + 英文常用詞表）；需標明來源。
 
 ## Build 指令
 
