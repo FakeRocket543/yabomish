@@ -1,11 +1,11 @@
 {
-  "version": "0.4.15",
-  "url": "https://github.com/FakeRocket543/yabomish/releases/download/v0.4.15/yabomish-corpus-lite-0.4.15.zip",
-  "sha256": "f08ccecad27f61308bc940ee5a41a35ca88ca94b9e78e4bd7c3f56fb94d0b9f1",
-  "fileName": "yabomish-corpus-lite-0.4.15.zip",
+  "version": "0.5.5-beta.1",
+  "url": "https://github.com/FakeRocket543/yabomish/releases/download/v0.5.5-beta.1/yabomish-corpus-lite-0.5.5-beta.1.zip",
+  "sha256": "af77cb86d9fbdf72883d91314182b3f8566fe15f58b9d37c207f7ef39ae44710",
+  "fileName": "yabomish-corpus-lite-0.5.5-beta.1.zip",
   "full": {
-    "url": "https://github.com/FakeRocket543/yabomish/releases/download/v0.4.15/yabomish-corpus-full-0.4.15.zip",
-    "sha256": "2ed6ae8cece9b020cfbc55d8e6c25923b939a5c41054a44c744b6a29113ea8a9",
-    "fileName": "yabomish-corpus-full-0.4.15.zip"
+    "url": "https://github.com/FakeRocket543/yabomish/releases/download/v0.5.5-beta.1/yabomish-corpus-full-0.5.5-beta.1.zip",
+    "sha256": "3aabfaf0ccb9a2c7752abfa4fb3b74acb344df8e23cc967b5cd8fef116383c1c",
+    "fileName": "yabomish-corpus-full-0.5.5-beta.1.zip"
   }
 }
