@@ -1299,13 +1299,10 @@ extension YabomishInputController: InputEngineDelegate {
     /// 英文候選窗定位解析:englishPanelMode cursor/fixed/inherit -> 是否固定。
     /// 英文聯想面板與共用候選面板(AFM 續寫等 engine.isEnglishMode 路徑)共用,
     /// 兩者對同一模式必須給同一答案,否則英文窗會在跟隨與固定之間跳。
-    /// 回傳 nil 表示非英文模式(呼叫方走全局 panelPosition 原路徑)。
+    /// 呼叫方以 engine.isEnglishMode 決定是否採用(nil 由呼叫方傳給 show,代表走全局 panelPosition)。
     func resolveEnglishPanelFixed() -> Bool? {
-        switch YabomishPrefs.englishPanelMode {
-        case "fixed": return true
-        case "inherit": return YabomishPrefs.panelPosition == "fixed"
-        default: return false // "cursor" 預設:鏈式預測決策點在游標,視線不應跳走
-        }
+        EnglishPanelPosition.fixed(mode: YabomishPrefs.englishPanelMode,
+                                   globalFixed: YabomishPrefs.panelPosition == "fixed")
     }
 
     // MARK: - Cursor rect (OpenVanilla approach, fixes Chrome omnibox)

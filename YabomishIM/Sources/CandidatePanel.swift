@@ -345,6 +345,7 @@ final class CandidatePanel: NSPanel {
     /// Show a one-line guide message in the fixed-mode panel
     func showGuide(_ message: String) {
         onMain {
+            self.fixedOverride = nil  // 提示訊息固定版面,不吃前一輪候選窗的定位 override
             self.showGeneration += 1
             self.candidates = []
             self.switchToFixedLayout()
@@ -386,6 +387,7 @@ final class CandidatePanel: NSPanel {
             self.updateThumbHintDots()
             self.fixedTextLayout = nil
             self.fixedHitRects = []
+            self.fixedOverride = nil  // 淡出判斷已讀完 isFixed;收掉免得 showGuide/prefsChanged 重建吃殘影
         }
     }
 
@@ -1124,7 +1126,13 @@ final class CandidatePanel: NSPanel {
     }
 
     @objc private func menuToggleMode() {
-        YabomishPrefs.panelPosition = isFixed ? "cursor" : "fixed"
+        // 英文 override 在役時寫英文模式:寫全局 panelPosition 會讓可見英文窗無反應,
+        // 反而默默翻掉中文窗下次顯示(override 破壞了 isFixed 與 panelPosition 的同一性)
+        if fixedOverride != nil {
+            YabomishPrefs.englishPanelMode = isFixed ? "cursor" : "fixed"
+        } else {
+            YabomishPrefs.panelPosition = isFixed ? "cursor" : "fixed"
+        }
         hide()
     }
 }

@@ -1589,6 +1589,18 @@ func testWikiWordNgramLiveBin() {
     check(enI.first == "don't", "i→don't 榜首(口語寄存器),實得 \(enI)")
     let enDont = EnglishBigram.shared.nextWords(after: "don't", limit: 5)
     check(enDont.contains("know") || enDont.contains("think"), "don't 接 think/know,實得 \(enDont)")
+
+    // 英文候選窗定位解析三檔(純函式):兩路徑共用答案的鎖
+    check(EnglishPanelPosition.fixed(mode: "cursor", globalFixed: true) == false,
+          "cursor 檔無視全局 fixed--跟隨游標")
+    check(EnglishPanelPosition.fixed(mode: "fixed", globalFixed: false) == true,
+          "fixed 檔無視全局 cursor--固定")
+    check(EnglishPanelPosition.fixed(mode: "inherit", globalFixed: true) == true,
+          "inherit 檔跟隨全局 fixed")
+    check(EnglishPanelPosition.fixed(mode: "inherit", globalFixed: false) == false,
+          "inherit 檔跟隨全局 cursor")
+    check(EnglishPanelPosition.fixed(mode: "garbage", globalFixed: true) == false,
+          "未知值回落 cursor(安全預設)")
 }
 
 print("\n\(passed) passed, \(failed) failed")

@@ -598,12 +598,12 @@ struct YabomishPrefs {
         }
     }
 
-    /// 英文模式下的字典補全聯想（移植自 iOS 版；預設開）
     /// 英文候選窗定位模式:cursor(預設,跟隨游標)/fixed(固定,同中文固定窗含迴避)/inherit(同中文設定)
     static var englishPanelMode: String {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishPanelMode }
         set { defaults.set(newValue, forKey: "englishPanelMode"); refreshSnapshot() }
     }
+    /// 英文模式下的字典補全聯想（移植自 iOS 版；預設開）
     static var englishNextWord: Bool {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishNextWord }
         set { defaults.set(newValue, forKey: "englishNextWord"); refreshSnapshot() }
