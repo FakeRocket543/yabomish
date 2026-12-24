@@ -197,14 +197,8 @@ extension YabomishInputController {
             let pt = NSPoint(x: cursorRect.midX, y: cursorRect.midY)
             panel.targetScreen = NSScreen.screens.first(where: { $0.frame.contains(pt) })
         }
-        // 英文獨立定位:cursor=跟隨游標/fixed=固定/inherit=同中文全局設定
-        let engMode = YabomishPrefs.englishPanelMode
-        let useFixed: Bool
-        switch engMode {
-        case "fixed": useFixed = true
-        case "inherit": useFixed = YabomishPrefs.panelPosition == "fixed"
-        default: useFixed = false // "cursor" 預設:鏈式預測決策點在游標,視線不應跳走
-        }
+        // 英文獨立定位--與共用面板路徑同一 resolver,杜絕兩窗跳位
+        let useFixed = resolveEnglishPanelFixed() ?? false
         let origin: NSPoint
         if useFixed {
             panel.fallbackFixed = false; origin = .zero

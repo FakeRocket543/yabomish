@@ -1269,8 +1269,11 @@ extension YabomishInputController: InputEngineDelegate {
             panel.targetScreen = NSScreen.screens.first(where: { $0.frame.contains(pt) })
         }
 
+        // 英文模式(含 AFM 續寫)吃 englishPanelMode 獨立定位;中文照全局 panelPosition
+        let engFixedOverride: Bool? = engine.isEnglishMode ? resolveEnglishPanelFixed() : nil
+        let useFixedHere: Bool = engFixedOverride ?? (YabomishPrefs.panelPosition == "fixed")
         let origin: NSPoint
-        if YabomishPrefs.panelPosition == "fixed" {
+        if useFixedHere {
             panel.fallbackFixed = false; origin = .zero
         } else if hasCursor {
             panel.fallbackFixed = false; origin = NSPoint(x: cursorRect.minX, y: cursorRect.minY)
@@ -1290,7 +1293,19 @@ extension YabomishInputController: InputEngineDelegate {
         // 組字候選一律反白第一個
         let preselect = !engine.composing.isEmpty || YabomishPrefs.suggestPreselect
         panel.show(candidates: candidates, selKeys: engine.selKeys, at: origin, composing: engine.composing,
-                   preselectFirst: preselect)
+                   preselectFirst: preselect, fixedOverride: engFixedOverride)
+    }
+
+    /// 英文候選窗定位解析:englishPanelMode cursor/fixed/inherit -> 是否固定。
+    /// 英文聯想面板與共用候選面板(AFM 續寫等 engine.isEnglishMode 路徑)共用,
+    /// 兩者對同一模式必須給同一答案,否則英文窗會在跟隨與固定之間跳。
+    /// 回傳 nil 表示非英文模式(呼叫方走全局 panelPosition 原路徑)。
+    func resolveEnglishPanelFixed() -> Bool? {
+        switch YabomishPrefs.englishPanelMode {
+        case "fixed": return true
+        case "inherit": return YabomishPrefs.panelPosition == "fixed"
+        default: return false // "cursor" 預設:鏈式預測決策點在游標,視線不應跳走
+        }
     }
 
     // MARK: - Cursor rect (OpenVanilla approach, fixes Chrome omnibox)
