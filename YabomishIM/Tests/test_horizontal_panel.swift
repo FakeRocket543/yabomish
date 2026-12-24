@@ -226,6 +226,63 @@ func testPreselectOffNoHighlight() {
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
 }
 
+// --- fixedOverride(E#41 英文候選窗獨立定位):frame 幾何確定性驗證 ---
+
+/// 傳入 origin 的 cursor 窗會落在 origin 附近;fixed 窗會貼齊螢幕底部(遠離 origin)
+/// 跟隨游標:面板 x 貼 origin.x,上緣貼 origin.y(positionWindow: pt.y = origin.y - (h+4))
+func panelFrameNear(_ frame: NSRect, _ origin: NSPoint) -> Bool {
+    abs(frame.minX - origin.x) < 4 && abs(frame.maxY - origin.y) < 8
+}
+
+func testFixedOverrideTrueUnderGlobalCursor() {
+    // 全局 cursor,但本次 show 帶 fixedOverride=true -> 應固定底部
+    YabomishPrefs.panelPosition = "cursor"
+    let panel = CandidatePanel.shared
+    let origin = NSPoint(x: 300, y: 700)
+    panel.show(candidates: ["好", "號"], selKeys: ["1", "2"], at: origin, fixedOverride: true)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    check(panel.isVisible_, "fixedOverride=true: panel visible")
+    let frame = panel.frame
+    check(!panelFrameNear(frame, origin), "fixedOverride=true 應固定底部,不落在 origin 附近 (frame=\(frame), origin=\(origin))")
+    panel.hide()
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+}
+
+func testFixedOverrideFalseUnderGlobalFixed() {
+    // 全局 fixed,但本次 show 帶 fixedOverride=false -> 應跟隨 origin
+    YabomishPrefs.panelPosition = "fixed"
+    let panel = CandidatePanel.shared
+    let origin = NSPoint(x: 300, y: 700)
+    panel.show(candidates: ["好", "號"], selKeys: ["1", "2"], at: origin, fixedOverride: false)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    check(panel.isVisible_, "fixedOverride=false: panel visible")
+    let frame = panel.frame
+    check(panelFrameNear(frame, origin), "fixedOverride=false 應跟隨 origin (frame=\(frame), origin=\(origin))")
+    panel.hide()
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    YabomishPrefs.panelPosition = "cursor"
+}
+
+func testNoOverrideFollowsGlobal() {
+    // 無 override(中文路徑):全局 cursor -> 跟 origin;全局 fixed -> 固定底部
+    let panel = CandidatePanel.shared
+    let origin = NSPoint(x: 300, y: 700)
+    YabomishPrefs.panelPosition = "cursor"
+    panel.show(candidates: ["好", "號"], selKeys: ["1", "2"], at: origin)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    check(panelFrameNear(panel.frame, origin), "無 override + 全局 cursor:跟隨 origin")
+    panel.hide()
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+
+    YabomishPrefs.panelPosition = "fixed"
+    panel.show(candidates: ["好", "號"], selKeys: ["1", "2"], at: origin)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    check(!panelFrameNear(panel.frame, origin), "無 override + 全局 fixed:固定底部")
+    panel.hide()
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    YabomishPrefs.panelPosition = "cursor"
+}
+
 // --- Run ---
 
 @main
@@ -244,6 +301,9 @@ struct TestRunner {
         testPanelPaging()
         testPanelShowDefaultsToPreselect()
         testPreselectOffNoHighlight()
+        testFixedOverrideTrueUnderGlobalCursor()
+        testFixedOverrideFalseUnderGlobalFixed()
+        testNoOverrideFollowsGlobal()
 
         print("\n\(passed) passed, \(failed) failed")
         exit(failed > 0 ? 1 : 0)
