@@ -197,8 +197,10 @@ extension YabomishInputController {
             let pt = NSPoint(x: cursorRect.midX, y: cursorRect.midY)
             panel.targetScreen = NSScreen.screens.first(where: { $0.frame.contains(pt) })
         }
+        // 英文獨立定位--與共用面板路徑同一 resolver,杜絕兩窗跳位
+        let useFixed = resolveEnglishPanelFixed() ?? false
         let origin: NSPoint
-        if YabomishPrefs.panelPosition == "fixed" {
+        if useFixed {
             panel.fallbackFixed = false; origin = .zero
         } else if hasCursor {
             panel.fallbackFixed = false; origin = NSPoint(x: cursorRect.minX, y: cursorRect.minY)
@@ -211,7 +213,8 @@ extension YabomishInputController {
         panel.thumbHintSide = nil   // 英文聯想非組字碼，不顯示拇指提示
         panel.setEnglishContent(true)
         panel.show(candidates: engCandidates, selKeys: Self.englishSelKeys,
-                   at: origin, composing: engPrefix, preselectFirst: false)
+                   at: origin, composing: engPrefix, preselectFirst: false,
+                   fixedOverride: useFixed)
     }
 
     /// 方向鍵導候選。固定模式（或游標水平跟隨）：左右移動、上下翻頁；

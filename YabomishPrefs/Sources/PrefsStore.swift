@@ -351,6 +351,11 @@ import Foundation
         get { access(keyPath: \.englishSuggest); return ud.object(forKey: "englishSuggest") as? Bool ?? true }
         set { withMutation(keyPath: \.englishSuggest) { ud.set(newValue, forKey: "englishSuggest") }; postChange() }
     }
+    /// 英文候選窗定位:cursor 跟隨游標(預設)/fixed 固定/inherit 同中文設定
+    var englishPanelMode: String {
+        get { access(keyPath: \.englishPanelMode); return ud.string(forKey: "englishPanelMode") ?? "cursor" }
+        set { withMutation(keyPath: \.englishPanelMode) { ud.set(newValue, forKey: "englishPanelMode") }; postChange() }
+    }
     /// 英文 next-word 預測(bigram,空格落詞後出接續候選)
     var englishNextWord: Bool {
         get { access(keyPath: \.englishNextWord); return ud.object(forKey: "englishNextWord") as? Bool ?? true }
