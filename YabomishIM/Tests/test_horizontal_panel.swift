@@ -291,6 +291,18 @@ struct TestRunner {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
 
+        // 重置掃描:此 CLI 測試的 UserDefaults 域跨執行殘留,且部分案例直接寫
+        // UserDefaults.standard 繞過 snapshot--上輪殘值會污染下輪(曾致 vertical
+        // 佈局斷言偶發紅)。開場清乾淨再跑,套件才是確定性的。
+        for key in ["cursorHorizontal", "panelPosition", "fixedYOffset", "fixedAlignment",
+                    "preselectFirst", "suggestPreselect", "avoidanceEnabled"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        UserDefaults.standard.synchronize()
+        // 走 setter 觸發 refreshSnapshot(私有),把 snapshot 也拉回預設
+        YabomishPrefs.cursorHorizontal = false
+        YabomishPrefs.panelPosition = "cursor"
+
         testPrefDefaultFalse()
         testPrefToggle()
         testPreselectPrefToggle()
