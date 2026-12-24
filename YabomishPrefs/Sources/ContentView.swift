@@ -16,48 +16,11 @@ private struct SearchSurface: ViewModifier {
     }
 }
 
-private struct NavItem: Identifiable {
-    let tag: Int
-    let title: String
-    let icon: String
-    let color: Color
-    var id: Int { tag }
-}
+// 頁面路由單一事實源移至 PrefsPage.swift(tag/標題/圖示/頁面本體/min 可用性)。
+// 歷史教訓:此處曾與 detailView/main.swift 選單三份並存,加頁漏改其中兩份。
 
-#if !MINIMAL
-private let navItems: [NavItem] = [
-    .init(tag: 0,  title: "輸入",     icon: "keyboard",               color: .blue),
-    .init(tag: 1,  title: "切換",     icon: "arrow.left.arrow.right", color: .teal),
-    .init(tag: 2,  title: "英數",     icon: "textformat.abc",         color: .cyan),
-    .init(tag: 3,  title: "聯想",     icon: "lightbulb",              color: .purple),
-    .init(tag: 4,  title: "一般詞庫", icon: "books.vertical",         color: .indigo),
-    .init(tag: 5,  title: "專業詞庫", icon: "graduationcap",              color: .brown),
-    .init(tag: 6,  title: "快捷碼",   icon: "command",                   color: .yellow),
-    .init(tag: 7,  title: "候選窗",   icon: "list.bullet.rectangle",  color: .orange),
-    .init(tag: 8,  title: "模式提示", icon: "bell.badge",      color: .pink),
-    .init(tag: 9,  title: "介面",     icon: "circle.lefthalf.filled",             color: .red),
-    .init(tag: 12, title: "AI",       icon: "sparkles",                color: .mint),
-    .init(tag: 10, title: "說明",     icon: "book",                   color: .green),
-    .init(tag: 11, title: "關於",     icon: "info.circle",            color: .gray),
-]
-#else
-private let navItems: [NavItem] = [
-    .init(tag: 0, title: "輸入",     icon: "keyboard",               color: .blue),
-    .init(tag: 1, title: "切換",     icon: "arrow.left.arrow.right", color: .teal),
-    .init(tag: 2, title: "英數",     icon: "textformat.abc",         color: .cyan),
-    .init(tag: 3, title: "快捷碼",   icon: "command",                   color: .yellow),
-    .init(tag: 4, title: "候選窗",   icon: "list.bullet.rectangle",  color: .orange),
-    .init(tag: 5, title: "模式提示", icon: "bell.badge",      color: .pink),
-    .init(tag: 6,  title: "介面",     icon: "circle.lefthalf.filled",             color: .red),
-    // nano 離線契約:無 AI 頁(任何 ai* 鍵在 MINIMAL IM 無消費者;搜尋索引經 hits 的
-    // navItems 查頁自我修剪,不需分岔)
-    .init(tag: 7, title: "說明",     icon: "book",                   color: .green),
-    .init(tag: 8, title: "關於",     icon: "info.circle",            color: .gray),
-]
-#endif
-
-/// 搜尋索引條目：細功能名稱 → 所屬頁（以頁面標題對應 NavItem，
-/// 不用固定 tag —— full/min 兩種 build 的 tag 編號不同，靠標題解析才穩）。
+/// 搜尋索引條目：細功能名稱 → 所屬頁（以頁面標題對應 PrefsPage；
+/// min build 無該頁時命中自動隱藏）。
 /// 使用者打關鍵字 → 結果列顯示「設定名（頁名）」→ 點了跳頁。
 private struct SettingHit: Identifiable {
     let title: String
@@ -158,7 +121,7 @@ struct ContentView: View {
         guard !q.isEmpty else { return [] }
         return settingIndex.compactMap { hit in
             guard (hit.title + " " + hit.keywords).localizedCaseInsensitiveContains(q),
-                  let tag = navItems.first(where: { $0.title == hit.page })?.tag
+                  let tag = PrefsPage.available.first(where: { $0.title == hit.page })?.tag
             else { return nil }
             return (hit, tag)
         }
@@ -190,8 +153,8 @@ struct ContentView: View {
                 Divider()
                 List(selection: $selection) {
                     if query.isEmpty {
-                        ForEach(navItems) { item in
-                            sidebarItem(item).tag(item.tag)
+                        ForEach(PrefsPage.available) { page in
+                            sidebarItem(page).tag(page.tag)
                         }
                     } else {
                         ForEach(hits, id: \.0.id) { hit, tag in
@@ -227,62 +190,38 @@ struct ContentView: View {
 
     /// 側邊欄項目：淺色＝系統設定式彩色圓角圖示；深色＝同色描邊圖示無底色
     /// （深色下彩色底+白字小圖不易辨識，描邊圖示對比更高）。
-    private func sidebarItem(_ item: NavItem) -> some View {
+    private func sidebarItem(_ page: PrefsPage) -> some View {
         Label {
-            Text(item.title)
+            Text(page.title)
         } icon: {
             if resolvedScheme == .dark {
-                Image(systemName: item.icon)
+                Image(systemName: page.icon)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(item.color)
+                    .foregroundStyle(page.color)
                     .frame(width: 22, height: 22)
             } else {
-                Image(systemName: item.icon)
+                Image(systemName: page.icon)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 22, height: 22)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(item.color))
+                    .background(RoundedRectangle(cornerRadius: 5).fill(page.color))
             }
         }
     }
 
     @ViewBuilder
     private func detailView(for tag: Int) -> some View {
-        #if !MINIMAL
-        switch tag {
-        case 0:  InputTab(store: store)
-        case 1:  SwitchTab(store: store)
-        case 2:  EnglishTab(store: store)
-        case 3:  SuggestionTab(store: store)
-        case 4:  GeneralDomainsTab(store: store)
-        case 5:  ProDomainsTab(store: store)
-        case 6:  ShortcutTab(store: store)
-        case 7:  CandidateTab(store: store)
-        case 8:  ToastTab(store: store)
-        case 9:  InterfaceTab(store: store)
-        case 10: HelpTab()
-        case 12: AITab(store: store)
-        case 11: AboutTab(store: store)
-        default: AboutTab(store: store)
+        // PrefsPage 單一事实源;未知 tag 回落關於頁(沿用舊 default 行為)
+        if let page = PrefsPage.page(for: tag) {
+            page.view(store: store)
+        } else {
+            AboutTab(store: store)
         }
-        #else
-        switch tag {
-        case 0: InputTab(store: store)
-        case 1: SwitchTab(store: store)
-        case 2: EnglishTab(store: store)
-        case 3: ShortcutTab(store: store)
-        case 4: CandidateTab(store: store)
-        case 5: ToastTab(store: store)
-        case 6: InterfaceTab(store: store)
-        case 7: HelpTab()
-        default: AboutTab(store: store)
-        }
-        #endif
     }
 
     /// selection 指到不存在的頁時夾回輸入頁。membership 檢查而非上界——
-    /// tag 列表一旦跳號（full 曾 AI=12），maxTag 夾不住中間不存在的 tag。
+    /// tag 跳號（AI=12）時 maxTag 夾不住中間不存在的 tag。
     private func clampSelection() {
-        if !navItems.contains(where: { $0.tag == selection }) { selection = 0 }
+        if PrefsPage.page(for: selection ?? -1) == nil { selection = 0 }
     }
 }

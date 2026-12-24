@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HelpTab: View {
+    @Bindable var store: PrefsStore
     @State private var helpText: String = ""
     @State private var helpQuery = ""
     @State private var collapsedGuides: Set<String> = []
@@ -177,6 +178,22 @@ struct HelpTab: View {
                     ("tables/", "擴充表資料夾"),
                     ("debug.log", "除錯記錄（開啟時）"),
                 ])
+
+                SectionDivider()
+
+                // ── 重看啟動精靈 ──
+                // hasSeenWelcome=false 即時生效:ContentView 的 Group 直接換回 WelcomeView,
+                // 精靈走完會自己設回 true,不需重啟。
+                HStack {
+                    Spacer()
+                    Button {
+                        store.hasSeenWelcome = false
+                    } label: {
+                        Label("重新執行啟動精靈", systemImage: "wand.and.stars")
+                    }
+                    .help("重看首次設定引導（快速模版／語料／切換鍵／聯想等選項）")
+                    Spacer()
+                }
 
                 HStack {
                     Spacer()
