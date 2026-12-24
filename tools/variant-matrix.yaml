@@ -194,15 +194,18 @@ features:
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)
-    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, YabomishInputController.swift]
+    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, YabomishInputController.swift, YabomishInputController+LLM.swift]
     stable: in
     nano: out
     guard: if-minimal
     notes: >
       ⚠️ v3 重大修正:OQ4 實證原 guard 記載不實——派送/浮窗/runFM/runAI
       全活可達網路,直接違反離線承諾。2026-12-16 補閘完成:engine ,,PR/,,AI/
-      preset fallback 三處派送 + controller LLM 整區(:1323-1638)編譯期剔除。
+      preset fallback 三處派送 + controller LLM 整區編譯期剔除。
+      2026-12-23 拆分(issue #1 P3):LLM 家族移至 YabomishInputController+LLM.swift
+      整檔 #if !MINIMAL;主體僅存 deactivateServer 一處 llmGeneration bump(同閘)。
       LLMPromptPanel 類仍編入但無實例化路徑(inert)。
+      2026-12-24 補登:拆分後 compile_unit 漏收 +LLM.swift 成野守衛(issue #32)。
 
   snippets:
     name: 使用者片段
