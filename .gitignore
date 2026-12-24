@@ -6,6 +6,7 @@ pocs/
 doc/
 docs/*
 !docs/usage.md
+!docs/settings-reference.md
 !docs/images/
 !docs/audits/
 !docs/design/

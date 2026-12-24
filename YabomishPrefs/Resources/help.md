@@ -80,3 +80,4 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
+- 完整設定鍵參考（77 鍵，給進階使用者/AI 助手）：docs/settings-reference.md
