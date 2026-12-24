@@ -31,25 +31,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         mainMenu.addItem(appItem)
         mainMenu.addItem(editItem)
         // View menu — Cmd+數字 切換側邊欄頁（經 NotificationCenter 轉給 ContentView.selection）。
-        // 每個項目的 tag 等於 ContentView.navItems 的 tag，順序與側邊欄相同（FEAT-004：補上 AI 與完整版的關於）。
+        // 每個項目的 tag 即 PrefsPage.rawValue，順序與側邊欄相同（FEAT-004：補上 AI 與完整版的關於）。
         let viewMenu = NSMenu(title: "View")
-        #if MINIMAL
-        // nano 離線契約無 AI 頁(navItems 亦無)——列出只會被 clamp 回輸入頁
-        let tabs: [(title: String, tag: Int)] = [
-            ("輸入", 0), ("切換", 1), ("英數", 2), ("快捷碼", 3), ("候選窗", 4),
-            ("模式提示", 5), ("介面", 6), ("說明", 7), ("關於", 8),
-        ]
-        #else
-        let tabs: [(title: String, tag: Int)] = [
-            ("輸入", 0), ("切換", 1), ("英數", 2), ("聯想", 3), ("一般詞庫", 4), ("專業詞庫", 5),
-            ("快捷碼", 6), ("候選窗", 7), ("模式提示", 8), ("介面", 9), ("AI", 12), ("說明", 10), ("關於", 11),
-        ]
-        #endif
-        for (i, tab) in tabs.enumerated() {
+        // PrefsPage.available 單一事實源——full/min 分岔已內建,此處不再自維清單
+        for (i, page) in PrefsPage.available.enumerated() {
             // Cmd+1..9、Cmd+0 對應前 10 頁；第 11 頁以後無快捷鍵
             let key = i < 9 ? "\(i + 1)" : (i == 9 ? "0" : "")
-            let item = NSMenuItem(title: tab.title, action: #selector(AppDelegate.selectTab(_:)), keyEquivalent: key)
-            item.tag = tab.tag
+            let item = NSMenuItem(title: page.title, action: #selector(AppDelegate.selectTab(_:)), keyEquivalent: key)
+            item.tag = page.tag
             viewMenu.addItem(item)
         }
         let viewItem = NSMenuItem(title: "View", action: nil, keyEquivalent: "")

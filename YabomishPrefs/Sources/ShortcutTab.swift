@@ -40,44 +40,34 @@ struct ShortcutTab: View {
         SettingsPage {
 
                 #if !MINIMAL
-                // ── 詞庫查詢 ──
-                SettingsHeader("詞庫查詢")
-                corpusSearchSection
-
-                // ── 快捷碼說明 ──
-                SectionDivider()
-                #endif
-                SettingsHeader("快捷碼")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("把空碼變成你的快捷碼 — 打 2–4 碼直接輸出整段文字。")
-                        .font(Typo.hint)
-                    Text("適合綁定 agent 指令、prompt template、常用片語、簽名檔。")
-                        .font(Typo.hint).foregroundStyle(.secondary)
+                SettingsSection(title: "詞庫查詢") {
+                    corpusSearchSection
                 }
+                #endif
 
-                // Demo examples
-                SectionDivider()
-                SettingsHeader("範例")
-                VStack(alignment: .leading, spacing: 4) {
+                // 頁面說明併入範例 section 的 inline 註腳——全 app 統一 SettingsSection
+                // 盒式 idiom,不再用平鋪 SettingsHeader(其餘 8 頁早已是盒式)。
+                SettingsSection(title: "範例",
+                                footnote: "把空碼變成你的快捷碼——打 2–4 碼直接輸出整段文字。適合綁定 agent 指令、prompt template、常用片語、簽名檔。點一下範例填入下方新增表單。",
+                                footnoteInline: true) {
+                    VStack(alignment: .leading, spacing: 4) {
                         demoRow("agpt", "請用繁體中文回答，並附上參考來源")
                         demoRow("amtg", "@channel 今天的 standup 更新如下：")
                         demoRow("acmd", "cd ~/Projects && git status")
                         demoRow("asig", "Best regards, — your name")
                     }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                }
 
-                // ── 新增 ──
-                SectionDivider()
-                SettingsHeader("新增快捷碼")
-                addSection
+                SettingsSection(title: "新增快捷碼") {
+                    addSection
+                }
 
-                // ── 列表 ──
-                SectionDivider()
-                SettingsHeader("已建立")
-                listSection
-
-
-                Text("檔案路徑：~/Library/Application Support/\(Self.commandsDataDir().components(separatedBy: "/").last ?? "Yabomish")/tables/user_shortcuts.txt\n# 開頭為註解，可用來分類。修改後輸入 ,,RL + 空白鍵 即時重載。")
-                    .font(Typo.caption).foregroundStyle(.secondary)
+                SettingsSection(title: "已建立",
+                                footnote: "檔案路徑：~/Library/Application Support/\(Self.commandsDataDir().components(separatedBy: "/").last ?? "Yabomish")/tables/user_shortcuts.txt\n# 開頭為註解，可用來分類。修改後輸入 ,,RL + 空白鍵 即時重載。",
+                                footnoteInline: true) {
+                    listSection
+                }
         }
         .onAppear {
             loadShortcuts()
@@ -144,6 +134,7 @@ struct ShortcutTab: View {
                     .disabled(!canAddShortcut)
             }
         }
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 
     /// 編碼正規化：與 validateCode、addShortcut 共用，避免按鈕與實際新增的判斷不一致。
@@ -245,6 +236,7 @@ struct ShortcutTab: View {
                 Text(note).font(Typo.caption).foregroundStyle(Typo.warning)
             }
         }
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 
     private var filtered: [(code: String, content: String)] {
@@ -591,7 +583,7 @@ struct ShortcutTab: View {
                 }
             }
         }
-        .padding(.bottom, 4)
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 
     private func exportCorpusCSV(_ hits: [CorpusHit]) {
