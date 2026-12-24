@@ -444,6 +444,15 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 </details>
 
+## 設定參考與 AI 助手
+
+想自己調設定或請 AI 助手幫忙改？
+
+- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)——全部 77 個設定鍵、型別、預設值（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
+- **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——告訴 agent 三個 variant 的 domain 差異、改完要廣播才生效、常見排障
+
+**一般使用者不需要看這些**——設定程式（12 頁 GUI）、啟動精靈、說明頁的情境 FAQ 已覆蓋日常需求。
+
 ## 授權
 
 MIT
