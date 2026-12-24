@@ -2,11 +2,16 @@
 
 next-word 預測語料,**全程 CC BY 洗白鏈**(取代初版 Norvig count_2w,其授權未明已退役)。
 
+> **Leipzig 授權分界**(官方 Terms of Usage):**下載語料檔 = CC BY 4.0**(本專案所用);
+> WWW/API 查詢資料 = CC BY-NC(本專案**不用** API 路線,既因技術不可達也因授權)。
+> 必要署名:© Universität Leipzig / Sächsische Akademie der Wissenschaften / InfAI,
+> 引用 Goldhahn, Eckart & Quasthoff, LREC 2012。
+
 ## 雙來源合併
 
 | 來源 | 內容 | 授權 | 角色 |
 |---|---|---|---|
-| Leipzig Corpora Collection `eng_web_2014_1M` | 右鄰共現(經 predictive-bigrams 衍生 TSV) | CC BY(見下「授權鏈備忘」) | web 寄存器主體 |
+| Leipzig Corpora Collection `eng_web_2014_1M` | 右鄰共現(經 predictive-bigrams 衍生 TSV) | CC BY 4.0(下載語料;署名見上) | web 寄存器主體 |
 | Tatoeba `eng_sentences.tsv` | 204 萬口語句,自行斷詞取句內 bigram | CC BY 2.0 | 口語/對話寄存器(i→don't 類) |
 
 - 兩者同為百萬句級,raw count 直接加總(重疊對=證據融合)

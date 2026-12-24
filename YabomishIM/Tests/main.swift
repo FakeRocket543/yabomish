@@ -1497,6 +1497,7 @@ testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
 testWikiWordNgramLiveBin()
+testEnglishTrieBundledWordList()
 
 func testGlobalEnglishModeRecordsAndReads() {
     // issue #31:recordEnglishMode 同寫 per-app 表+全域鍵(最後切換者贏);
@@ -1524,6 +1525,26 @@ func testGlobalEnglishModeRecordsAndReads() {
 
 
 // 中文詞級 ngram(bin 清洗版):真實資料目錄載入+查詢命中+污染阻絕
+/// 英文常用詞表(english_10k.txt,Tatoeba 衍生 CC BY 2.0):讀檔注入 trie 鎖
+/// 詞數與頭部詞——詞表換料/建置器壞掉時必 FAIL。
+func testEnglishTrieBundledWordList() {
+    let rel = "Resources/english_10k.txt"  // cwd=YabomishIM/(run_tests.sh)
+    guard let text = try? String(contentsOfFile: rel, encoding: .utf8) else {
+        check(false, "english_10k.txt 讀不到(\(rel))--詞表缺席即 FAIL,不 SKIP")
+        return
+    }
+    let words = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    check(words.count == 10000, "詞表恰 10,000 詞,實得 \(words.count)")
+    check(words.prefix(4) == ["the", "to", "i", "a"],
+          "頭部頻率序 the/to/i/a(Tatoeba 口語序),實得 \(Array(words.prefix(4)))")
+    check(words.allSatisfy { $0.range(of: "^[a-z]+$", options: .regularExpression) != nil },
+          "全表純小寫 [a-z]")
+    check(!words.contains("tom") && !words.contains("mary"), "denylist tom/mary 不入表")
+    let trie = EnglishTrie(words: Array(words.prefix(100)))
+    check(trie.search(prefix: "th", limit: 3).first == "the", "trie 前綴 th -> the 首選")
+    check(trie.search(prefix: "zzzz").isEmpty, "無命中回空")
+}
+
 func testWikiWordNgramLiveBin() {
     // 測試二進位無 bundle id,sharedDir 落 stable ~/Library/Application Support/Yabomish——
     // bin 已部署該處(與 dev 同一份);loader 失敗時此測試必須 FAIL 而非 SKIP,否則假信心。

@@ -48,7 +48,7 @@ struct AboutTab: View {
                 ("維基語料", "中文維基百科 zhwiki dump", "CC-BY-SA 3.0"),
                 ("新聞詞頻", "國家教育研究院 新聞語料庫", "政府開放資料"),
                 ("英文常用詞", "Tatoeba 口語句頻率統計", "CC BY 2.0"),
-                ("英文詞組聯想", "Leipzig Corpora + Tatoeba", "CC BY"),
+                ("英文詞組聯想", "Leipzig Corpora(© Univ. Leipzig/SAW/InfAI, LREC 2012)+ Tatoeba", "CC BY 4.0 / CC BY 2.0"),
             ])
             creditSection("一般詞庫", items: [
                 ("成語", "教育部成語典", "政府開放資料"),
