@@ -80,9 +80,12 @@ private let settingIndex: [SettingHit] = [
     .init(title: "查字歷史",       page: "輸入", keywords: "反查 歷史 lookup"),
     // 切換
     .init(title: "中英切換鍵",     page: "切換", keywords: "shift caps lock 切換 英文 capslock"),
+    .init(title: "啟用時的輸入模式", page: "切換", keywords: "記住 全域 共用 重置 中文 英文 remember global 啟用 模式"),
     .init(title: "密碼欄位照打",   page: "切換", keywords: "密碼 安全欄位 secure password"),
     // 英數
     .init(title: "英文聯想輸入",   page: "英數", keywords: "英文 補全 autocomplete english"),
+    .init(title: "英文接續預測",   page: "英數", keywords: "接續 預測 鏈式 next word prediction"),
+    .init(title: "英文候選窗位置", page: "英數", keywords: "英文 候選窗 隨游標 固定 跟隨 cursor fixed"),
     .init(title: "自訂詞",         page: "英數", keywords: "自訂詞 user dict 單字"),
     // 聯想（min build 無此頁——page 對不到 NavItem 自動隱藏）
     .init(title: "聯想輸入",       page: "聯想", keywords: "聯想 suggest 推薦"),
@@ -99,14 +102,16 @@ private let settingIndex: [SettingHit] = [
     // 候選窗
     .init(title: "選字窗位置",     page: "候選窗", keywords: "游標 固定 位置 panel"),
     .init(title: "候選字大小",     page: "候選窗", keywords: "字級 字型 font size"),
+    .init(title: "候選字體／字色", page: "候選窗", keywords: "字體 圓體 明體 楷體 黑體 字色 描邊 stroke 提示字體 提示字色"),
+    .init(title: "英文候選樣式",   page: "候選窗", keywords: "英文 候選 樣式 覆寫 中英一致"),
     .init(title: "固定窗背景",     page: "候選窗", keywords: "透明度 對齊 偏移"),
     .init(title: "橫向候選",       page: "候選窗", keywords: "橫向 horizontal"),
     .init(title: "高對比",         page: "候選窗", keywords: "對比 contrast"),
+    .init(title: "拇指提示",       page: "候選窗", keywords: "拇指 thumb 色點 左右手 space"),
     // 模式提示
     .init(title: "切入提示",       page: "模式提示", keywords: "提示 toast hud 中 A"),
-    .init(title: "提示字體／字級", page: "模式提示", keywords: "字體 圓體 明體 字級"),
+    .init(title: "提示字級",       page: "模式提示", keywords: "字級 大小 font size 提示"),
     .init(title: "提示透明度",     page: "模式提示", keywords: "透明度 opacity"),
-    .init(title: "提示字色／描邊", page: "模式提示", keywords: "字色 描邊 stroke 字幕"),
     // AI
     .init(title: "AI 模式／指令",   page: "AI", keywords: "ai llm fm cli command 指令"),
     .init(title: "AI Provider",    page: "AI", keywords: "ai provider base url model api key openai ollama opencode"),
@@ -275,10 +280,9 @@ struct ContentView: View {
         #endif
     }
 
-    /// selection 越界時夾回合法範圍。maxTag 直接從 navItems 推導——
-    /// 寫死數字遲早與 tag 列表脫節（full AI=12、min AI=9，曾雙雙被夾回 0）。
+    /// selection 指到不存在的頁時夾回輸入頁。membership 檢查而非上界——
+    /// tag 列表一旦跳號（full 曾 AI=12），maxTag 夾不住中間不存在的 tag。
     private func clampSelection() {
-        let maxTag = navItems.map(\.tag).max() ?? 0
-        if (selection ?? 0) > maxTag { selection = 0 }
+        if !navItems.contains(where: { $0.tag == selection }) { selection = 0 }
     }
 }

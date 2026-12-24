@@ -34,9 +34,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 每個項目的 tag 等於 ContentView.navItems 的 tag，順序與側邊欄相同（FEAT-004：補上 AI 與完整版的關於）。
         let viewMenu = NSMenu(title: "View")
         #if MINIMAL
+        // nano 離線契約無 AI 頁(navItems 亦無)——列出只會被 clamp 回輸入頁
         let tabs: [(title: String, tag: Int)] = [
             ("輸入", 0), ("切換", 1), ("英數", 2), ("快捷碼", 3), ("候選窗", 4),
-            ("模式提示", 5), ("介面", 6), ("AI", 9), ("說明", 7), ("關於", 8),
+            ("模式提示", 5), ("介面", 6), ("說明", 7), ("關於", 8),
         ]
         #else
         let tabs: [(title: String, tag: Int)] = [
