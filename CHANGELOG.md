@@ -2,6 +2,47 @@
 
 ## [Unreleased]
 
+## [0.5.5-beta.1] - 2026-12-24
+
+:::note Beta 說明
+首個合併 beta：一次收錄 0.5.1 後全部未發佈內容（0.5.3/0.5.4 從未出貨）＋本輪英文三件套與中文詞級聯想。**尚未經人眼實測**（見「已知問題」）；正式版走 DMG＋公證。
+:::
+
+### 新增（本輪，2026-12-24）
+
+- **英文 next-word 預測**：英文模式打完單字按空白，候選窗預測下一個字（`thank→you`、`i→don't`），數字鍵選字可鏈式連選；英數頁「英文接續預測」開關（預設開）。資料 Leipzig eng_web（CC BY 4.0）+ Tatoeba 口語句（CC BY 2.0）雙源合併，31,688 keys／1.3MB；縮寫式（don't/it's）保留、Tatoeba 吉祥物名 tom/mary 剔除以保品質
+- **英文候選窗定位獨立**：英數頁「英文候選窗位置」三選——跟隨游標（預設）／固定位置／同中文設定。中文候選窗設定不受影響；AFM 續寫面板與英文聯想面板共用同一 resolver，不會跳位
+- **英文常用詞表換 Tatoeba 衍生**：原 google-10000-english 無 LICENSE 檔（衍生自 Norvig count_1w → Google Trillion Word Corpus，標「Public Domain」無據）；改為 Tatoeba eng_sentences.tsv 頻率統計（CC BY 2.0），恰 10,000 詞、純 `[a-z]`、denylist tom/mary。授權標示全同步（AboutTab／README／yabomish_data／SOURCE.md），補 Leipzig CC BY 4.0 署名（© Universität Leipzig / Sächsische Akademie der Wissenschaften / InfAI，Goldhahn et al. LREC 2012）
+- **中文詞級 ngram 管線打通**：預設聯想語料=wiki，但 `word_ngram.bin` 從未存在於 Resources——SOP zip 清單雖列名，手工 zip 對缺檔僅警告，預設語料路線對全體使用者長期靜默無效。補建置器清洗（wiki markup 值、長 key 剪枝、異體別名 臺→台／佈→布／綫→線 +356 key）與 `tools/build_corpus_zips.sh`（缺檔 fail-fast），檔案落 Resources 隨包出貨
+- **說明頁語義分段渲染**：關聯圖=圖解＋折疊文字樹、情境 FAQ 卡片化（accent「?」圓標）、快速模版三卡並排；文字樹搜尋時自動展開
+- **說明頁設定關聯圖解**：雙主題 PNG 注入說明頁（`tools/help-deps.html` 渲染）
+
+### 新增（0.5.4／0.5.3，收錄未發佈段）
+
+- **方案 C：lite/full SKU 合併**——單一 `Yabomish-<版號>.dmg`，語料等級改由首次精靈選擇（基本款／全量／暫不使用）；lite→full 升級路徑修復
+- **啟動精靈升級首次設定**：第 3 頁真正寫入偏好（中英切換鍵四段選／聯想總開關／方向鍵瀏覽開關）；P3 加「聯想語料」三選與「AFM 停頓補全」開關（macOS 26+）；精靈美化＋快速模版三枚
+- **AFM 建議顯示秒數**（不清除／3／6／10 秒，預設 6 秒）；**按鍵活動即消 AFM ghost**（任何按鍵先消 ghost）
+- **方向鍵瀏覽聯想候選開關**（預設開＝維持現狀；關閉後純聯想態方向鍵穿給 app）；**AFM ghost 不再劫持數字鍵**（接受路徑僅餘滑鼠點）
+- **輸入模式政策四檔**（remember 預設／resetChinese／resetEnglish／global 全域共用 #31）
+
+### 修正（本輪）
+
+- **異體別名裂隙**：語料標準形→台灣慣用形單向別名（臺→台／佈→布／綫→線），「台灣」「電台」「宣布」不再查無
+- **WBMM builder 值清洗**：wiki markup 污染（`&nbsp;`、`User:Shizhao`、`-- by`）全剔；`·` 中點名復活（`奧薩馬→本·拉登`）；tokenizer 邊界防護（`18th→th`、`café→caf` 膠合碎片）；長 key >4 剪枝（102,052→78,433）
+- **英文 Escape/backspace 殘影**：預測面板在前綴空時按 Escape 收面板＋斷鏈＋吞鍵；退掉觸發空格預測即收
+- **englishNextWord setter 寫 defaults**（跨進程 toggle 生效）；**共用候選面板路徑同吃 englishPanelMode resolver**（AFM 續寫面板不跳位）；右鍵選單 toggle 在英文 override 下寫 englishPanelMode
+- **GUI E2E 補 fixedOverride 三案＋套件開頭重置掃描**（修跨執行 UserDefaults 殘留）；`run_panel_e2e.sh` 固化編譯執行
+
+### 已知問題（beta 測試重點）
+
+- **英文模式標籤閃動**：dev 版在 `inputModePolicy=global` + `globalEnglishMode=1` 下，系統 `.English` mode 為 TIS-disabled（`tsInputModeDefaultStateKey=false`），每次推送被系統退回 container 並被 global 政策拒收，形成自持循環（22 分鐘 104 次推送）。**預設 remember 政策不受影響**；root cause 已定位未修（修法：推送前守衛／plist default true／引導使用者啟用）
+- 英文 next-word 鏈式手感、候選窗跟隨游標實際觀感、中文詞級聯想是否真出現——**皆未經人眼確認**，請 beta 重點測
+
+### 工程
+
+- 新增回歸：EnglishBigram（thank→you／going→to／i→don't）、EnglishPanelPosition 三檔、EnglishTrie 詞表（10,000 詞／頭部序／純 a-z／denylist）、中文詞級 live bin（中華→人民、台/臺同值）——headless 434/434、panel GUI e2e 35/35
+- 語料授權洗白：Norvig count_2w（授權未明）退役；英文 bigram 改 Leipzig CC BY 4.0 + Tatoeba CC BY 2.0；英文詞表改 Tatoeba CC BY 2.0
+
 ## [0.5.4]
 
 ### 方案 C:lite/full SKU 合併＋精靈引導擴充
