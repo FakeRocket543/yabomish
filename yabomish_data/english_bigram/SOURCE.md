@@ -54,3 +54,20 @@ python3 tools/build_wbmm.py english_2w merged.tsv english_bigram.bin
 
 YabomishIM/Sources/Shared/EnglishBigram.swift(空格落詞後 next-word 預測,
 開關 englishNextWord 預設開)
+
+## 英文常用詞表（english_10k.txt）
+
+前綴補全（EnglishTrie）用的 10,000 詞表，**同一 Tatoeba 授權鏈**（CC BY 2.0）。
+
+- **來源**：`eng_sentences.tsv`（204 萬句，與 bigram 口語半部同一檔）
+- **產出**：`tools/build_english_10k.py` 斷詞計數取前 10,000（過濾同 bigram 建置：
+  `[a-z]` 純字母、單字母只留 i/a、denylist tom/mary；縮寫式含撇號不入詞表）
+- **格式**：每行一小寫詞，依頻率排序；`YabomishIM/Resources/english_10k.txt`
+- **重建**：
+  ```bash
+  python3 tools/build_english_10k.py yabomish_data/english_bigram/eng_sentences.tsv \
+      YabomishIM/Resources/english_10k.txt
+  ```
+- **沿革**：原為 google-10000-english（Norvig count_1w → Google Web Trillion
+  Word Corpus，上游無 LICENSE 檔、標「Public Domain」無據）——2026-12-24
+  更換為 Tatoeba 衍生以統一 CC BY 2.0 授權鏈。
