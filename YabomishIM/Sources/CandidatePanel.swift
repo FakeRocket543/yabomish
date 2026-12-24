@@ -154,7 +154,9 @@ final class CandidatePanel: NSPanel {
     private var fixedTextLayout: (textWidth: CGFloat, ranges: [FixedHitRange])?
     private var fixedHitRects: [FixedHitRect] = []
 
-    private var isFixed: Bool { YabomishPrefs.panelPosition == "fixed" }
+    /// 英文模式可逐次覆寫定位(show() 參數帶入);nil=讀全局,中文行為零變動
+    var fixedOverride: Bool? = nil
+    private var isFixed: Bool { fixedOverride ?? (YabomishPrefs.panelPosition == "fixed") }
     private var effectiveScreen: NSScreen { targetScreen ?? NSScreen.main ?? NSScreen.screens[0] }
 
     // MARK: - Init
@@ -321,9 +323,10 @@ final class CandidatePanel: NSPanel {
     var fallbackFixed = false
 
     func show(candidates: [String], selKeys: [Character], at origin: NSPoint, composing: String = "",
-              preselectFirst: Bool = true) {
+              preselectFirst: Bool = true, fixedOverride: Bool? = nil) {
         onMain {
             guard !candidates.isEmpty else { self.hide(); return }
+            self.fixedOverride = fixedOverride
             self.showGeneration += 1
             self.candidates = candidates
             self.selKeys = selKeys

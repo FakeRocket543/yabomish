@@ -29,6 +29,21 @@ struct EnglishTab: View {
                           on: $store.englishNextWord)
             }
 
+            SettingsSection(title: "英文候選窗位置",
+                            footnote: "鏈式接字的決策點在游標——跟隨游標可免去視線往返。中文候選窗設定不受影響。") {
+                ChoiceRow(label: "跟隨游標", icon: "cursorarrow.click",
+                          desc: "英文選字窗跟游標（預設）",
+                          selected: store.englishPanelMode == "cursor") { store.englishPanelMode = "cursor" }
+                InsetDivider()
+                ChoiceRow(label: "固定位置", icon: "rectangle.bottomhalf.filled",
+                          desc: "英文選字窗固定底部",
+                          selected: store.englishPanelMode == "fixed") { store.englishPanelMode = "fixed" }
+                InsetDivider()
+                ChoiceRow(label: "同中文設定", icon: "rectangle.split.2x1",
+                          desc: "跟隨中文候選窗的模式",
+                          selected: store.englishPanelMode == "inherit") { store.englishPanelMode = "inherit" }
+            }
+
             SettingsSection(title: "自訂詞（\(words.count)）",
                             footnote: "英文模式下選擇「＋前綴」候選時自動收錄。此處可刪除或清空。") {
                 if words.isEmpty {
