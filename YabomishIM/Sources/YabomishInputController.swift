@@ -427,11 +427,13 @@ class YabomishInputController: IMKInputController {
 
     /// InputModeID（同時是該 mode 的 TISInputSourceID），與
     /// Info.plist 的 ComponentInputModeDict/tsInputModeListKey 對應；
-    /// 切換透過 kTextServiceInputModePropertyTag，menu bar 圖示隨之更新。
+    /// 切換透過 kTextServiceInputModePropertyTag 通知系統目前模式。
+    /// 注意：menu bar 圖示代表整體 Input Source，不會因此切換（issue #50）。
     private static let inputModeIDChinese = Bundle.main.bundleIdentifier ?? "com.yabomishim.inputmethod.YabomishIM"
     private static let inputModeIDEnglish = (Bundle.main.bundleIdentifier ?? "com.yabomishim.inputmethod.YabomishIM") + ".English"
 
-    /// 依引擎目前的中/英狀態設定系統 input mode（顯示在右上角圖示）。
+    /// 依引擎目前的中/英狀態設定系統 input mode（只同步系統輸入模式狀態，
+    /// 不改變 menu bar 圖示；中英提示由中央 HUD 負責，issue #50）。
     /// engine 是 per-client（controller 實例），此 property 亦 per-client。
     func applyInputModeIcon(client: NSObjectProtocol & IMKTextInput) {
         let modeID = engine.isEnglishMode ? Self.inputModeIDEnglish : Self.inputModeIDChinese

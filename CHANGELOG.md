@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 文件修正
+
+- 更正 issue #50 指出的圖示說明錯誤：menu bar 圖示代表系統輸入方式（Input Source），不隨 Yabomish 內部 Shift／Caps Lock 中英模式切換。移除 README／手冊／網站／App 內說明中「右上角圖示隨中英模式切換」敘述，補上中央 HUD（中文「Yabo」／英文「A」）與系統 ABC 英數輸入的替代方案，並新增常見問題；同步更正 0.4.0 歷史條目
+
 ## [0.5.5-beta.3] - 2026-12-28
 
 :::note Beta 說明
@@ -298,7 +302,7 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 - **候選窗拇指提示 `spaceThumbHint`（預設關）**：組字時依最後一碼的 QWERTY 手別在候選窗角落顯示色點，提示用對側拇指按 Space——左手碼 → 右下青綠點、右手碼 → 左下橘黃點；僅 `composing` 非空時出現；設定程式「候選窗 → 拇指提示」可調透明度與點徑
 
 ### 修正
-- **menubar/輸入源圖示空白方塊**：`icon_dev.tiff`/`icon_en.tiff` 原是黑底徽章，輸入源選單把圖示當 template 遮罩整塊塗平、字形不可見；改產透明底純字形（β／A），英文模式圖示同時修好
+- **menubar/輸入源圖示空白方塊**：`icon_dev.tiff`/`icon_en.tiff` 原是黑底徽章，輸入源選單把圖示當 template 遮罩整塊塗平、字形不可見；改產透明底純字形（β／A），`icon_en.tiff`（A 徽章）同時修好；此圖示不代表 menu bar 會隨中英模式切換（見 0.4.0 更正）
 - **dev 偏好設定寫錯 suite**：dev 設定程式 wrapper 因 Xcode 27.2 搬走 `libSwiftUIMacros.dylib` 而 build 失敗、二進位被清掉，使用者改開 stable 設定程式把設定寫進 stable suite；`yabomish.sh`/`release.sh` 補 `-load-plugin-library`（存在才下旗標），並讓 dev 版號帶 `-dev` 後綴與 stable 區分
 
 ## [0.4.4] — 2026-10-30
@@ -334,10 +338,10 @@ beta.1 先行 build-only 內部散佈（zip，未公證）驗證英文 AFM／中
 - **中英切換鍵可選 Shift／Caps Lock／兩者／全都不用（issue #18）**：新偏好 `englishToggleKey`（`shift` 預設／`capslock`／`both`／`none`），偏好設定「輸入」分頁提供四張選項卡。選 Caps Lock 時 ⇪ 變專用切換鍵：IOHID 強制把系統鎖定壓回 off（LED 不亮、`.capsLock` flag 不殘留大寫語意），IOHID 不可用時退回每次按壓切換＋遮罩保證不產生大寫；Shift 的暫時英文、萬用碼、符號等修飾鍵功能不受影響；選「全都不用」時英文僅從輸入法選單點選、`.capsLock` 恢復正常大寫語意。macOS 會丟棄過快的 ⇪ 輕點，UI 已註明「稍長按」
 - **密碼／安全欄位放行選項 `allowSecureInput`（預設關）**：macOS 安全輸入（密碼欄、Keychain 對話框等）啟用時，預設輸入法暫停、按鍵原樣送達；某些 app 會卡住安全輸入不放導致無法輸入，開啟後可強行使用。**無論是否開啟，安全期間 `debug.log` 與字頻學習一律靜音不寫入檔案**；暫停發生時每行程顯示一次 toast「密碼欄位：輸入法暫停」
 - **YabomishDev 實驗變體與 rollback 安全網**：`YABOMISH_DEV=1 ./yabomish.sh build/install/uninstall` 產生獨立變體——專屬 bundle ID（`com.yabomishim.inputmethod.YabomishIMDev`）、app 名、XPC 連線名、`~/Library/Application Support/YabomishDev` 資料目錄與 UserDefaults suite（依 `Bundle.main.bundleIdentifier` 推導，dev/stable 偏好完全隔離），裝在 `~/Library/Input Methods` 免 sudo、不碰系統正式版；`YABOMISH_APP`/`YABOMISH_BID` 可再改名開多個測試變體。install 改保留上一版為 `.prev`，`./yabomish.sh rollback` 可雙向還原
-- **右上角圖示隨中英模式切換（issue #17）**：`Info.plist` 註冊 `ComponentInputModeDict` 兩個 input mode（中文 `com.yabomishim.inputmethod.YabomishIM` ／英文 `…YabomishIM.English`，各有圖示），`setValue(_:forTag:kTextServiceInputModePropertyTag)` 切換時 menu bar 圖示切換為黑底圓角「A」鏤空徽章（仿官方風格）；中文圖示為「蝦」鏤空徽章；輸入法選單新增可點選的「英文」mode，選單點選與 Shift 狀態經 `setValue` override 雙向同步；英文狀態維持 per-app
+- **中英雙輸入模式與圖示資產（issue #17；issue #50 更正）**：`Info.plist` 註冊 `ComponentInputModeDict` 兩個 input mode（中文 `com.yabomishim.inputmethod.YabomishIM` ／英文 `…YabomishIM.English`，各有圖示檔），內部狀態與 Shift 狀態經 `setValue(_:forTag:kTextServiceInputModePropertyTag)` 雙向同步，英文狀態維持 per-app。**更正（issue #50）**：實測 macOS menu bar 圖示代表整體 Input Source（整個 Yabomish），不隨同一個輸入法內部的 Shift／Caps Lock 中英模式切換；原文「右上角圖示隨中英模式切換」不成立。中英模式請以中央 HUD（中文「Yabo」／英文「A」）判讀；要 menu bar 顯示 A 需切換到系統 ABC 輸入方式
 - **模式提示透明度 `toastOpacity`（30–100%）**：既有中央 HUD 提示新增透明度偏好，搭配原有 `toastFontSize`（外觀分頁「模式提示」下方「提示透明度」滑桿）
 - **偏好設定程式改版為系統設定格局**：頂部 TabView 改 `NavigationSplitView` 側邊欄；內容經新元件 `SettingsPage` 置中限寬 720pt；開關型設定改 `SettingsGroupBox`+`ToggleRow` 群組列（與互斥選項卡語意分層）；卡片 desc 放寬至 3 行、選字窗 demo 加「預覽」標籤；多處 token／間距／a11y 一致性修正
-- **YabomishDev 專屬 β 圖示**：dev 中文 mode 改用黑底 β 徽章（`icon_dev.tiff`），與 stable 蝦字圖示在 menu bar 一眼區分；英文 mode 仍為 ABC
+- **YabomishDev 專屬 β 圖示**：dev 中文輸入來源圖示改用黑底 β 徽章（`icon_dev.tiff`），與 stable 炸蝦圖示在 menu bar 區分；英文圖示檔仍為 A
 - **HUD 提示個性化（字幕式）**：`toastFontStyle`（系統／圓體／明體，明體用 Songti-TC、缺字回退系統體）、`toastTextColor` 文字色、`toastStroke` 描邊開關與 `toastStrokeColor` 描邊色（NSAttributedString 負 strokeWidth＝填色＋外框，字幕同原理），外觀分頁提供字體分段選項與 ColorPicker
 - **偏好設定程式第二輪原生化**：互斥選項從大卡片改為群組列＋右側勾選記號（`ChoiceRow`）或分段控制（`SegmentedRow`）；section 標題改純文字（`SettingsHeader`）、移除圖示與橫線，群組下方小字註腳（`SettingsFootnote`）；側邊欄項目改彩色圓角圖示；「打開 debug.log」按鈕依 suite 指向正確資料目錄（dev 開 YabomishDev/debug.log）
 - **視覺效果等級 `visualEffects`（完整／無，預設完整）**：介面頁新增二選一——「完整」在 macOS 26+ 啟用 Liquid Glass：HUD 中央提示改 `NSGlassEffectView`、語境膠囊與側邊欄搜尋欄套 `.glassEffect`；「無」全部改純色不透明底（HUD 用新 `SolidBackdrop`）；舊系統 `if #available` 自動回落原材質樣式，與深淺色/自動外觀獨立組合

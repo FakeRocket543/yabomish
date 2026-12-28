@@ -102,7 +102,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **模糊匹配** — 鄰鍵容錯，打錯一碼也能找到候選字
 - **中英切換鍵可配置** — Shift（預設）／Caps Lock／兩者皆可／關閉；選 ⇪ 時系統大寫鎖定自動壓回不殘留
 - **英文 Caps Lock 大小寫 HUD** — 英文模式且 Caps Lock 真正控制大寫（切換鍵為 Shift 或全都不用）時，Caps Lock 狀態變化中央顯示 `ABC`／`abc`；Shift 暫時大寫與 Caps Lock 當切換鍵時不顯示（設定 → 模式提示可關閉）
-- **右上角圖示隨模式切換** — menu bar 中文（炸蝦，fn 切換器全彩）／英文（A 徽章）即時反映，輸入法選單可直接點選「英文」mode
+- **中央模式提示（HUD）** — 快按 Shift／Caps Lock 切換中英時螢幕中央顯示「Yabo」／「A」；menu bar 圖示代表系統輸入方式（整個 Yabomish），不會隨輸入法內部中英模式切換。要讓 menu bar 顯示 A，請切換到系統的 ABC 英數輸入（Fn／Globe 或 Control+Space）；詳見 [docs/usage.md](docs/usage.md)〈常見問題〉
 - **英文聯想輸入** — 英文模式下依英文字典即時補全候選（設定 → 英數 可關閉，自訂詞可管理），個人詞庫隨使用學習；AFM 英文續寫（需手動開啟，預設關，見聯想輸入）與英文候選中英分色（設定 → 候選窗「英文候選」）
 
 ### 選字窗
@@ -259,7 +259,7 @@ YABOMISH_DEV=1 ./yabomish.sh rollback # dev 還原
 ```
 
 - 獨立 bundle ID（`…YabomishIMDev`）、資料目錄（`~/Library/Application Support/YabomishDev`）、偏好 suite — 與 stable 完全隔離
-- Dock/Finder 圖示為黑剪影（stable 為彩色炸蝦），menu bar 中文圖示為 β 徽章（stable 為彩色炸蝦）
+- Dock/Finder 圖示為黑剪影（stable 為彩色炸蝦）；輸入來源（menu bar）圖示為 β 徽章（stable 為彩色炸蝦），固定代表輸入方式，不隨中英模式切換
 - 偏好程式為 `~/Applications/YabomishDevPrefs.app`，自動指向 dev suite
 - 進階：`YABOMISH_APP`／`YABOMISH_BID` 可再派生更多測試變體
 - install 一律保留上一版為 `.prev`，`rollback` 雙向還原

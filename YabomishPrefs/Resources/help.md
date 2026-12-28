@@ -73,6 +73,12 @@
 - 若 Caps Lock 被設為中英切換鍵，大寫請用 Shift＋字母；模式提示也可在「模式提示」頁關閉
 - 「模式提示」關閉只停用這些模式切換與 Caps 大小寫 HUD；指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載與 LLM 結果仍會顯示
 
+### 切英文後，右上角圖示為什麼沒有變成 A？
+
+- menu bar 圖示代表 macOS 的輸入方式（Input Source），整個 Yabomish 是同一個輸入方式；Shift／Caps Lock 只切換 Yabomish 內部中英模式，系統仍視為使用 Yabomish，所以圖示維持炸蝦（不是設定漏開；macOS 一個輸入方式只對應一個圖示）
+- 目前中英模式請看螢幕中央 HUD：中文「Yabo」／英文「A」；英文模式 Caps Lock 大小寫另顯示 `abc`／`ABC`
+- 要讓 menu bar 顯示 A，請切換到系統的 ABC 輸入方式（Fn／Globe 或 Control+Space）；代價是離開 Yabomish 內部英文模式，英文聯想、英文接續預測、AFM 英文續寫與 `,,` 指令不會作用
+
 ### 設定程式的修改為什麼沒有即時生效
 
 - 在設定程式 GUI 修改會自動廣播 `com.yabomish.prefsChanged`，IM 立即重讀偏好快照，不需重啟

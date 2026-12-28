@@ -99,6 +99,11 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 - 診斷：`defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources`
   看 `.English` 條目是否存在
 
+### 切英文後 menu bar 圖示沒變
+
+- 正常行為：menu bar 圖示顯示的是輸入方式（Input Source），不是 Yabomish 內部中英模式；Shift／Caps Lock 只切內部模式，圖示維持炸蝦（不是設定漏開）
+- 目前模式看中央 HUD（中文 Yabo／英文 A）；要 menu bar 顯示 A 需切換到系統 ABC 輸入方式，屆時英文聯想、英文接續預測、AFM 英文續寫與 `,,` 指令不會作用
+
 ### 設定改了沒生效
 
 1. 確認 domain 對不對（見上表）——dev 與 stable 是不同 suite

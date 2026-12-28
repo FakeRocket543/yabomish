@@ -67,6 +67,12 @@ order: 10
 
 如果自動 fallback 未生效，請手動切換到固定位置模式。
 
+### Q：切到英文後，右上角 menu bar 圖示為什麼還是炸蝦？
+
+menu bar 圖示顯示的是 macOS 的**輸入方式（Input Source）**，不是 Yabomish 內部的「中英模式」。Shift／Caps Lock 只切換 Yabomish 內部模式，系統仍視為使用 Yabomish，所以圖示維持炸蝦；這不是設定漏開（macOS 一個輸入方式只對應一個圖示）。目前模式請看螢幕中央的 HUD：中文「Yabo」／英文「A」（英文 Caps Lock 大小寫另顯示 `abc`／`ABC`）。
+
+若你要 menu bar 圖示變成 A，請切換到系統的 **ABC** 英數輸入（Fn／Globe、Control+Space 或自訂輸入方式快捷鍵；也可在系統設定把 Caps Lock 設為切換拉丁／非拉丁輸入方式）。切到 ABC 後會離開 Yabomish 內部英文模式，英文聯想、英文接續預測、AFM 英文續寫與 `,,` 指令等不會作用。
+
 ---
 
 ## 資料
