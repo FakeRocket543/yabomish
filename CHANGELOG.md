@@ -4,6 +4,7 @@
 
 ### 修正
 
+- **AFM 語言跟隨中英模式**：英文模式一律以英文 instructions／英文框架 prompt 產生建議（即使前文語境仍是中文），切換中英模式時清掉舊語言 ghost／快取並以目前語境重新排程；中文模式維持語境尾端判定（尾端 ASCII→英文）。英文目標回覆加 CJK 過濾，模型不聽指示時寧可不顯示也不讓英文模式跳出中文建議；新增 `AFMLanguage` 純函式回歸鎖
 - **Stable DMG 說明頁補回共用文件與設定關聯圖**：`tools/release.sh` 建置 `YabomishPrefs.app` 時漏拷 `help.md`／`help-deps.png`（只有原始碼安裝會拷），DMG 版說明頁因此缺「關於 Yabomish」的設定關聯圖解、情境 FAQ 與快速模版對照；已與 `yabomish.sh` 同步複製。nano 說明頁只保留通用速查（full-only 聯想／詞庫關聯不顯示）；同步更新說明關聯圖與頁面文案（聯想頁名、抬升間隙條件、英文接續預測／候選窗位置、聯想語料三選、全域共用模式、重新執行啟動精靈），README／docs/usage／網站第 8 章一併對齊
 - **DMG 安裝器補回炸蝦圖示**：stable 安裝器 app 先前未設 `CFBundleIconFile`、Resources 也沒有 icns，Finder/DMG 視窗只剩白版佔位圖示；改帶入彩色炸蝦 `icon.icns`（nano 維持描線版 `icon_nano.icns`）
 - **DMG 安裝器不再誤報「已取消安裝」**：`root_install.sh` 殺 stable prefs 用 `pgrep -f "YabomishPrefs"`，連 `osascript` 的 `do shell script` 命令列（內含 `YabomishPrefs.app` 路徑）一起命中並送 SIGTERM；root_install 已完成複製，但 osascript 非零退出使安裝器走取消分支，跳過後續部署與開啟輸入方式。改用 `pgrep -x YabomishPrefs` 只比對 prefs 行程名（再以 `-prefsSuite` 過濾 dev/nano）；`yabomish.sh` 同步修正

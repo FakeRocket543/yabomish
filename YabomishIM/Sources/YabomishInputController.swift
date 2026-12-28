@@ -94,6 +94,8 @@ class YabomishInputController: IMKInputController {
     var afmLastSuggestion: String?
     var afmLastContext: String = ""
     var afmLastTime: Date = .distantPast
+    /// 快取建議產生時的目標語言（英文模式／英文語境尾巴）；模式切換時防舊語言 re-arm。
+    var afmLastEnglish = false
     /// AFM ghost 顯示計時器（afmDisplayTimeout 秒後自動清除；0=不清除）。
     var afmDismissWork: DispatchWorkItem?
     /// 候選窗目前顯示的是 AFM ghost（非組字候選）——任何按鍵活動即消滅；
@@ -548,8 +550,12 @@ class YabomishInputController: IMKInputController {
                         engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
                     }
                 } else {
+                    let wasEnglish = engine.isEnglishMode
                     resetEnglishSuggest(client: sender as? (NSObjectProtocol & IMKTextInput))
                     engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
+                    if engine.isEnglishMode != wasEnglish {
+                        handleInputModeChangedForAFM()
+                    }
                     if let client = sender as? (NSObjectProtocol & IMKTextInput),
                        let bid = client.bundleIdentifier() {
                         YabomishPrefs.recordEnglishMode(bundleID: bid, english: modeID == Self.inputModeIDEnglish)
