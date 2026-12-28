@@ -30,13 +30,15 @@ struct HelpTab: View {
             Divider()
         SettingsPage {
 
-                // ── 共用說明文件 ──
+                // ── 共用說明文件（僅 full：help.md 與關聯圖涵蓋聯想／詞庫等 full-only 頁）──
                 // AttributedString(markdown:) 對區塊結構(標題/清單/縮排)支援不全,
                 // 整篇塌成一行流——自寫逐行渲染,字級層級全部由原生 SwiftUI 呈現
+                #if !MINIMAL
                 if !helpText.isEmpty {
                     helpMarkdown(helpText)
                     SectionDivider()
                 }
+                #endif
 
                 // ── 使用方法 ──
 
@@ -84,13 +86,12 @@ struct HelpTab: View {
 
                 #if !MINIMAL
                 guide("聯想輸入", icon: "text.magnifyingglass", steps: [
-                    "在「輸入」頁開啟聯想輸入",
+                    "在「聯想」頁開啟聯想輸入",
                     "送字後自動顯示建議的下一個字／詞",
                     "按數字鍵選擇建議，或直接打碼忽略",
                     "三層來源：詞級語料（萌典/維基/新聞）→ 詞庫 → 字級（bigram/trigram）",
-                    "在「聯想與詞庫」頁可拖拉調整層序（含 Emoji 聯想）與啟用詞庫",
-                    "晶晶體為獨立來源；Emoji 聯想可移到最後或點卡片關閉",
-                    "聯想策略設為「詞庫優先」時，同碼字排序會偏向你正在打的領域",
+                    "在「聯想」頁可拖拉調整層序（含 Emoji 聯想卡）、方向鍵瀏覽、預先反白與預設語境",
+                    "詞庫由「一般詞庫」「專業詞庫」頁分別管理；Emoji 聯想可關閉或移到最前",
                 ])
                 #endif
 
