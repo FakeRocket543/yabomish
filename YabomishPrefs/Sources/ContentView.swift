@@ -52,7 +52,10 @@ private let settingIndex: [SettingHit] = [
     .init(title: "自訂詞",         page: "英數", keywords: "自訂詞 user dict 單字"),
     // 聯想（min build 無此頁——page 對不到 NavItem 自動隱藏）
     .init(title: "聯想輸入",       page: "聯想", keywords: "聯想 suggest 推薦"),
+    .init(title: "聯想語料",       page: "聯想", keywords: "語料 基本款 全量 暫不用 corpus lite full none 下載"),
+    .init(title: "方向鍵瀏覽聯想候選", page: "聯想", keywords: "方向鍵 瀏覽 候選 arrows"),
     .init(title: "聯想預先反白",   page: "聯想", keywords: "反白 preselect"),
+    .init(title: "AFM 停頓補全",   page: "聯想", keywords: "afm 停頓 補全 續寫 下一句 候選 秒數"),
     .init(title: "語境切換",       page: "聯想", keywords: "語境 context"),
     .init(title: "聯想層順序",     page: "聯想", keywords: "層 順序 emoji 詞庫 字級"),
     .init(title: "詞級語料來源",   page: "聯想", keywords: "萌典 維基 新聞 corpus"),
@@ -67,7 +70,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "候選字大小",     page: "候選窗", keywords: "字級 字型 font size"),
     .init(title: "候選字體／字色", page: "候選窗", keywords: "字體 圓體 明體 楷體 黑體 字色 描邊 stroke 提示字體 提示字色"),
     .init(title: "英文候選樣式",   page: "候選窗", keywords: "英文 候選 樣式 覆寫 中英一致"),
-    .init(title: "固定窗背景",     page: "候選窗", keywords: "透明度 對齊 偏移"),
+    .init(title: "固定窗背景",     page: "候選窗", keywords: "透明度 對齊 偏移 碰撞 迴避 抬升 間隙"),
     .init(title: "橫向候選",       page: "候選窗", keywords: "橫向 horizontal"),
     .init(title: "高對比",         page: "候選窗", keywords: "對比 contrast"),
     .init(title: "拇指提示",       page: "候選窗", keywords: "拇指 thumb 色點 左右手 space"),
@@ -82,9 +85,13 @@ private let settingIndex: [SettingHit] = [
     .init(title: "介面外觀",       page: "介面", keywords: "深色 淺色 自動 dark light appearance"),
     .init(title: "除錯記錄",       page: "介面", keywords: "debug log 記錄"),
     // 說明 / 關於
+    .init(title: "設定關聯圖",     page: "說明", keywords: "關聯 依賴 灰階 流程 圖解"),
+    .init(title: "情境 FAQ",       page: "說明", keywords: "faq 常見 問題 疑難 排解"),
+    .init(title: "重新執行啟動精靈", page: "說明", keywords: "精靈 引導 welcome 重看 首次設定"),
     .init(title: "使用方法",       page: "說明", keywords: "說明 教學 help"),
     .init(title: "快捷鍵速查",     page: "說明", keywords: "快捷鍵 shortcut 命令"),
     .init(title: "版本與授權",     page: "關於", keywords: "版本 授權 license about"),
+    .init(title: "同步資料夾",     page: "關於", keywords: "同步 sync icloud dropbox 資料夾"),
 ]
 
 struct ContentView: View {

@@ -209,7 +209,7 @@ struct WelcomeView: View {
                 #endif
             }
             .frame(maxWidth: 420)
-            Text("全部可在「偏好設定 → 快捷鍵」修改")
+            Text("中英切換鍵可在「偏好設定 → 切換」調整，其餘設定亦可在偏好設定修改")
                 .font(.system(size: 13)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

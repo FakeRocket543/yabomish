@@ -177,6 +177,9 @@ build_prefs() {
 
     cp "$PREFS_DIR/Resources/Info.plist" "$PREFS_APP/Contents/Info.plist"
     cp "$PREFS_DIR/Resources/AppIcon.icns" "$PREFS_APP/Contents/Resources/"
+    # 說明頁的共用文件與設定關聯圖（HelpTab 從 bundle Resources 讀取）
+    cp "$PREFS_DIR/Resources/help.md" "$PREFS_APP/Contents/Resources/"
+    cp "$PREFS_DIR/Resources/help-deps.png" "$PREFS_APP/Contents/Resources/"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" "$PREFS_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VER}.${STAMP}.${HASH}" "$PREFS_APP/Contents/Info.plist"
 
