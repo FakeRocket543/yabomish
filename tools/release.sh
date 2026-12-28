@@ -296,8 +296,9 @@ create_installer() {
     info "Building installer app ($variant)..."
     rm -rf "$APP"
     mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-    local icon_line=""
-    [ "$is_nano" = "1" ] && icon_line='    <key>CFBundleIconFile</key><string>icon_nano.icns</string>'
+    local icon_name="icon.icns"
+    [ "$is_nano" = "1" ] && icon_name="icon_nano.icns"
+    local icon_line="    <key>CFBundleIconFile</key><string>$icon_name</string>"
 
     cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -317,12 +318,11 @@ create_installer() {
 </plist>
 EOF
     echo -n "APPL????" > "$APP/Contents/PkgInfo"
+    cp "$ROOT/YabomishIM/Resources/$icon_name" "$APP/Contents/Resources/"
 
     cp -R "$im_src" "$APP/Contents/Resources/$im_src_name.app"
     if [ "$is_nano" = "1" ]; then
-        # nano：偏好設定以 wrapper 形式內嵌（使用者層安裝，見 install 腳本 nano 段）；
-        # 安裝器圖示用描線版
-        cp "$ROOT/YabomishIM/Resources/icon_nano.icns" "$APP/Contents/Resources/"
+        # nano：偏好設定以 wrapper 形式內嵌（使用者層安裝，見 install 腳本 nano 段）
         [ -d "$NANO_PREFS_WRAPPER" ] && cp -R "$NANO_PREFS_WRAPPER" "$APP/Contents/Resources/YabomishNanoPrefs.app"
     else
         cp -R "$PREFS_APP" "$APP/Contents/Resources/"
@@ -347,18 +347,20 @@ if [ "__BAKED_HAS_PREFS__" = "1" ]; then
     # 換檔前先殺運行中的 stable prefs:rm -rf 對活體換檔,舊進程成半殘殭屍,
     # 使用者再開會喚醒殭屍而非新版。三變體進程同名,stable 的特徵是
     # 「無 -prefsSuite 參數」——逐 pid 過濾精準殺,不誤傷 dev/nano。
-    for spid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+    # 用 -x（行程名）不用 -f：-f 會連 install 的 osascript 命令列
+    # （內含 YabomishPrefs.app 路徑）一起命中並 SIGTERM，導致安裝器誤報取消。
+    for spid in $(pgrep -x YabomishPrefs 2>/dev/null); do
         ps -p "$spid" -o command= 2>/dev/null | grep -q "prefsSuite" || kill "$spid" 2>/dev/null
     done
     for _k in 1 2 3 4 5 6 7 8 9 10; do
         _alive=0
-        for apid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+        for apid in $(pgrep -x YabomishPrefs 2>/dev/null); do
             ps -p "$apid" -o command= 2>/dev/null | grep -q "prefsSuite" || _alive=1
         done
         [ "$_alive" = "0" ] && break
         sleep 0.1
     done
-    for spid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+    for spid in $(pgrep -x YabomishPrefs 2>/dev/null); do
         ps -p "$spid" -o command= 2>/dev/null | grep -q "prefsSuite" || kill -9 "$spid" 2>/dev/null
     done
     rm -rf "/Applications/YabomishPrefs.app"
