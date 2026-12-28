@@ -23,7 +23,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.4.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.5-beta.2.dmg`）：
 
 | 安裝包 | 內容 | 聯想語料 |
 |--------|------|------------|
@@ -90,7 +90,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 ## 已知限制
 
-- **AFM 英文續寫／中英分色（0.5.0-beta.1）** — 僅 dev 實測、無自動化測試覆蓋；語境尾端為全大寫／數字／重音字時的語言判定待驗。中文模式標點/數字直送不記入 AFM 語境（刻意），純中文語境觸發護欄時靜默丟棄
+- **AFM 英文續寫／中英分色** — AFM 語言已跟隨中英模式並有 `AFMLanguage` 回歸測試（英文模式一律英文，中文模式依語境尾端判定）；模型端輸出品質仍建議人工實測。中文模式標點/數字直送不記入 AFM 語境（刻意），純中文語境觸發護欄時靜默丟棄
 - （原 macOS 27 menubar 佔位圖示問題已修：根因為 TIFF @2x 幀未標 144dpi，詳 CHANGELOG 0.4.1）
 
 ## 特色
