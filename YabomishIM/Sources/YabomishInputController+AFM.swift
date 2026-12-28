@@ -22,6 +22,7 @@ extension YabomishInputController {
         afmPendingWork?.cancel(); afmPendingWork = nil
         afmDismissWork?.cancel(); afmDismissWork = nil
         afmLastSuggestion = nil; afmLastContext = ""; afmLastTime = .distantPast
+        afmLastEnglish = false
         afmSessionStyle = nil
         afmGhostVisible = false
     }
@@ -47,6 +48,7 @@ extension YabomishInputController {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.afmGhostVisible else { return }
             self.afmLastSuggestion = nil; self.afmLastContext = ""; self.afmLastTime = .distantPast
+            self.afmLastEnglish = false
             self.dismissAFMGhost()
         }
         afmDismissWork = work
@@ -56,6 +58,24 @@ extension YabomishInputController {
     /// AFM 模式閘：英數模式預設排除;afmInEnglishMode(POC opt-in)開啟時放行。
     private var afmModeAllowed: Bool {
         !engine.isEnglishMode || YabomishPrefs.afmInEnglishMode
+    }
+
+    /// 中英模式切換：AFM 語言跟隨模式。作廢在途／快取、清掉舊語言 ghost，
+    /// 保留 afmSessionStyle；有語境時以新模式重新排程（停頓後出新建議）。
+    func handleInputModeChangedForAFM() {
+        #if canImport(FoundationModels)
+        if afmGhostVisible { dismissAFMGhost() }
+        afmPendingWork?.cancel(); afmPendingWork = nil
+        afmDismissWork?.cancel(); afmDismissWork = nil
+        Self._afmGen += 1
+        afmLastSuggestion = nil; afmLastContext = ""; afmLastTime = .distantPast
+        afmLastEnglish = false
+        guard Self.activeSession === self, YabomishPrefs.afmSuggest,
+              !IsSecureEventInputEnabled(), engine.composing.isEmpty, engPrefix.isEmpty else { return }
+        let context = engine.afmContextText
+        guard !context.isEmpty else { return }
+        engineDidAFMSuggest(context: context)
+        #endif
     }
 
     func engineDidAFMSuggest(context: String) {
@@ -69,14 +89,15 @@ extension YabomishInputController {
         }
         DebugLog.log("AFM recv ctx='\(context.suffix(24))' modeAllowed=\(afmModeAllowed) active=\(Self.activeSession === self)")
         guard afmModeAllowed else { return }
+        let promptCtx = String(context.suffix(64))
+        let english = AFMLanguage.targetEnglish(inputModeEnglish: engine.isEnglishMode, context: promptCtx)
         Self._afmGen += 1
         let gen = Self._afmGen
-        let promptCtx = String(context.suffix(64))
         afmPendingWork?.cancel()
         // 不在此清 afmLastSuggestion：re-arm 顯示最近成功建議直到新成功覆寫或過期（30s 閘門在 afmRearmIfNeeded）
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            Task { await self.afmComplete(gen: gen, context: promptCtx) }
+            Task { await self.afmComplete(gen: gen, context: promptCtx, english: english) }
         }
         afmPendingWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + YabomishPrefs.afmPauseSeconds, execute: work)
@@ -123,18 +144,18 @@ extension YabomishInputController {
     }
 
     @MainActor
-    private func afmComplete(gen: Int, context: String) async {
+    private func afmComplete(gen: Int, context: String, english: Bool) async {
         #if canImport(FoundationModels)
-        if #available(macOS 26.0, *) { await afmComplete26(gen: gen, context: context) }
+        if #available(macOS 26.0, *) { await afmComplete26(gen: gen, context: context, english: english) }
         #endif
     }
     // (afmComplete26 is @available(macOS 26.0)-gated at its declaration below)
 
     @MainActor
     @available(macOS 26.0, *)
-    private func afmComplete26(gen: Int, context: String) async {
+    private func afmComplete26(gen: Int, context: String, english: Bool) async {
         #if canImport(FoundationModels)
-        DebugLog.log("AFM c26 enter gen=\(gen)/\(Self._afmGen) active=\(Self.activeSession === self) compEmpty=\(engine.composing.isEmpty) mode=\(afmModeAllowed) pfx='\(engPrefix)' afm=\(YabomishPrefs.afmSuggest)")
+        DebugLog.log("AFM c26 enter gen=\(gen)/\(Self._afmGen) active=\(Self.activeSession === self) compEmpty=\(engine.composing.isEmpty) mode=\(afmModeAllowed) pfx='\(engPrefix)' afm=\(YabomishPrefs.afmSuggest) english=\(english)")
         guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
               afmModeAllowed, engPrefix.isEmpty, !IsSecureEventInputEnabled(), YabomishPrefs.afmSuggest else { return }
         let model = SystemLanguageModel.default
@@ -142,15 +163,11 @@ extension YabomishInputController {
         guard model.availability == .available else { return }
         do {
             let nextMode = YabomishPrefs.afmNextSentence
-            // 續寫語言由語境「最後一個字母」決定(非輸入模式——中英混打時尾巴才準):
-            // 「你好 hello」續英文、「hello 你好」續中文;無字母(紅數字/標點尾)沿用繁中。
-            let lastLetter = context.last(where: { $0.isLetter })
-            let englishTail = lastLetter.map { $0.isASCII } ?? false
             let baseInstr: String
-            if englishTail {
+            if english {
                 baseInstr = nextMode
-                    ? "Suggest only the opening of the next sentence in English, consistent with the preceding text. No explanation, no line breaks, at most 8 words, output only the suggestion."
-                    : "Continue the last sentence in English. No explanation, no line breaks, at most 8 words, output only the continuation."
+                    ? "You MUST respond in English only (ASCII Latin letters; never Chinese characters or CJK). Suggest the opening of the next sentence in English. Output only the suggestion, no explanation, no line breaks, at most 8 words."
+                    : "You MUST respond in English only (ASCII Latin letters; never Chinese characters or CJK). Continue the text in English. Output only the continuation, no explanation, no line breaks, at most 8 words."
             } else {
                 baseInstr = nextMode
                     ? "你只建議下一句的開頭（繁體中文，銜接前文），不加解釋，不換行，最多 12 字，只輸出建議部分。"
@@ -158,11 +175,11 @@ extension YabomishInputController {
             }
             let stylePrefix = afmSessionStyle.map { "\($0)。 " } ?? ""
             let session = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
-            let maxTokens = englishTail ? 24 : 12
+            let maxTokens = english ? 24 : 12
             let respContent: String
             do {
                 respContent = try await session.respond(
-                    to: context,
+                    to: AFMLanguage.modelInput(context, english: english, nextSentence: nextMode),
                     options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)).content
             } catch {
                 // 高熵混串被護欄釘時的降級：純 ASCII 尾段重試一次（探針實證：
@@ -176,15 +193,19 @@ extension YabomishInputController {
                 DebugLog.log("AFM retry: 以 ASCII 尾段 \(tail.count) 字重試(首發:\(error.localizedDescription))")
                 let retrySession = LanguageModelSession(model: model, instructions: stylePrefix + baseInstr)
                 respContent = try await retrySession.respond(
-                    to: tail,
+                    to: AFMLanguage.modelInput(tail, english: english, nextSentence: nextMode),
                     options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)).content
             }
             let text = respContent.trimmingCharacters(in: .whitespacesAndNewlines)
-            DebugLog.log("AFM resp='\(text)' engTail=\(englishTail)")
+            DebugLog.log("AFM resp='\(text)' english=\(english)")
             guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
                   afmModeAllowed, engPrefix.isEmpty, !text.isEmpty else { return }
-            let clean = Self.capAFMContinuation(text, english: englishTail)
+            let clean = Self.capAFMContinuation(text, english: english)
             if Self.isAFMMetaResponse(clean) { return }
+            guard AFMLanguage.responseMatchesLanguage(clean, english: english) else {
+                DebugLog.log("AFM skipped wrong language: '\(clean)' english=\(english)")
+                return
+            }
             // 多候選：afmCandidateCount 條（每次換 prompt 變體，去重併列；失敗不擋前面已得）
             var suggestions = [clean]
             let wantTotal = min(3, max(1, YabomishPrefs.afmCandidateCount))
@@ -193,16 +214,18 @@ extension YabomishInputController {
                 guard gen == Self._afmGen, Self.activeSession === self, engine.composing.isEmpty,
                       afmModeAllowed, engPrefix.isEmpty else { return }  // 過期/已組字/已切 session：不燒模型、不寫快取
                 let suffix: String
-                if englishTail {
+                if english {
                     suffix = variant == 2 ? "\n(another way of saying it)" : "\n(yet another phrasing, shorter)"
                 } else {
                     suffix = variant == 2 ? "\n（換個說法）" : "\n（再換一種說法，簡短一點）"
                 }
                 if let respN = try? await session.respond(
-                    to: context + suffix,
+                    to: AFMLanguage.modelInput(context + suffix, english: english, nextSentence: nextMode),
                     options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens)) {
-                    let cleanN = Self.capAFMContinuation(respN.content.trimmingCharacters(in: .whitespacesAndNewlines), english: englishTail)
-                    if !cleanN.isEmpty, !Self.isAFMMetaResponse(cleanN), !suggestions.contains(cleanN) { suggestions.append(cleanN) }
+                    let cleanN = Self.capAFMContinuation(respN.content.trimmingCharacters(in: .whitespacesAndNewlines), english: english)
+                    if !cleanN.isEmpty, !Self.isAFMMetaResponse(cleanN),
+                       AFMLanguage.responseMatchesLanguage(cleanN, english: english),
+                       !suggestions.contains(cleanN) { suggestions.append(cleanN) }
                 }
                 variant += 1
             }
@@ -215,6 +238,7 @@ extension YabomishInputController {
             afmLastSuggestion = clean
             afmLastContext = context
             afmLastTime = Date()
+            afmLastEnglish = english
             afmGhostVisible = true
             scheduleAFMGhostDismiss()
             engineDidSuggest(suggestions)
@@ -235,6 +259,7 @@ extension YabomishInputController {
               afmModeAllowed, engPrefix.isEmpty, !IsSecureEventInputEnabled(),
               engine.composing.isEmpty,
               !afmLastContext.isEmpty, engine.afmContextText == afmLastContext,
+              afmLastEnglish == AFMLanguage.targetEnglish(inputModeEnglish: engine.isEnglishMode, context: afmLastContext),
               let cached = afmLastSuggestion, !cached.isEmpty,
               Date().timeIntervalSince(afmLastTime) < 30 else { return }
         afmGhostVisible = true

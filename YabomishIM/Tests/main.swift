@@ -1496,8 +1496,27 @@ testFourLetterPresetDispatchesThroughEngine()
 testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
+testAFMLanguage()
 testWikiWordNgramLiveBin()
 testEnglishTrieBundledWordList()
+
+func testAFMLanguage() {
+    // 英文模式語言跟隨模式：即使前文仍是中文，也不回落中文指令／中文回覆。
+    check(AFMLanguage.targetEnglish(inputModeEnglish: true, context: "你好"), "英文模式+中文語境→英文")
+    check(!AFMLanguage.targetEnglish(inputModeEnglish: false, context: "你好"), "中文模式+中文語境→中文")
+    check(AFMLanguage.targetEnglish(inputModeEnglish: false, context: "你好 hello"), "中文模式+英文尾巴→英文")
+    check(AFMLanguage.targetEnglish(inputModeEnglish: false, context: "hello？"), "標點尾不影響最後字母判定")
+    check(!AFMLanguage.targetEnglish(inputModeEnglish: false, context: "123。"), "無字母回落中文")
+    check(AFMLanguage.modelInput("你好", english: true, nextSentence: true).contains("Next sentence in English:"),
+          "英文模式模型輸入使用英文框架")
+    check(AFMLanguage.modelInput("你好", english: false, nextSentence: true) == "你好",
+          "中文模式維持原語境輸入")
+    check(AFMLanguage.responseMatchesLanguage("Hello world", english: true), "純英文回覆通過")
+    check(!AFMLanguage.responseMatchesLanguage("是否涉及聯想？", english: true), "英文模式擋中文回覆")
+    check(!AFMLanguage.responseMatchesLanguage("Hello 世界", english: true), "英文模式擋中英混雜")
+    check(AFMLanguage.responseMatchesLanguage("考慮替代方案", english: false), "中文模式允許中文回覆")
+    check(!AFMLanguage.responseMatchesLanguage("123", english: true), "英文模式回覆需有字母")
+}
 
 func testGlobalEnglishModeRecordsAndReads() {
     // issue #31:recordEnglishMode 同寫 per-app 表+全域鍵(最後切換者贏);

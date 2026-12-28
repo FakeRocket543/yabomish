@@ -282,7 +282,11 @@ extension YabomishInputController {
     func toggleEnglishModeAndIcon() {
         if !engine.composing.isEmpty { engine.handleEscape() }
         resetEnglishSuggest(client: engineClient ?? client())
+        let wasEnglish = engine.isEnglishMode
         engine.toggleEnglishMode()
+        if engine.isEnglishMode != wasEnglish {
+            handleInputModeChangedForAFM()
+        }
         if let client = engineClient ?? client() {
             applyInputModeIcon(client: client)
             if let bid = client.bundleIdentifier() {
