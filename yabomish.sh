@@ -476,18 +476,18 @@ EOF
     # 但不能 killall:dev/nano 實例進程名相同。stable 的特徵是「無 -prefsSuite 參數」,
     # 逐 pid 過濾後精準殺,TERM->死亡確認->逾時 -9(凍結殭屍不吃 TERM)。
     local spid
-    for spid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+    for spid in $(pgrep -x YabomishPrefs 2>/dev/null); do
         ps -p "$spid" -o command= 2>/dev/null | grep -q "prefsSuite" || kill "$spid" 2>/dev/null
     done
     for _k in 1 2 3 4 5 6 7 8 9 10; do
         local alive=0 apid
-        for apid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+        for apid in $(pgrep -x YabomishPrefs 2>/dev/null); do
             ps -p "$apid" -o command= 2>/dev/null | grep -q "prefsSuite" || alive=1
         done
         [ "$alive" = "0" ] && break
         sleep 0.1
     done
-    for spid in $(pgrep -f "YabomishPrefs" 2>/dev/null); do
+    for spid in $(pgrep -x YabomishPrefs 2>/dev/null); do
         ps -p "$spid" -o command= 2>/dev/null | grep -q "prefsSuite" || kill -9 "$spid" 2>/dev/null
     done
     # 原子式換裝（同 install_im）：先裝 .new、再換下 .old——中途失敗不會弄丟現有版本

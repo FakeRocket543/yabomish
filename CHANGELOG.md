@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 修正
+
+- **DMG 安裝器補回炸蝦圖示**：stable 安裝器 app 先前未設 `CFBundleIconFile`、Resources 也沒有 icns，Finder/DMG 視窗只剩白版佔位圖示；改帶入彩色炸蝦 `icon.icns`（nano 維持描線版 `icon_nano.icns`）
+- **DMG 安裝器不再誤報「已取消安裝」**：`root_install.sh` 殺 stable prefs 用 `pgrep -f "YabomishPrefs"`，連 `osascript` 的 `do shell script` 命令列（內含 `YabomishPrefs.app` 路徑）一起命中並送 SIGTERM；root_install 已完成複製，但 osascript 非零退出使安裝器走取消分支，跳過後續部署與開啟輸入方式。改用 `pgrep -x YabomishPrefs` 只比對 prefs 行程名（再以 `-prefsSuite` 過濾 dev/nano）；`yabomish.sh` 同步修正
+
 ## [0.5.5-beta.1] - 2026-12-24
 
 :::note Beta 說明
