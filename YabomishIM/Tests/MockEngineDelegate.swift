@@ -7,6 +7,7 @@ class MockEngineDelegate: InputEngineDelegate {
     var commitPairs: [(String, String)] = []
     var clearCount = 0
     var toasts: [String] = []
+    var modeHints: [String] = []
     var deleteBackCount = 0
     var suggestions: [[String]] = []
     var pastedTexts: [String] = []
@@ -19,6 +20,10 @@ class MockEngineDelegate: InputEngineDelegate {
     func engineDidCommitPair(_ left: String, _ right: String) { commitPairs.append((left, right)) }
     func engineDidClearComposing() { clearCount += 1 }
     func engineDidShowToast(_ text: String) { toasts.append(text) }
+    func engineDidShowModeHint(_ text: String) {
+        modeHints.append(text)
+        engineDidShowToast(text)
+    }
     func engineDidShowCodeHint(_ text: String, duration: Double) { codeHints.append(text) }
     func engineDidDeleteBack() { deleteBackCount += 1 }
     func engineDidSuggest(_ suggestions: [String]) { self.suggestions.append(suggestions) }
@@ -28,7 +33,7 @@ class MockEngineDelegate: InputEngineDelegate {
 
     func reset() {
         composingUpdates = []; candidateUpdates = []; commits = []
-        commitPairs = []; clearCount = 0; toasts = []; deleteBackCount = 0; suggestions = []
+        commitPairs = []; clearCount = 0; toasts = []; modeHints = []; deleteBackCount = 0; suggestions = []
         llmPrompts = []
     }
 }

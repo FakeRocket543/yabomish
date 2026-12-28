@@ -148,6 +148,10 @@ class YabomishInputController: IMKInputController {
         Self.freqTracker.suppressRecording = secure
         if secure {
             if !YabomishPrefs.allowSecureInput {
+                // 安全輸入攔截期間仍追蹤 Caps Lock 狀態，離開密碼欄後第一次大小寫提示不會被當成重複。
+                if event.type == .flagsChanged && event.keyCode == 57 {
+                    newEngineLastCapsLockOn = event.modifierFlags.contains(.capsLock)
+                }
                 if !engine.composing.isEmpty { engine.handleEscape() }
                 panel.hide()
                 if !Self.didNotifySecureInput {
@@ -302,6 +306,19 @@ class YabomishInputController: IMKInputController {
         ), duration: 0.6, slot: .mode)
     }
 
+    /// 模式提示 HUD 的統一閘門（中英切換、特殊模式進出、英文 Caps Lock 大小寫、切入輸入法）。
+    /// 受「模式提示」開關（`showActivateToast`）控制；指令回饋／錯誤訊息走 `engineDidShowToast` 不受此閘門影響。
+    func showModeHint(_ text: String) {
+        guard !isDeactivating, YabomishPrefs.showActivateToast else { return }
+        showModeToast(text)
+    }
+
+    /// 以系統 Caps Lock 狀態校準大小寫提示快取；IOHID 不可用時清 nil（下一個事件仍會提示）。
+    /// 避免在其他 app 翻轉 Caps Lock 後回來時，舊快取讓第一次轉換被誤判成重複事件。
+    func syncCapsLockCaseState() {
+        newEngineLastCapsLockOn = CapsLockControl.available ? CapsLockControl.isLocked() : nil
+    }
+
     func showCodeHintToast(_ text: String, duration: Double = 1.2) {
         showToast(text, style: ToastStyle(
             font: .systemFont(ofSize: 14, weight: .regular),
@@ -443,6 +460,7 @@ class YabomishInputController: IMKInputController {
                 client?.overrideKeyboard(withKeyboardNamed: targetLayout)
             }
         }
+        syncCapsLockCaseState()
         if Self.cinTable.isEmpty && !CINImportCoordinator.hasPromptedImport {
             CINImportCoordinator.hasPromptedImport = true
             #if MINIMAL
@@ -496,8 +514,8 @@ class YabomishInputController: IMKInputController {
             engine.switchToMode(mode)
         }
         #endif
-        if fromOtherIM && YabomishPrefs.showActivateToast {
-            showModeToast(engine.currentModeLabel)
+        if fromOtherIM {
+            showModeHint(engine.currentModeLabel)
         }
         if CINImportCoordinator.showFirstUseTip {
             CINImportCoordinator.showFirstUseTip = false
@@ -562,6 +580,7 @@ class YabomishInputController: IMKInputController {
                     }
                 }
             }
+            syncCapsLockCaseState()
         }
         super.setValue(value, forTag: tag, client: sender)
     }
@@ -980,7 +999,21 @@ extension YabomishInputController {
             } else {
                 toggleEnglishModeAndIcon()
             }
+            // forceOff 的狀態不會再走下面非切換鍵路徑；這裡校準，避免之後改回 shift/none 時快取殘留 ON。
+            syncCapsLockCaseState()
             return true
+        }
+        // 英文模式、Caps Lock 作為 uppercase 時：狀態變化顯示 abc／ABC。
+        // Shift 暫時大寫與 capsLockToggles 的中英切換不提示；不消費事件。
+        if event.keyCode == 57 {
+            let capsOn = event.modifierFlags.contains(.capsLock)
+            let previous = newEngineLastCapsLockOn
+            newEngineLastCapsLockOn = capsOn
+            if EnglishCaseHint.shouldEmit(previousCapsLockOn: previous, capsLockOn: capsOn,
+                                          isEnglishMode: engine.isEnglishMode,
+                                          capsLockToggles: capsLockToggles) {
+                showModeHint(EnglishCaseHint.label(capsLockOn: capsOn))
+            }
         }
         let shiftDown = event.modifierFlags.contains(.shift)
         guard shiftToggles else { return false }
@@ -1116,13 +1149,15 @@ extension YabomishInputController: InputEngineDelegate {
 
     func engineDidUpdateComposing(_ text: String) {
         guard let client = engineClient else { return }
+        // 組字字碼大小寫只套用在顯示（engine.composing 維持原樣查表）；英文組字不經此路徑。
+        let display = ComposingCodeDisplay.display(text, pref: YabomishPrefs.composingCodeCase)
         let attrs: [NSAttributedString.Key: Any] = [
             .underlineStyle: NSUnderlineStyle.single.rawValue,
             .foregroundColor: NSColor.textColor
         ]
-        let marked = NSAttributedString(string: text, attributes: attrs)
+        let marked = NSAttributedString(string: display, attributes: attrs)
         // IMK offset 以 UTF-16 code unit 計算，非 text.count（Character 數）
-        client.setMarkedText(marked, selectionRange: NSRange(location: text.utf16.count, length: 0),
+        client.setMarkedText(marked, selectionRange: NSRange(location: display.utf16.count, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
     }
 
@@ -1181,9 +1216,14 @@ extension YabomishInputController: InputEngineDelegate {
         panel.repositionFixedNow()
     }
 
+    func engineDidShowModeHint(_ text: String) {
+        // 模式切換／特殊模式進出：受「模式提示」總開關控制（與切入提示、Caps 大小寫共用）。
+        showModeHint(text)
+    }
+
     func engineDidShowToast(_ text: String) {
         // 收編期間（deactivateServer）退出模式流程會觸發 toast，此時焦點已
-        // 不在原 client，靜音避免彈到別的 app 畫面上。
+        // 不在原 client，靜音避免彈到別的 app 畫面上。指令回饋不受模式提示開關影響。
         guard !isDeactivating else { return }
         showModeToast(text)
     }

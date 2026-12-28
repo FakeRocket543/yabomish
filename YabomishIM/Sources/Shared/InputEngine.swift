@@ -9,6 +9,9 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidCommitPair(_ left: String, _ right: String)
     func engineDidClearComposing()
     func engineDidShowToast(_ text: String)
+    /// 模式切換／進出特殊模式的 HUD 提示；平台端可另行以「顯示模式提示」開關 gating。
+    /// 預設轉呼叫 engineDidShowToast，保持既有平台與測試相容。
+    func engineDidShowModeHint(_ text: String)
     func engineDidShowCodeHint(_ text: String, duration: Double)
     func engineDidDeleteBack()
     func engineDidSuggest(_ suggestions: [String])
@@ -35,6 +38,7 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidOpenPrefs()
 }
 extension InputEngineDelegate {
+    func engineDidShowModeHint(_ text: String) { engineDidShowToast(text) }
     func engineDidAFMSuggest(context: String) {}
     func engineDidAFMSetStyle(_ text: String) {}
     func engineDidRequestLLM(_ prompt: String) {}
@@ -375,7 +379,7 @@ final class InputEngine {
         _isSameSoundMode = false
         _currentCandidates = []; _notifyCandidates()
         _resetComposing()
-        if wasSpecial { delegate?.engineDidShowToast(_currentModeLabel) }
+        if wasSpecial { delegate?.engineDidShowModeHint(_currentModeLabel) }
     } }
 
     func handleWildcard() { sync {
@@ -422,7 +426,7 @@ final class InputEngine {
             _sameSoundBase = ""; _composing = ""; _currentCandidates = []
             if prefs.homophoneAutoExit {
                 _isSameSoundMode = false
-                delegate?.engineDidShowToast(_currentModeLabel)
+                delegate?.engineDidShowModeHint(_currentModeLabel)
             }
             DebugLog.log("YabomishKB: sameSound after select isSameSound=\(_isSameSoundMode)")
             delegate?.engineDidClearComposing(); _notifyCandidates()
@@ -456,7 +460,7 @@ final class InputEngine {
         _isEnglishMode.toggle()
         if !_isEnglishMode { /* switching back to Chinese */ }
         _resetComposing()
-        delegate?.engineDidShowToast(_currentModeLabel)
+        delegate?.engineDidShowModeHint(_currentModeLabel)
     } }
 
     /// 設定英文模式（idempotent）。`setValue(_:forTag:)` 收到 menu bar
@@ -465,7 +469,7 @@ final class InputEngine {
         guard _isEnglishMode != on else { return }
         _isEnglishMode = on
         _resetComposing()
-        delegate?.engineDidShowToast(_currentModeLabel)
+        delegate?.engineDidShowModeHint(_currentModeLabel)
     } }
 
     func exitZhuyinMode() { sync {
@@ -476,7 +480,7 @@ final class InputEngine {
         guard _isZhuyinMode else { return }
         _isZhuyinMode = false
         _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates()
-        delegate?.engineDidShowToast(_currentModeLabel)
+        delegate?.engineDidShowModeHint(_currentModeLabel)
     }
 
     // MARK: - Pinyin lookup
@@ -524,7 +528,7 @@ final class InputEngine {
             _isPinyinMode = false; _pinyinBuffer = ""
             _currentCandidates = []; _notifyCandidates()
             delegate?.engineDidClearComposing()
-            delegate?.engineDidShowToast(_currentModeLabel)
+            delegate?.engineDidShowModeHint(_currentModeLabel)
         }
     } }
 
@@ -790,7 +794,7 @@ final class InputEngine {
                 _isSameSoundMode = false; _sameSoundBase = ""
                 _isPinyinMode = false; _pinyinBuffer = ""
             }
-            delegate?.engineDidShowToast(_isZhuyinMode ? "注" : _currentModeLabel)
+            delegate?.engineDidShowModeHint(_isZhuyinMode ? "注" : _currentModeLabel)
             if !_isZhuyinMode { _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates() }
             return
         }
@@ -815,12 +819,12 @@ final class InputEngine {
                 _isZhuyinMode = false; _clearZhuyinSlots()
                 _isSameSoundMode = false; _sameSoundBase = ""
                 _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidShowToast(cmd == "pys" ? "拼簡" : "拼繁")
+                delegate?.engineDidShowModeHint(cmd == "pys" ? "拼簡" : "拼繁")
             } else {
                 _isPinyinMode = false; _pinyinBuffer = ""
                 _currentCandidates = []; _notifyCandidates()
                 delegate?.engineDidClearComposing()
-                delegate?.engineDidShowToast(_currentModeLabel)
+                delegate?.engineDidShowModeHint(_currentModeLabel)
             }
             return
         }
@@ -834,12 +838,12 @@ final class InputEngine {
                 _isPinyinMode = false; _pinyinBuffer = ""
                 _sameSoundBase = ""; _composing = ""
                 delegate?.engineDidClearComposing()
-                delegate?.engineDidShowToast("同音字模式：打碼送字後列同音字")
+                delegate?.engineDidShowModeHint("同音字模式：打碼送字後列同音字")
             } else {
                 _sameSoundBase = ""; _composing = ""
                 delegate?.engineDidClearComposing()
                 _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidShowToast(_currentModeLabel)
+                delegate?.engineDidShowModeHint(_currentModeLabel)
             }
             return
         }
@@ -856,7 +860,7 @@ final class InputEngine {
             _isPinMode = false; _pinCode = ""; _pinPicked = []
             _currentCandidates = []; _notifyCandidates()
             _inputMode = mode
-            delegate?.engineDidShowToast(_modeLabel(for: mode))
+            delegate?.engineDidShowModeHint(_modeLabel(for: mode))
             return
         }
         #endif
@@ -908,7 +912,7 @@ final class InputEngine {
         if name == "zh" {
             if !_isZhuyinMode { _isZhuyinMode = true; _clearZhuyinSlots() }
             _isSameSoundMode = false; _sameSoundBase = ""; _composing = ""
-            delegate?.engineDidShowToast("注")
+            delegate?.engineDidShowModeHint("注")
             return "注"
         }
         if name == "to" {
@@ -917,7 +921,7 @@ final class InputEngine {
                 delegate?.engineDidClearComposing()
             }
             if _isZhuyinMode { _exitZhuyinModeImpl() }
-            delegate?.engineDidShowToast("同音字模式")
+            delegate?.engineDidShowModeHint("同音字模式")
             return "同"
         }
         // Regular input mode
@@ -926,7 +930,7 @@ final class InputEngine {
         if let mode = modeMap[name] {
             _inputMode = mode
             let label = _modeLabel(for: mode)
-            delegate?.engineDidShowToast(label)
+            delegate?.engineDidShowModeHint(label)
             return label
         }
         return ""
@@ -1093,7 +1097,7 @@ final class InputEngine {
             _sameSoundBase = ""; _composing = ""
             if prefs.homophoneAutoExit {
                 _isSameSoundMode = false
-                delegate?.engineDidShowToast(_currentModeLabel)
+                delegate?.engineDidShowModeHint(_currentModeLabel)
             }
             DebugLog.log("YabomishKB: commitText sameSound after isSameSound=\(_isSameSoundMode) autoExit=\(prefs.homophoneAutoExit)")
             delegate?.engineDidClearComposing()

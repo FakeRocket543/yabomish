@@ -273,16 +273,18 @@ features:
 
   candidate-panel:
     name: 選字窗
-    compile_unit: [CandidatePanel.swift]
+    compile_unit: [CandidatePanel.swift, Shared/ComposingCodeDisplay.swift]
     stable: in
     nano: in
     guard: none
-    prefs_keys: [panelPosition, fixedAlignment, fixedAlpha, fixedYOffset, fixedAvoidance, fixedAvoidanceGap, fontSize, fixedFontSize, showActivateToast, englishStyleLinked, engTextColor, engFontName, engPanelAlpha]
+    prefs_keys: [panelPosition, fixedAlignment, fixedAlpha, fixedYOffset, fixedAvoidance, fixedAvoidanceGap, fontSize, fixedFontSize, composingCodeCase, showActivateToast, englishStyleLinked, engTextColor, engFontName, engPanelAlpha]
     notes: >
       OQ-4 解答:fontSize=游標模式(CandidatePanel.swift:557)、
       fixedFontSize=固定模式(:700,模式標籤 :774 取 0.65 倍)。
       2026-12-16 修復:右鍵字體選單寫對應模式鍵(isFixedMode 分派
       fixedFontSize/fontSize)並即時重建,兩模式各自記憶(f2b1cfd)。
+      composingCodeCase（issue #49）僅改中文組字顯示（marked text＋固定窗
+      [abc] 前綴；ComposingCodeDisplay），engine.composing 與英文 engPrefix 不動。
 
   secure-input:
     name: 密碼場域允許輸入
@@ -301,12 +303,17 @@ features:
     notes: nano 僅系統嗶聲
 
   activate-toast:
-    name: 啟用提示 toast
-    compile_unit: [controller toast]
+    name: 模式提示／切入提示 toast
+    compile_unit: [YabomishInputController.swift, Shared/EnglishCaseHint.swift]
     stable: in
     nano: in
     guard: none
     prefs_keys: [showActivateToast]
+    notes: >
+      showActivateToast 同時 gating 切入提示、InputEngine 模式切換（engineDidShowModeHint）、
+      特殊模式進出與英文 Caps Lock 大小寫提示（abc／ABC；僅 englishToggleKey=shift/none
+      且英文模式、狀態變化時，Caps 當切換鍵時不顯示）。指令回饋／錯誤訊息走
+      engineDidShowToast 不受此開關影響。
 
   # ── 系統與自訂層 ─────────────────────────────────
   text-replace:

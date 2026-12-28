@@ -142,6 +142,29 @@ struct CandidateTab: View {
                 }
             }
 
+            SettingsSection(title: "組字顯示",
+                            footnote: "只改變中文組字字碼的顯示：游標模式的底線組字與固定窗的 [abc] 前綴；不影響實際輸入、選字、查表、字頻學習或英文大小寫。") {
+                SegmentedRow("字碼大小寫", selection: $store.composingCodeCase,
+                             options: [("lower", "小寫 abc"), ("upper", "大寫 ABC")])
+                InsetDivider()
+                HStack(spacing: 8) {
+                    Text("預覽").font(Typo.body)
+                    Spacer()
+                    Text(store.composingCodeCase == "upper" ? "ABC" : "abc")
+                        .font(.system(size: 15, design: .monospaced))
+                        .underline()
+                        .foregroundStyle(.secondary)
+                    Text("／").foregroundStyle(.secondary)
+                    Text(store.composingCodeCase == "upper" ? "[ABC]" : "[abc]")
+                        .font(.system(size: 15, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("組字字碼預覽")
+                .accessibilityValue(store.composingCodeCase == "upper" ? "大寫 ABC" : "小寫 abc")
+            }
+
             SettingsSection(title: "固定窗背景",
                             disabledReason: store.panelPosition == "cursor" ? "需選擇固定位置" : nil) {
                 VStack(spacing: 10) {
@@ -291,6 +314,9 @@ struct CandidateTab: View {
         ZStack {
             CheckerPreview()
             HStack(spacing: 12) {
+                Text(store.composingCodeCase == "upper" ? "[ABC]" : "[abc]")
+                    .font(.system(size: store.fixedFontSize, design: .monospaced))
+                    .foregroundStyle(.secondary)
                 CandidatePreviewCell(text: "1蝦", selected: true,
                     fontSize: store.fixedFontSize, highContrast: store.highContrast,
                     fontStyle: store.toastFontStyle,

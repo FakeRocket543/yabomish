@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// 模式提示（中央 HUD）：切入提示開關＋字級／透明度。
+/// 模式提示（中央 HUD）：模式提示總開關（含 Caps 大小寫與切入提示）＋字級／透明度。
 /// 字體／字色／描邊已移到「候選窗」頁——與候選字共用同一組偏好。
 struct ToastTab: View {
     @Bindable var store: PrefsStore
 
     var body: some View {
         SettingsPage {
-            SettingsSection(title: "切入提示",
-                            footnote: "切換中／英模式或切入輸入法時，螢幕中央短暫顯示大字提示。") {
+            SettingsSection(title: "模式提示",
+                            footnote: "切換中／英模式、進出特殊模式或切入輸入法時，螢幕中央短暫顯示大字提示；英文模式按 Caps Lock 切換大小寫時顯示 abc／ABC（Caps Lock 被設為中英切換鍵時不顯示）。指令回饋與錯誤訊息不受此開關影響。") {
                 ToggleRow(label: "顯示模式提示", icon: "bell.badge",
-                          desc: "切換時中央顯示「中／A」",
+                          desc: "模式切換顯示「中／A」；英文 Caps Lock 大小寫顯示 abc／ABC",
                           on: $store.showActivateToast)
             }
 

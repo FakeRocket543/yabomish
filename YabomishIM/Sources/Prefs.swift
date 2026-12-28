@@ -50,6 +50,7 @@ struct YabomishPrefs {
         var fontSize: CGFloat = 16.0
         var fixedFontSize: CGFloat = 18.0
         var showCodeHint = false
+        var composingCodeCase = "lower"   // lower=abc（預設）／upper=ABC（僅顯示）
         var toastFontSize: CGFloat = 36.0
         var toastOpacity: CGFloat = 1.0
         var toastFontStyle = "system"     // system / rounded / serif / heiti
@@ -144,6 +145,8 @@ struct YabomishPrefs {
         s.fontSize = CGFloat(defaults.object(forKey: "fontSize") as? Double ?? 16.0)
         s.fixedFontSize = CGFloat(defaults.object(forKey: "fixedFontSize") as? Double ?? 18.0)
         s.showCodeHint = defaults.object(forKey: "showCodeHint") as? Bool ?? false
+        s.composingCodeCase = defaults.string(forKey: "composingCodeCase") ?? "lower"
+        if s.composingCodeCase != "upper" { s.composingCodeCase = "lower" }
         s.toastFontSize = CGFloat(defaults.object(forKey: "toastFontSize") as? Double ?? 36.0)
         s.toastOpacity = CGFloat(defaults.object(forKey: "toastOpacity") as? Double ?? 1.0)
         s.toastFontStyle = defaults.string(forKey: "toastFontStyle") ?? "system"
@@ -586,6 +589,18 @@ struct YabomishPrefs {
         set { defaults.set(newValue, forKey: "toastStrokeWidth"); refreshSnapshot() }
     }
 
+    /// 中文組字字碼顯示大小寫："lower"（預設 abc）／"upper"（ABC）；只影響顯示，不改查表。
+    static var composingCodeCase: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.composingCodeCase
+        }
+        set {
+            defaults.set(ComposingCodeDisplay.normalizedPref(newValue), forKey: "composingCodeCase")
+            refreshSnapshot()
+        }
+    }
+
     /// 切換進 Yabomish 時顯示模式 toast
     static var showActivateToast: Bool {
         get {
@@ -677,7 +692,7 @@ struct YabomishPrefs {
                 "emojiSuggest", "emojiFirst", "suggestPreselect", "corpusVariant", "shiftDigitOutput",
                 "englishToggleKey", "inputModePolicy", "allowSecureInput", "englishSuggest", "englishNextWord", "englishPanelMode", "visualEffects",
                 "punctuationPairing", "debugMode", "highContrast", "syncFolder", "currentContext",
-                "domainOrder", "suggestLayerOrder", "outputSimplified"
+                "domainOrder", "suggestLayerOrder", "outputSimplified", "composingCodeCase"
             ]
             for key in knownKeys {
                 if defaults.object(forKey: key) == nil, let value = _standard.object(forKey: key) {

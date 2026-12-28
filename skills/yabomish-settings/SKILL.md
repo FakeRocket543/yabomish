@@ -5,8 +5,7 @@ description: Help configure or troubleshoot the Yabomish macOS input method (嘸
 
 # Yabomish 設定協助
 
-適用版本：**≥ 0.5.5-beta.1**。更舊的安裝沒有 `englishNextWord` / `englishPanelMode` /
-`inputModePolicy=global` 這些鍵——先確認使用者版本再套表。
+適用版本：**≥ 0.5.5-beta.3**。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）這些鍵——先確認使用者版本再套表。
 
 ## 三件事先搞清楚，否則改了一定沒效
 
@@ -55,7 +54,7 @@ killall YabomishIM  # 系統會在下一次切換輸入法時重新啟動
 ### 3. 鍵表別手寫，查生成的參考
 
 `docs/settings-reference.md` 是從 `Prefs.swift` 的 `loadSnapshot()` 與
-`PrefsStore.swift` 的 `forKey:` 字面值生成的（77 鍵，含型別與預設值）。
+`PrefsStore.swift` 的 `forKey:` 字面值生成的（78 鍵，含型別與預設值）。
 改了 prefs 就重跑：
 
 ```bash
@@ -81,8 +80,10 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「中文詞級聯想沒出現」 | `wordCorpus` | `wiki`（預設）/ `news` / `moedict` |
 | 「AFM 建議停留太久」 | `afmDisplayTimeout` | `6.0`（0 = 不清除） |
 | 「切英文的鍵改 caps lock」 | `englishToggleKey` | `capslock` / `both` / `none` |
+| 「中文組字字碼想顯示大寫」 | `composingCodeCase` | `upper` / `lower`（預設；僅顯示，不改查表） |
+| 「關掉模式切換／Caps 大小寫提示」 | `showActivateToast` | `false`（統一模式 HUD 閘門；指令回饋／錯誤／拆碼／密碼欄位／首次提示／語料下載／LLM 結果不受影響） |
 
-完整 77 鍵見 `docs/settings-reference.md`。
+完整 78 鍵見 `docs/settings-reference.md`。
 
 ## 排障速查
 

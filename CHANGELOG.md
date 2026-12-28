@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+## [0.5.5-beta.3] - 2026-12-28
+
+:::note Beta 說明
+回應 issue #49（中文組字字碼顯示風格）並補上英文 Caps Lock 大小寫 HUD；同時把設定程式的「顯示模式提示」收斂為所有模式 HUD 的統一閘門。beta.3 候選 DMG 已在本機安裝並經使用者驗收；正式 DMG 以 Developer ID 簽章、Apple 公證並 staple 後以 pre-release 發佈。
+:::
+
+### 新增
+
+- **中文組字字碼大小寫選項（issue #49）**：設定 → 候選窗 → 組字顯示新增「字碼大小寫」小寫 abc（預設）／大寫 ABC 與即時預覽（`abc ／ [abc]` ↔ `ABC ／ [ABC]`）。僅改變中文組字顯示：游標模式底線 marked text 與固定窗 `[abc]` 前綴同步套用；`engine.composing` 維持原樣查表，`,,` 指令、`PIN:`、注音與同音字括號不改，英文組字／英文聯想 `engPrefix` 保留實際大小寫
+- **英文模式 Caps Lock 大小寫 HUD**：英文模式且 Caps Lock 真正控制大寫（`englishToggleKey` 為 `shift` 或 `none`）時，Caps Lock 狀態變化在中央顯示 `ABC`（開）／`abc`（關）；Shift 暫時大寫與 Caps Lock 設為中英切換鍵（`capslock`／`both`）時不顯示。`EnglishCaseHint` 純判定＋狀態去重；Caps 快取於 activation／`setValue`／英文 toggle／`forceOff()`／安全輸入期間校準
+- **模式提示開關統一（設定程式邏輯）**：`showActivateToast`（設定程式「模式提示 → 顯示模式提示」）現在統一控制：中英切換、`InputEngine` 特殊模式進出（速打／慢打／注音查碼／拼音查碼／同音字 `,,TO` 等）、英文 Caps Lock `ABC`／`abc`、從其他輸入法切入 Yabomish 的 HUD。新增 `InputEngineDelegate.engineDidShowModeHint` 分流模式提示與指令回饋；`engineDidShowToast`／`showCodeHintToast` 維持指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果不受此開關影響
+- **設定程式 UI 與同步邏輯**：候選窗頁新增「組字顯示」區段（segmented＋inline 預覽）；模式提示頁文案、設定搜尋索引同步；`composingCodeCase`／`showActivateToast` 寫入共用 UserDefaults suite 後由 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 重讀快照即時生效（`defaults write` 不發通知，仍需重啟 IM 或補發通知）
+
+### 修正
+
+- `,,TO` 進入同音字模式等特殊模式提示改走 `engineDidShowModeHint`，受模式提示總開關控制
+- `englishToggleKey=capslock` 觸發 `forceOff()` 後重新校準 Caps 快取，改回 `shift`／`none` 時首次 `ABC` 不會被誤判重複；安全輸入提前 return 時仍更新快取
+- `docs/settings-reference.md` 生成器對 `composingCodeCase` 正規化的預設值解析與候選窗設定頁縮排修正
+
+### 工程
+
+- Headless 回歸 `./yabomish.sh test` **472 passed, 0 failed**；Controller 功能 e2e（E16/E17）**23 passed, 0 failed**；CandidatePanel GUI e2e **35 passed, 0 failed**；min／full 編譯、網站 `npm run build`、`gen_prefs_table.py --check`（78 鍵）、`check-variant-matrix.rb`（34 rows）、`git diff --check` 全數通過
+- 本機實際安裝 beta.3 DMG 並以安裝後輸入法打 `ab` 驗證：小寫組字顯示 `ab`、大寫顯示 `AB`；使用者驗收 OK。DMG 已於公證／staple 後發佈 pre-release；語料 zip 內容與 beta.2 相同，更新 `corpus_manifest.json` 至 `v0.5.5-beta.3`
+- 更新 README、docs/usage、網站第 3／4／8 章、App 內說明 `help.md`、`skills/yabomish-settings`、`docs/settings-reference.md`（78 鍵）、variant matrix 與設定關聯文件；完整自審報告見 `docs/audits/20261228-composing-case-caps-hud.md`
+
 ## [0.5.5-beta.2] - 2026-12-28
 
 :::note Beta 說明

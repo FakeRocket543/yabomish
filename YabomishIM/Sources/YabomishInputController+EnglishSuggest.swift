@@ -255,6 +255,13 @@ extension YabomishInputController {
         set { objc_setAssociatedObject(self, &Self._shiftUsedKey, NSNumber(value: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
     }
 
+    private static var _capsLockKey = 0
+    /// 最後一次 Caps Lock flagsChanged 的狀態（nil＝尚未收到）；用於去重與判斷狀態變化。
+    var newEngineLastCapsLockOn: Bool? {
+        get { (objc_getAssociatedObject(self, &Self._capsLockKey) as? NSNumber)?.boolValue }
+        set { objc_setAssociatedObject(self, &Self._capsLockKey, newValue.map { NSNumber(value: $0) }, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
+    }
+
     /// 中英切換鍵（issue #18）：englishToggleKey ∈ {shift, capslock, both, none}。
     /// capslock/both → Caps Lock 變專用切換鍵，.capsLock flag 不再有「大寫」語意，
     /// 系統 caps 狀態/LED 是否翻轉皆不影響打字行為（由呼叫端遮罩）。
@@ -287,6 +294,7 @@ extension YabomishInputController {
         if engine.isEnglishMode != wasEnglish {
             handleInputModeChangedForAFM()
         }
+        syncCapsLockCaseState()
         if let client = engineClient ?? client() {
             applyInputModeIcon(client: client)
             if let bid = client.bundleIdentifier() {

@@ -34,6 +34,8 @@ PLUMBING = {
     "aiSetupDone": "AI 精靈是否完成過（設定程式本地，IM 不讀）",
     "domainOrder": "專業詞庫排序（陣列）",
     "suggestLayerOrder": "聯想層完整順序（陣列）",
+    "composingCodeCase": "中文組字字碼顯示大小寫（lower=abc／upper=ABC；僅顯示，不影響查表）",
+    "showActivateToast": "模式提示統一總開關（模式切換／特殊模式進出／Caps Lock abc/ABC／切入提示；指令回饋與錯誤訊息不受影響）",
 }
 
 
@@ -93,7 +95,7 @@ def group_of(key: str) -> str:
         ("suggest", "聯想"), ("arrowNavigate", "聯想"), ("wordCorpus", "聯想"),
         ("charSuggest", "聯想"), ("fuzzyMatch", "聯想"), ("emojiFirst", "聯想"),
         ("english", "英文"), ("eng", "英文"), ("ai", "AI"),
-        ("fixed", "候選窗"), ("panel", "候選窗"), ("cursor", "候選窗"),
+        ("fixed", "候選窗"), ("panel", "候選窗"), ("cursor", "候選窗"), ("composing", "候選窗"),
         ("toast", "提示"), ("showActivate", "提示"), ("showCode", "提示"),
         ("font", "字級"), ("spaceThumb", "Space 拇指提示"),
         ("domain", "詞庫"), ("homophone", "同音字"), ("inputMode", "模式"),

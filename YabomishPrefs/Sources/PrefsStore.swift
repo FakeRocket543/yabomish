@@ -335,6 +335,19 @@ import Foundation
         get { access(keyPath: \.showCodeHint); return ud.object(forKey: "showCodeHint") as? Bool ?? false }
         set { withMutation(keyPath: \.showCodeHint) { ud.set(newValue, forKey: "showCodeHint") }; postChange() }
     }
+    /// 中文組字字碼顯示大小寫："lower"（預設 abc）／"upper"（ABC）；只改顯示
+    var composingCodeCase: String {
+        get {
+            access(keyPath: \.composingCodeCase)
+            return (ud.string(forKey: "composingCodeCase") ?? "lower") == "upper" ? "upper" : "lower"
+        }
+        set {
+            withMutation(keyPath: \.composingCodeCase) {
+                ud.set(newValue == "upper" ? "upper" : "lower", forKey: "composingCodeCase")
+            }
+            postChange()
+        }
+    }
     /// 中英切換鍵："shift"（預設，Shift 快按）/ "capslock" / "both" / "none"（只從選單切）
     var englishToggleKey: String {
         get { access(keyPath: \.englishToggleKey); return ud.string(forKey: "englishToggleKey") ?? "shift" }

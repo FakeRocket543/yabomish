@@ -1497,8 +1497,78 @@ testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
 testAFMLanguage()
+testComposingCodeDisplay()
+testComposingCodeCasePref()
+testEnglishCaseHint()
+testModeHintChannel()
 testWikiWordNgramLiveBin()
 testEnglishTrieBundledWordList()
+
+func testComposingCodeDisplay() {
+    checkEqual(ComposingCodeDisplay.normalizedPref("lower"), "lower", "lower pref preserved")
+    checkEqual(ComposingCodeDisplay.normalizedPref("upper"), "upper", "upper pref preserved")
+    checkEqual(ComposingCodeDisplay.normalizedPref("bogus"), "lower", "invalid pref falls back lower")
+    checkEqual(ComposingCodeDisplay.display("abc", pref: "lower"), "abc", "lower keeps code lowercase")
+    checkEqual(ComposingCodeDisplay.display("abc", pref: "upper"), "ABC", "upper transforms CIN code")
+    checkEqual(ComposingCodeDisplay.display("ab*", pref: "upper"), "AB*", "upper keeps wildcard")
+    checkEqual(ComposingCodeDisplay.display("hao3", pref: "upper"), "HAO3", "upper transforms pinyin tone code")
+    checkEqual(ComposingCodeDisplay.display("", pref: "upper"), "", "empty unchanged")
+    checkEqual(ComposingCodeDisplay.display(",,afm", pref: "upper"), ",,afm", "comma command remains unchanged")
+    checkEqual(ComposingCodeDisplay.display("PIN:abc", pref: "upper"), "PIN:abc", "pin label remains unchanged")
+    checkEqual(ComposingCodeDisplay.display("abc[ㄅ]", pref: "upper"), "abc[ㄅ]", "mixed same-sound text remains unchanged")
+    checkEqual(ComposingCodeDisplay.display("ㄅㄆ", pref: "upper"), "ㄅㄆ", "zhuyin remains unchanged")
+}
+
+func testComposingCodeCasePref() {
+    let prev = YabomishPrefs.defaults.object(forKey: "composingCodeCase")
+    defer {
+        if let prev = prev as? String { YabomishPrefs.composingCodeCase = prev }
+        else { YabomishPrefs.composingCodeCase = "lower" }
+    }
+    YabomishPrefs.composingCodeCase = "upper"
+    checkEqual(YabomishPrefs.composingCodeCase, "upper", "composingCodeCase upper round-trip")
+    YabomishPrefs.composingCodeCase = "invalid"
+    checkEqual(YabomishPrefs.composingCodeCase, "lower", "composingCodeCase invalid falls back lower")
+}
+
+func testEnglishCaseHint() {
+    checkEqual(EnglishCaseHint.label(capsLockOn: true), "ABC", "caps lock on label ABC")
+    checkEqual(EnglishCaseHint.label(capsLockOn: false), "abc", "caps lock off label abc")
+    check(EnglishCaseHint.shouldEmit(previousCapsLockOn: false, capsLockOn: true,
+                                     isEnglishMode: true, capsLockToggles: false),
+          "English caps off->on emits")
+    check(!EnglishCaseHint.shouldEmit(previousCapsLockOn: true, capsLockOn: true,
+                                      isEnglishMode: true, capsLockToggles: false),
+          "duplicate caps state does not emit")
+    check(EnglishCaseHint.shouldEmit(previousCapsLockOn: nil, capsLockOn: true,
+                                     isEnglishMode: true, capsLockToggles: false),
+          "first observed caps event emits")
+    check(!EnglishCaseHint.shouldEmit(previousCapsLockOn: false, capsLockOn: true,
+                                      isEnglishMode: false, capsLockToggles: false),
+          "Chinese mode emits no case hint")
+    check(!EnglishCaseHint.shouldEmit(previousCapsLockOn: false, capsLockOn: true,
+                                      isEnglishMode: true, capsLockToggles: true),
+          "Caps-as-toggle emits no case hint")
+}
+
+func testModeHintChannel() {
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.setEnglishMode(true)
+    checkEqual(mock.modeHints, ["A"], "English mode switch routes to mode-hint channel")
+    engine.setEnglishMode(false)
+    checkEqual(mock.modeHints, ["A", "Yabo"], "Chinese mode switch routes to mode-hint channel")
+    mock.reset()
+    engine.switchToMode("sp")
+    checkEqual(mock.modeHints, ["速"], "switchToMode routes to mode-hint channel")
+    checkEqual(mock.toasts, ["速"], "mock compatibility records mode hint toast too")
+    mock.reset()
+    engine.handleLetter(","); engine.handleLetter(",")
+    engine.handleLetter("t"); engine.handleLetter("o"); engine.handleSpace()
+    checkEqual(mock.modeHints, ["同音字模式：打碼送字後列同音字"],
+               ",,TO entry routes to mode-hint channel")
+}
 
 func testAFMLanguage() {
     // 英文模式語言跟隨模式：即使前文仍是中文，也不回落中文指令／中文回覆。

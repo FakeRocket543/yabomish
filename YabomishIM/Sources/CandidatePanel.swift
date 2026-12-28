@@ -810,7 +810,11 @@ final class CandidatePanel: NSPanel {
         var hitRanges: [FixedHitRange] = []
 
         if !composingText.isEmpty {
-            let prefix = "[\(composingText)]" + sep
+            // 組字字碼大小寫只改中文顯示；英文 engPrefix 保留實際輸入大小寫（englishContentActive）。
+            let displayCode = englishContentActive
+                ? composingText
+                : ComposingCodeDisplay.display(composingText, pref: YabomishPrefs.composingCodeCase)
+            let prefix = "[\(displayCode)]" + sep
             result.append(NSAttributedString(string: prefix, attributes: normalAttrs))
             cursorX += NSAttributedString(string: prefix, attributes: normalAttrs).size().width
         }

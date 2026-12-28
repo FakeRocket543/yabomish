@@ -67,6 +67,14 @@ func newController() -> (YabomishInputController, MockClient) {
     return (c, m)
 }
 
+/// 記錄模式 HUD 文字的 controller：覆寫 showModeToast 而不真的開窗。
+final class RecordingController: YabomishInputController {
+    var hudTexts: [String] = []
+    override func showModeToast(_ text: String) {
+        hudTexts.append(text)
+    }
+}
+
 func setToggle(_ v: String) {
     YabomishPrefs.defaults.set(v, forKey: "englishToggleKey")
     // setter 走 defaults.set + refreshSnapshot;直接寫 key 也要 refresh → 走公開 setter
@@ -466,6 +474,140 @@ do {
     YabomishPrefs.panelPosition = savedPos
     YabomishPrefs.fixedAlpha = savedAlpha
     YabomishPrefs.visualEffects = savedVE
+}
+
+// ─── E16: 組字字碼大小寫顯示（issue #49）───
+do {
+    let savedCase = YabomishPrefs.composingCodeCase
+    let savedPos = YabomishPrefs.panelPosition
+    defer {
+        YabomishPrefs.composingCodeCase = savedCase
+        YabomishPrefs.panelPosition = savedPos
+        CandidatePanel.shared.hide()
+    }
+    // marked text 顯示大寫，engine.composing 仍小寫
+    YabomishPrefs.composingCodeCase = "lower"
+    let (cLower, mLower) = newController()
+    _ = cLower.handleWithNewEngine(keyEvent(0), client: mLower)   // a
+    _ = cLower.handleWithNewEngine(keyEvent(11), client: mLower)  // b
+    check(mLower.marked == "ab", "E16a 小寫模式 marked text = ab (got \(mLower.marked))")
+    check(cLower.engine.composing == "ab", "E16b 內部 composing 維持小寫")
+
+    YabomishPrefs.composingCodeCase = "upper"
+    let (cUpper, mUpper) = newController()
+    _ = cUpper.handleWithNewEngine(keyEvent(0), client: mUpper)   // a
+    _ = cUpper.handleWithNewEngine(keyEvent(11), client: mUpper)  // b
+    check(mUpper.marked == "AB", "E16c 大寫模式 marked text = AB (got \(mUpper.marked))")
+    check(cUpper.engine.composing == "ab", "E16d 大寫模式內部 composing 仍小寫")
+
+    // 固定窗 [abc] / [ABC] 前綴；英文 engPrefix 不被強制轉大寫
+    YabomishPrefs.panelPosition = "fixed"
+    let panel = CandidatePanel.shared
+    func fixedLabelText() -> String {
+        let labels = panel.contentView?.subviews.compactMap { $0 as? NSTextField } ?? []
+        return labels.map { $0.attributedStringValue.string.isEmpty ? $0.stringValue : $0.attributedStringValue.string }
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+    panel.setEnglishContent(false)
+    YabomishPrefs.composingCodeCase = "lower"
+    panel.show(candidates: ["蝦"], selKeys: ["1"], at: NSPoint(x: 100, y: 500),
+               composing: "ab", preselectFirst: true, fixedOverride: true)
+    check(fixedLabelText().contains("[ab]"), "E16e 固定窗小寫前綴 [ab]")
+    YabomishPrefs.composingCodeCase = "upper"
+    panel.show(candidates: ["蝦"], selKeys: ["1"], at: NSPoint(x: 100, y: 500),
+               composing: "ab", preselectFirst: true, fixedOverride: true)
+    check(fixedLabelText().contains("[AB]"), "E16f 固定窗大寫前綴 [AB]")
+    panel.setEnglishContent(true)
+    panel.show(candidates: ["They"], selKeys: ["1"], at: NSPoint(x: 100, y: 500),
+               composing: "Ab", preselectFirst: true, fixedOverride: true)
+    check(fixedLabelText().contains("[Ab]"), "E16g 英文 engPrefix 保留實際大小寫")
+    panel.setEnglishContent(false)
+}
+
+// ─── E17: 英文 Caps Lock abc/ABC HUD 與模式提示開關 ───
+do {
+    let savedToggle = YabomishPrefs.englishToggleKey
+    let savedToast = YabomishPrefs.showActivateToast
+    let savedSuggest = YabomishPrefs.englishSuggest
+    defer {
+        YabomishPrefs.englishToggleKey = savedToggle
+        YabomishPrefs.showActivateToast = savedToast
+        YabomishPrefs.englishSuggest = savedSuggest
+    }
+    YabomishPrefs.englishToggleKey = "shift"
+    YabomishPrefs.showActivateToast = true
+    YabomishPrefs.englishSuggest = false
+    let c = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m = MockClient()
+    c.engine.setEnglishMode(true)
+    check(c.hudTexts == ["A"], "E17a 進英文模式顯示 A (got \(c.hudTexts))")
+    c.hudTexts.removeAll()
+
+    _ = c.handleWithNewEngine(flagsEvent(57, [.capsLock]), client: m)
+    check(c.hudTexts == ["ABC"], "E17b 英文 Caps Lock ON → ABC (got \(c.hudTexts))")
+    _ = c.handleWithNewEngine(flagsEvent(57, [.capsLock]), client: m)
+    check(c.hudTexts == ["ABC"], "E17c 重複同一狀態不再彈 ABC (got \(c.hudTexts))")
+    _ = c.handleWithNewEngine(flagsEvent(57, []), client: m)
+    check(c.hudTexts == ["ABC", "abc"], "E17d 英文 Caps Lock OFF → abc (got \(c.hudTexts))")
+
+    c.hudTexts.removeAll()
+    _ = c.handleWithNewEngine(flagsEvent(56, [.shift]), client: m)
+    check(c.hudTexts.isEmpty, "E17e Shift 按下不彈大小寫提示")
+
+    // Fresh controller：中文模式 Caps Lock 不彈大小寫提示（避免重用 Shift 按住狀態）
+    let c2 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m2 = MockClient()
+    _ = c2.handleWithNewEngine(flagsEvent(57, [.capsLock]), client: m2)
+    check(c2.hudTexts.isEmpty, "E17f 中文模式 Caps Lock 不彈 abc/ABC")
+
+    // englishToggleKey=none：Caps Lock 仍是大寫鎖定，同樣顯示 abc/ABC
+    YabomishPrefs.englishToggleKey = "none"
+    let c3 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m3 = MockClient()
+    c3.engine.setEnglishMode(true)
+    c3.hudTexts.removeAll()
+    _ = c3.handleWithNewEngine(flagsEvent(57, [.capsLock]), client: m3)
+    _ = c3.handleWithNewEngine(flagsEvent(57, []), client: m3)
+    check(c3.hudTexts == ["ABC", "abc"], "E17f2 none 模式 Caps ON/OFF 顯示 ABC/abc (got \(c3.hudTexts))")
+
+    // capslock 作為中英切換鍵：不顯示大小寫提示；forceOff 後快取校準（隨之改回 shift 仍會提示）
+    YabomishPrefs.englishToggleKey = "capslock"
+    let c4 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m4 = MockClient()
+    if CapsLockControl.available { CapsLockControl.setLock(true) }
+    _ = c4.handleWithNewEngine(flagsEvent(57, [.capsLock]), client: m4)
+    check(c4.engine.isEnglishMode, "E17f3 capslock 模式 Caps 切英文")
+    check(!c4.hudTexts.contains("ABC") && !c4.hudTexts.contains("abc"),
+          "E17f4 capslock 模式不彈大小寫提示 (got \(c4.hudTexts))")
+    CapsLockControl.forceOff()
+    YabomishPrefs.englishToggleKey = "shift"
+    c4.hudTexts.removeAll()
+    _ = c4.handleWithNewEngine(flagsEvent(57, [.capsLock]), client: m4)
+    check(c4.hudTexts == ["ABC"], "E17f5 forceOff 後改回 shift，首次 Caps ON 顯示 ABC (got \(c4.hudTexts))")
+
+    YabomishPrefs.showActivateToast = false
+    c2.hudTexts.removeAll()
+    c2.engine.setEnglishMode(true)
+    check(c2.hudTexts.isEmpty, "E17g 模式提示關閉→切英文不彈 HUD")
+    _ = c2.handleWithNewEngine(flagsEvent(57, []), client: m2)
+    check(c2.hudTexts.isEmpty, "E17h 模式提示關閉→Caps 變化不彈 HUD")
+    c2.engineDidShowToast("指令回饋")
+    check(c2.hudTexts == ["指令回饋"], "E17i 指令回饋不受模式提示開關影響 (got \(c2.hudTexts))")
+
+    // 模式提示關閉時 ,,TO 進入同音字模式也不彈 HUD（指令本身仍生效）
+    let c5 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m5 = MockClient()
+    for code: UInt16 in [43, 43, 17, 31] {
+        _ = c5.handleWithNewEngine(keyEvent(code), client: m5)
+    }
+    _ = c5.handleWithNewEngine(keyEvent(49), client: m5)
+    check(c5.engine.isSameSoundMode, "E17k 模式提示關閉仍可執行 ,,TO")
+    check(c5.hudTexts.isEmpty, "E17k2 ,,TO 進入提示受模式提示開關控制 (got \(c5.hudTexts))")
+
+    check(!EnglishCaseHint.shouldEmit(previousCapsLockOn: false, capsLockOn: true,
+                                      isEnglishMode: true, capsLockToggles: true),
+          "E17j Caps 作為中英切換鍵時不彈大小寫提示")
+    c2.engine.setEnglishMode(false)
 }
 
 print("\n=== \(passed) passed, \(failed) failed ===")
