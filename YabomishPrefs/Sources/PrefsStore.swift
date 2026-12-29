@@ -333,6 +333,32 @@ import Foundation
             postChange()
         }
     }
+    /// 右下狀態窗字級（10...24 pt）；只影響常駐右下狀態窗。
+    var modeIndicatorFontSize: Double {
+        get {
+            access(keyPath: \.modeIndicatorFontSize)
+            return min(24, max(10, ud.object(forKey: "modeIndicatorFontSize") as? Double ?? 13.0))
+        }
+        set {
+            withMutation(keyPath: \.modeIndicatorFontSize) {
+                ud.set(min(24, max(10, newValue)), forKey: "modeIndicatorFontSize")
+            }
+            postChange()
+        }
+    }
+    /// 右下狀態窗背景透明度（0.3...1.0）；只套底色，文字保持不透明。
+    var modeIndicatorBgOpacity: Double {
+        get {
+            access(keyPath: \.modeIndicatorBgOpacity)
+            return min(1.0, max(0.3, ud.object(forKey: "modeIndicatorBgOpacity") as? Double ?? 0.85))
+        }
+        set {
+            withMutation(keyPath: \.modeIndicatorBgOpacity) {
+                ud.set(min(1.0, max(0.3, newValue)), forKey: "modeIndicatorBgOpacity")
+            }
+            postChange()
+        }
+    }
     /// 清除右下狀態窗拖曳位置，回到預設右下角。
     func resetModeIndicatorPosition() {
         ud.removeObject(forKey: "modeIndicatorX")

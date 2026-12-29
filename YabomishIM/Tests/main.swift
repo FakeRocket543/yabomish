@@ -1613,6 +1613,12 @@ func testModeIndicatorPolicy() {
     checkEqual(ModeIndicatorPolicy.floatingTitle(english: false), "蝦 中", "floating Chinese title")
     checkEqual(ModeIndicatorPolicy.floatingTitle(english: true), "蝦 英", "floating English title")
     check(ModeIndicatorPolicy.menubarTooltip(english: true).contains("點擊切換"), "menubar tooltip explains click toggle")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(2), 10, "indicator font size clamps low")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(99), 24, "indicator font size clamps high")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(18), 18, "indicator font size keeps valid value")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingBgOpacity(0.05), 0.3, "indicator bg opacity clamps low")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingBgOpacity(2), 1.0, "indicator bg opacity clamps high")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingBgOpacity(0.6), 0.6, "indicator bg opacity keeps valid value")
     check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIM",
                                                        bundleID: "com.yabomishim.inputmethod.YabomishIM"),
           "exact bundle id matches")
@@ -1647,11 +1653,17 @@ func testModeIndicatorPolicy() {
     // 偏好 setter 正規化與位置儲存 round-trip（沿用 stable suite，測試後還原）
     let ud = YabomishPrefs.defaults
     let prevStyle = ud.object(forKey: "modeIndicatorStyle")
+    let prevFontSize = ud.object(forKey: "modeIndicatorFontSize")
+    let prevBgOpacity = ud.object(forKey: "modeIndicatorBgOpacity")
     let prevX = ud.object(forKey: "modeIndicatorX")
     let prevY = ud.object(forKey: "modeIndicatorY")
     defer {
         if let prevStyle { ud.set(prevStyle, forKey: "modeIndicatorStyle") }
         else { ud.removeObject(forKey: "modeIndicatorStyle") }
+        if let prevFontSize { ud.set(prevFontSize, forKey: "modeIndicatorFontSize") }
+        else { ud.removeObject(forKey: "modeIndicatorFontSize") }
+        if let prevBgOpacity { ud.set(prevBgOpacity, forKey: "modeIndicatorBgOpacity") }
+        else { ud.removeObject(forKey: "modeIndicatorBgOpacity") }
         if let prevX, let prevY { ud.set(prevX, forKey: "modeIndicatorX"); ud.set(prevY, forKey: "modeIndicatorY") }
         else { ud.removeObject(forKey: "modeIndicatorX"); ud.removeObject(forKey: "modeIndicatorY") }
         YabomishPrefs.modeIndicatorStyle = "off"
@@ -1665,6 +1677,14 @@ func testModeIndicatorPolicy() {
     checkEqual(YabomishPrefs.modeIndicatorOrigin?.y, 654, "indicator origin y round-trip")
     YabomishPrefs.modeIndicatorOrigin = nil
     check(YabomishPrefs.modeIndicatorOrigin == nil, "indicator origin clear restores default")
+    YabomishPrefs.modeIndicatorFontSize = 18
+    checkEqual(YabomishPrefs.modeIndicatorFontSize, 18, "indicator font size round-trip")
+    YabomishPrefs.modeIndicatorFontSize = 99
+    checkEqual(YabomishPrefs.modeIndicatorFontSize, 24, "indicator font size setter clamps")
+    YabomishPrefs.modeIndicatorBgOpacity = 0.6
+    checkEqual(YabomishPrefs.modeIndicatorBgOpacity, 0.6, "indicator bg opacity round-trip")
+    YabomishPrefs.modeIndicatorBgOpacity = 0.05
+    checkEqual(YabomishPrefs.modeIndicatorBgOpacity, 0.3, "indicator bg opacity setter clamps")
 }
 
 func testModeSwitchHandoff() {

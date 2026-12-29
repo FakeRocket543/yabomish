@@ -21,6 +21,20 @@ enum ModeIndicatorPolicy {
     static let idleDelay: TimeInterval = 4.0
     static let activeAlpha: CGFloat = 1.0
     static let idleAlpha: CGFloat = 0.35
+    static let floatingFontSizeMin: CGFloat = 10
+    static let floatingFontSizeMax: CGFloat = 24
+    static let floatingFontSizeDefault: CGFloat = 13
+    static let floatingBgOpacityMin: CGFloat = 0.3
+    static let floatingBgOpacityMax: CGFloat = 1.0
+    static let floatingBgOpacityDefault: CGFloat = 0.85
+
+    static func normalizedFloatingFontSize(_ raw: CGFloat) -> CGFloat {
+        min(max(raw, floatingFontSizeMin), floatingFontSizeMax)
+    }
+
+    static func normalizedFloatingBgOpacity(_ raw: CGFloat) -> CGFloat {
+        min(max(raw, floatingBgOpacityMin), floatingBgOpacityMax)
+    }
 
     /// Unknown/legacy values always fall back to the default off.
     static func normalizedStyle(_ raw: String?) -> String {

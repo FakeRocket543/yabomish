@@ -61,6 +61,8 @@ struct YabomishPrefs {
         var toastStrokeWidth = 1.0
         var showActivateToast = true
         var modeIndicatorStyle = "off"   // off/menubar/floating（#50/#51 常駐模式指示器）
+        var modeIndicatorFontSize: CGFloat = 13.0
+        var modeIndicatorBgOpacity: CGFloat = 0.85
         var appearanceMode = "auto"
         var homophoneMultiReading = false
         var homophoneAutoExit = false
@@ -158,6 +160,8 @@ struct YabomishPrefs {
         s.toastStrokeWidth = defaults.object(forKey: "toastStrokeWidth") as? Double ?? 1.0
         s.showActivateToast = defaults.object(forKey: "showActivateToast") as? Bool ?? true
         s.modeIndicatorStyle = ModeIndicatorPolicy.normalizedStyle(defaults.string(forKey: "modeIndicatorStyle") ?? "off")
+        s.modeIndicatorFontSize = min(24, max(10, CGFloat(defaults.object(forKey: "modeIndicatorFontSize") as? Double ?? 13.0)))
+        s.modeIndicatorBgOpacity = min(1.0, max(0.3, CGFloat(defaults.object(forKey: "modeIndicatorBgOpacity") as? Double ?? 0.85)))
         s.appearanceMode = defaults.string(forKey: "appearanceMode") ?? "auto"
         s.homophoneMultiReading = defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
@@ -628,6 +632,32 @@ struct YabomishPrefs {
         }
     }
 
+    /// 右下狀態窗字級（10...24 pt）；只影響常駐右下狀態窗。
+    static var modeIndicatorFontSize: CGFloat {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.modeIndicatorFontSize
+        }
+        set {
+            defaults.set(Double(ModeIndicatorPolicy.normalizedFloatingFontSize(newValue)),
+                         forKey: "modeIndicatorFontSize")
+            refreshSnapshot()
+        }
+    }
+
+    /// 右下狀態窗背景透明度（0.3...1.0）；只套底色，文字保持不透明。
+    static var modeIndicatorBgOpacity: CGFloat {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.modeIndicatorBgOpacity
+        }
+        set {
+            defaults.set(Double(ModeIndicatorPolicy.normalizedFloatingBgOpacity(newValue)),
+                         forKey: "modeIndicatorBgOpacity")
+            refreshSnapshot()
+        }
+    }
+
     private static let modeIndicatorXKey = "modeIndicatorX"
     private static let modeIndicatorYKey = "modeIndicatorY"
 
@@ -730,7 +760,8 @@ struct YabomishPrefs {
                 "englishToggleKey", "inputModePolicy", "allowSecureInput", "englishSuggest", "englishNextWord", "englishPanelMode", "visualEffects",
                 "punctuationPairing", "debugMode", "highContrast", "syncFolder", "currentContext",
                 "domainOrder", "suggestLayerOrder", "outputSimplified", "composingCodeCase",
-                "modeIndicatorStyle", "modeIndicatorX", "modeIndicatorY"
+                "modeIndicatorStyle", "modeIndicatorFontSize", "modeIndicatorBgOpacity",
+                "modeIndicatorX", "modeIndicatorY"
             ]
             for key in knownKeys {
                 if defaults.object(forKey: key) == nil, let value = _standard.object(forKey: key) {
