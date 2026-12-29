@@ -3,6 +3,8 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+source "$ROOT/tools/appintents_metadata.sh"
+
 # Developer ID Application certificate (set via env or defaults)
 : "${DEVELOPER_ID:=Developer ID Application: CHIH HSIAN LIN (2SYA986D7H)}"
 
@@ -206,6 +208,11 @@ build_prefs() {
         "$ROOT/YabomishIM/Sources/Shared/OutlinedLabel.swift"
     # Shared/ 下的 UserEnglishDict、AIKeychain、AIConfigValidation、OutlinedLabel 與 IM 共用，
     # 須與 yabomish.sh build_prefs 同步（單獨編 Prefs/Sources 會缺型別）
+    if [ "$mode" != "nano" ]; then
+        yb_generate_appintents_metadata "$PREFS_APP" || err "App Intents metadata generation failed"
+        grep -q 'YabomishAFMIntent' "$PREFS_APP/Contents/Resources/Metadata.appintents/extract.actionsdata" \
+            || err "App Intents metadata missing YabomishAFMIntent"
+    fi
     ok "YabomishPrefs.app"
 }
 
@@ -221,6 +228,7 @@ build_nano_prefs_wrapper() {
     mkdir -p "$NANO_PREFS_WRAPPER/Contents/MacOS" "$NANO_PREFS_WRAPPER/Contents/Resources"
     cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$NANO_PREFS_WRAPPER/Contents/MacOS/"
     cp -R "$PREFS_APP/Contents/Resources/." "$NANO_PREFS_WRAPPER/Contents/Resources/" 2>/dev/null || true
+    rm -rf "$NANO_PREFS_WRAPPER/Contents/Resources/Metadata.appintents"
     cp "$ROOT/YabomishIM/Resources/icon_nano.icns" "$NANO_PREFS_WRAPPER/Contents/Resources/"
     cat > "$NANO_PREFS_WRAPPER/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

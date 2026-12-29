@@ -3,6 +3,8 @@ set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
+source "$ROOT/tools/appintents_metadata.sh"
+
 ARCH="$(uname -m)"   # 編譯 target：與 tools/release.sh 對齊（arm64 或 x86_64）
 
 G='\033[32m'; Y='\033[33m'; R='\033[31m'; C='\033[36m'; B='\033[1m'; N='\033[0m'
@@ -273,6 +275,11 @@ build_prefs() {
         "$IM_SRC/Shared/StatusIndicatorPolicy.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
+    if [ "$MODE" != "min" ]; then
+        if ! yb_generate_appintents_metadata "$PREFS_APP"; then
+            warn "App Intents metadata 產生失敗；本次建置不提供 Shortcuts action"
+        fi
+    fi
     sign_app "$PREFS_APP" "com.yabomish.prefs"
     ok "YabomishPrefs.app"
 }
@@ -392,6 +399,8 @@ install_prefs() {
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
         cp -R "$PREFS_APP/Contents/Resources" "$WAPP/Contents/" 2>/dev/null || true
+        # App Intents 只由 stable /Applications/YabomishPrefs.app 提供；wrapper 不同 bundle ID 不重複註冊
+        rm -rf "$WAPP/Contents/Resources/Metadata.appintents"
         cp "$IM_RES/icon_nano.icns" "$WAPP/Contents/Resources/"
         cat > "$WAPP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -440,6 +449,7 @@ EOF
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
         cp -R "$PREFS_APP/Contents/Resources" "$WAPP/Contents/" 2>/dev/null || true
+        rm -rf "$WAPP/Contents/Resources/Metadata.appintents"
         cat > "$WAPP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
