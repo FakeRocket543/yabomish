@@ -1657,6 +1657,34 @@ func testTranslationSupport() {
     checkEqual(TranslationSupport.commandTarget(for: "jp"), "ja", "inline jp target")
     check(TranslationSupport.commandTarget(for: "zz") == nil, "unknown inline target is rejected")
     check(TranslationSupport.commandTarget(for: "") == nil, "empty inline target is rejected")
+
+    // 自定義別名：正規化、JSON 解碼／編碼與覆蓋順序
+    checkEqual(TranslationSupport.normalizedAlias("HK"), "hk", "custom alias lowercased")
+    check(TranslationSupport.normalizedAlias("") == nil, "empty custom alias rejected")
+    check(TranslationSupport.normalizedAlias("h1") == nil, "digit in custom alias rejected")
+    let customJSON = #"{"hk":"zh-Hant","ru":"ru","ENG":"en"}"#
+    let decodedCustom = TranslationSupport.decodeCustomCommands(customJSON)
+    checkEqual(decodedCustom.commands["hk"], "zh-Hant", "custom hk decoded")
+    checkEqual(decodedCustom.commands["eng"], "en", "custom uppercase alias lowercased on decode")
+    checkEqual(decodedCustom.commands["ru"], "ru", "custom BCP-47 tag kept")
+    checkEqual(TranslationSupport.commandTarget(for: "hk", customCommands: customJSON),
+               "zh-Hant", "custom alias resolves")
+    checkEqual(TranslationSupport.commandTarget(for: "ru", customCommands: customJSON),
+               "ru", "custom non-curated target resolves")
+    checkEqual(TranslationSupport.commandTarget(for: "en", customCommands: #"{"en":"ja"}"#),
+               "ja", "custom alias overrides built-in alias")
+    let encodedCustom = TranslationSupport.encodeCustomCommands(decodedCustom.commands)
+    checkEqual(TranslationSupport.decodeCustomCommands(encodedCustom).commands,
+               ["hk": "zh-Hant", "ru": "ru", "eng": "en"], "custom commands encode/decode round-trip")
+    let invalidCustom = TranslationSupport.decodeCustomCommands(#"{"bad-key":"en","x":"not valid!"}"#)
+    check(invalidCustom.commands.isEmpty && invalidCustom.problems.count == 2,
+          "invalid aliases and targets are reported")
+    let dupCustom = TranslationSupport.decodeCustomCommands(#"{"hk":"zh-Hant","hK":"en"}"#)
+    check(dupCustom.problems.contains(where: { $0.contains("重複") }),
+          "case-insensitive duplicate custom aliases are reported")
+    check(TranslationSupport.sameLanguage("en", "en-US"), "region suffix same language")
+    check(TranslationSupport.sameLanguage("zh-Hant", "zh-Hant-TW"), "Chinese region suffix same script")
+    check(!TranslationSupport.sameLanguage("zh-Hant", "zh-Hans"), "Traditional vs Simplified are different")
 }
 
 func testTranslationTargetPref() {
@@ -1679,12 +1707,18 @@ func testTranslationTargetPref() {
 
 func testTranslationCommand() {
     let prev = YabomishPrefs.defaults.object(forKey: "translationTargetLanguage")
+    let prevCustom = YabomishPrefs.defaults.object(forKey: "translationCustomCommands")
     defer {
         if let prev = prev as? String {
             YabomishPrefs.translationTargetLanguage = prev
         } else {
             YabomishPrefs.defaults.removeObject(forKey: "translationTargetLanguage")
             YabomishPrefs.postPrefsChanged()
+        }
+        if let prevCustom = prevCustom as? String {
+            YabomishPrefs.translationCustomCommands = prevCustom
+        } else {
+            YabomishPrefs.translationCustomCommands = ""
         }
     }
     YabomishPrefs.translationTargetLanguage = "ja"
@@ -1722,6 +1756,25 @@ func testTranslationCommand() {
     engine.handleSpace()
     check(mock.translationTargets.isEmpty, "unknown target does not dispatch translation")
     check(mock.toasts.last?.contains("未知翻譯目標") == true, "unknown target shows toast")
+    mock.reset()
+
+    YabomishPrefs.translationCustomCommands = #"{"hk":"zh-Hant","ru":"ru","en":"ja"}"#
+    for c in ",,trhk" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["zh-Hant"], "custom ,,TRhk dispatches configured target")
+    mock.reset()
+    for c in ",,trru" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["ru"], "custom ,,TRru dispatches non-curated target")
+    mock.reset()
+    for c in ",,tren" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["ja"], "custom alias overrides built-in en")
+    mock.reset()
+    YabomishPrefs.translationCustomCommands = ""
+    for c in ",,trhk" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    check(mock.translationTargets.isEmpty, "removed custom alias falls back to unknown")
     mock.reset()
 
     engine.handleLetter(",")

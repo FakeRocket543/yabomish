@@ -9,6 +9,8 @@ enum TranslationSupport {
     static let defaultTarget = "zh-Hant"
     static let maxTextLength = 1500
     static let timeoutSeconds: Double = 30
+    static let customCommandAliasLength = 1...16
+    static let maxCustomCommandCount = 64
 
     struct TargetChoice: Equatable, Sendable {
         let code: String
@@ -68,14 +70,102 @@ enum TranslationSupport {
         return targets.first { $0.code.caseInsensitiveCompare(tag) == .orderedSame }?.code ?? defaultTarget
     }
 
+    /// Normalize a target that has already been resolved by a command. Keeps
+    /// syntactically valid custom BCP-47 tags (for example `ru` or `en-GB`)
+    /// instead of collapsing them to the curated default.
+    static func normalizedResolvedTarget(_ raw: String?) -> String? {
+        guard let raw, let tag = normalizeLanguageTag(raw) else { return nil }
+        return targets.first { $0.code.caseInsensitiveCompare(tag) == .orderedSame }?.code ?? tag
+    }
+
+    /// Same-language check used before calling Translation.framework. Treats
+    /// region suffixes as equivalent (`en` == `en-US`), while keeping
+    /// Traditional/Simplified Chinese distinct.
+    static func sameLanguage(_ a: String, _ b: String) -> Bool {
+        guard let na = normalizedResolvedTarget(a)?.lowercased(),
+              let nb = normalizedResolvedTarget(b)?.lowercased() else { return false }
+        if na == nb { return true }
+        if na.hasPrefix("zh-") || nb.hasPrefix("zh-") {
+            return na.hasPrefix(nb + "-") || nb.hasPrefix(na + "-")
+        }
+        let ba = na.split(separator: "-").first.map(String.init) ?? na
+        let bb = nb.split(separator: "-").first.map(String.init) ?? nb
+        return ba == bb && ba != "zh"
+    }
+
+    /// Custom translation command aliases are stored as a JSON object string
+    /// (`{"hk":"zh-Hant","ru":"ru"}`). Aliases use 1–16 ASCII letters because
+    /// the `,,` command collector only receives letters.
+    static func normalizedAlias(_ raw: String) -> String? {
+        let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard customCommandAliasLength.contains(key.count) else { return nil }
+        guard key.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+        return key
+    }
+
+    /// Decode the custom alias JSON. Invalid entries are reported instead of
+    /// silently acting as a different language; callers can show the first
+    /// problem in the settings UI. Duplicate case-insensitive aliases keep
+    /// the first entry in sorted order and report the duplicate.
+    static func decodeCustomCommands(_ raw: String) -> (commands: [String: String], problems: [String]) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ([:], []) }
+        guard let data = trimmed.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            return ([:], ["格式錯誤：需為 JSON 物件"])
+        }
+        var commands: [String: String] = [:]
+        var problems: [String] = []
+        for key in obj.keys.sorted() {
+            guard let alias = normalizedAlias(key) else {
+                problems.append("「\(key)」不是合法別名（限 1–16 個英文字母）")
+                continue
+            }
+            guard let value = obj[key] as? String,
+                  let target = normalizeLanguageTag(value) else {
+                problems.append("「\(alias)」的目標語言代碼無效")
+                continue
+            }
+            if commands[alias] != nil {
+                problems.append("別名「\(alias)」重複（大小寫不同）")
+                continue
+            }
+            commands[alias] = target
+        }
+        guard commands.count <= maxCustomCommandCount else {
+            return ([:], ["自訂翻譯指令最多 \(maxCustomCommandCount) 筆"])
+        }
+        return (commands, problems)
+    }
+
+    /// Canonical JSON for storage. Empty map returns an empty string so the
+    /// UserDefaults key can be removed / keep the default.
+    static func encodeCustomCommands(_ commands: [String: String]) -> String {
+        var clean: [String: String] = [:]
+        for (key, value) in commands {
+            guard let alias = normalizedAlias(key),
+                  let target = normalizeLanguageTag(value) else { continue }
+            clean[alias] = target
+        }
+        guard !clean.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys])
+        else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     /// Resolve an inline `,,TR<suffix>` target. Command collection only receives
     /// ASCII letters, so this maps short aliases (`us`/`en`, `tw`/`cn`, `jp`,
-    /// `kr`, ...) to the curated target codes; full English names are accepted
-    /// too. Returns nil when the suffix is unknown; callers show an error
-    /// instead of silently falling back to the configured target.
-    static func commandTarget(for raw: String) -> String? {
+    /// `kr`, ...) to curated target codes; full English names are accepted
+    /// too. User-defined aliases in `customCommands` take precedence over the
+    /// built-in table. Returns nil when the suffix is unknown; callers show an
+    /// error instead of silently falling back to the configured target.
+    static func commandTarget(for raw: String, customCommands: String = "") -> String? {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !key.isEmpty else { return nil }
+        if let custom = decodeCustomCommands(customCommands).commands[key] {
+            return custom
+        }
         let aliases: [String: String] = [
             "zh": "zh-Hant", "tw": "zh-Hant", "hant": "zh-Hant", "zhhant": "zh-Hant",
             "cn": "zh-Hans", "hans": "zh-Hans", "zhhans": "zh-Hans",
@@ -150,6 +240,8 @@ enum TranslationSupport {
 
     /// Whether a Translation framework response language matches the requested
     /// target (handles script/region suffixes such as `zh-Hant-TW`, `en-US`).
+    /// Kept for the existing Translation harness and tests; controller paths
+    /// use `sameLanguage` before starting a request.
     static func responseMatchesTarget(_ responseTarget: String, _ requested: String) -> Bool {
         let r = responseTarget.lowercased()
         let t = requested.lowercased()

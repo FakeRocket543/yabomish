@@ -1646,6 +1646,23 @@
       "deprecated": false,
       "format": "hex_color"
     },
+    "translationCustomCommands": {
+      "type": "string",
+      "default": "",
+      "group": "翻譯",
+      "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → 目標語言代碼；空字串=無）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "validate": "json_object"
+    },
     "translationTargetLanguage": {
       "type": "string",
       "default": "zh-Hant",

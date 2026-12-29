@@ -133,6 +133,24 @@ import Foundation
         }
     }
 
+    /// 自定義 `,,TR<alias>` 翻譯指令（JSON 物件字串：alias → 目標語言代碼）
+    var translationCustomCommands: String {
+        get {
+            access(keyPath: \.translationCustomCommands)
+            return ud.string(forKey: "translationCustomCommands") ?? ""
+        }
+        set {
+            withMutation(keyPath: \.translationCustomCommands) {
+                if newValue.isEmpty {
+                    ud.removeObject(forKey: "translationCustomCommands")
+                } else {
+                    ud.set(newValue, forKey: "translationCustomCommands")
+                }
+            }
+            postChange()
+        }
+    }
+
     // MARK: - Font sizes
 
     var fontSize: Double {

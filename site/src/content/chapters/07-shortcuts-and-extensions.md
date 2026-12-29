@@ -115,7 +115,7 @@ python3 tools/yabomishctl.py set syncFolder <路徑> --allow-risky
 
 > 一般使用者可忽略本節——單機使用不需要任何設定。字表檔案（`liu.cin` / `liu.bin`）不在同步範圍內，每台電腦需各自匯入。
 
-> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM——需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 84 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
+> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM——需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 85 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
 
 ---
 

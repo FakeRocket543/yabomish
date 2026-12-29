@@ -60,7 +60,7 @@
 
 ### 複製外文想翻譯，或複製截圖想變成文字
 
-- 翻譯：先複製文字，輸入 `,,TR` + Space；預設目標語言在 設定 → 輸入 → 系統翻譯 選（預設繁體中文），也可直接輸入 `,,TRen`／`,,TRus`／`,,TRtw`／`,,TRcn`／`,,TRja` 單次指定目標（不改設定）。需要 macOS 26 以上與系統已安裝的語言包（不自動下載、不上傳）
+- 翻譯：先複製文字，輸入 `,,TR` + Space；預設目標語言在 設定 → 輸入 → 系統翻譯 選（預設繁體中文），也可直接輸入 `,,TRen`／`,,TRus`／`,,TRtw`／`,,TRcn`／`,,TRja` 單次指定目標（不改設定）；設定 → 輸入 → 自定義翻譯指令 可新增自己的 `,,TR<別名>`。需要 macOS 26 以上與系統已安裝的語言包（不自動下載、不上傳）
 - 圖片 OCR：複製截圖後輸入 `,,VA` + Space；沒有文字但有圖片時會用 Apple Vision 辨識，再套用簡繁／台灣用語轉換並貼上（文字與圖片同時存在時文字優先）
 
 ### 英文打字想要自動補全
@@ -121,4 +121,4 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
-- 完整設定鍵參考（84 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+- 完整設定鍵參考（85 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`

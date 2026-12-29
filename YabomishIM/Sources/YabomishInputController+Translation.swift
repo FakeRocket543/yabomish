@@ -52,7 +52,10 @@ extension YabomishInputController {
             showModeToast(TranslationError.runtimeUnavailable.toastMessage)
             return
         }
-        let normalizedTarget = TranslationSupport.normalizedTarget(target)
+        guard let normalizedTarget = TranslationSupport.normalizedResolvedTarget(target) else {
+            showModeToast("未知翻譯目標：\(target)")
+            return
+        }
         guard let text = ClipboardProcessor.plainText(),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             showModeToast(TranslationError.emptyClipboard.toastMessage)
@@ -74,7 +77,7 @@ extension YabomishInputController {
             showModeToast(error.toastMessage)
             return
         }
-        if source.lowercased() == normalizedTarget.lowercased() {
+        if TranslationSupport.sameLanguage(source, normalizedTarget) {
             showModeToast(TranslationError.sameLanguage(normalizedTarget).toastMessage)
             return
         }

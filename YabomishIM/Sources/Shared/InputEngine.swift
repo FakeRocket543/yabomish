@@ -645,7 +645,8 @@ final class InputEngine {
                 delegate?.engineDidRequestTranslation(target: YabomishPrefs.translationTargetLanguage)
             } else {
                 let suffix = String(raw.dropFirst(2))
-                if let target = TranslationSupport.commandTarget(for: suffix) {
+                if let target = TranslationSupport.commandTarget(for: suffix,
+                                                                 customCommands: YabomishPrefs.translationCustomCommands) {
                     delegate?.engineDidRequestTranslation(target: target)
                 } else {
                     delegate?.engineDidShowToast("未知翻譯目標：,,\(raw.uppercased())（可用：\(TranslationSupport.commandTargetHint)）")

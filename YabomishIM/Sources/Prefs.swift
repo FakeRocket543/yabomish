@@ -65,6 +65,7 @@ struct YabomishPrefs {
         var modeIndicatorBgOpacity: CGFloat = 0.85
         var appearanceMode = "auto"
         var translationTargetLanguage = "zh-Hant"
+        var translationCustomCommands = ""
         var homophoneMultiReading = false
         var homophoneAutoExit = false
         var suggestEnabled = true
@@ -165,6 +166,7 @@ struct YabomishPrefs {
         s.modeIndicatorBgOpacity = min(1.0, max(0.3, CGFloat(defaults.object(forKey: "modeIndicatorBgOpacity") as? Double ?? 0.85)))
         s.appearanceMode = defaults.string(forKey: "appearanceMode") ?? "auto"
         s.translationTargetLanguage = TranslationSupport.normalizedTarget(defaults.string(forKey: "translationTargetLanguage") ?? "zh-Hant")
+        s.translationCustomCommands = defaults.string(forKey: "translationCustomCommands") ?? ""
         s.homophoneMultiReading = defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
@@ -720,6 +722,22 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(TranslationSupport.normalizedTarget(newValue), forKey: "translationTargetLanguage")
+            refreshSnapshot()
+        }
+    }
+
+    /// 自定義 `,,TR<alias>` 翻譯指令（JSON 物件字串：alias → 目標語言代碼）
+    static var translationCustomCommands: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.translationCustomCommands
+        }
+        set {
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: "translationCustomCommands")
+            } else {
+                defaults.set(newValue, forKey: "translationCustomCommands")
+            }
             refreshSnapshot()
         }
     }

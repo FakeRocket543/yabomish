@@ -322,12 +322,14 @@ features:
     stable: in
     nano: in
     guard: none
-    prefs_keys: [translationTargetLanguage]
+    prefs_keys: [translationTargetLanguage, translationCustomCommands]
     notes: >
       issue #65 phase 1：使用 macOS 26+ Translation.framework 本機翻譯剪貼簿文字；
       目標語言由設定→輸入「系統翻譯」選擇（預設繁體中文），`,,TR<lang>`
       可單次指定目標（如 ,,TRen／,,TRus／,,TRtw／,,TRcn），不改設定，不自動下載語言包、
-      不上傳。macOS 14+ 以 weak link 編譯，舊系統顯示「翻譯需 macOS 26 以上」。
+      不上傳。translationCustomCommands（JSON 物件 alias → BCP-47）提供自定義
+      `,,TR<alias>` 翻譯指令，設定程式 Input 頁可編輯；使用者別名優先於內建別名。
+      macOS 14+ 以 weak link 編譯，舊系統顯示「翻譯需 macOS 26 以上」。
 
   clipboard-image-ocr:
     name: 剪貼簿圖片 OCR（,,VA fallback）

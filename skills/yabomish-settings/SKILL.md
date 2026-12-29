@@ -64,7 +64,7 @@ killall YabomishIM
 `tools/gen_prefs_table.py` 從 `Prefs.swift` 的 `loadSnapshot()` 與
 `PrefsStore.swift` 的 `forKey:` 字面值同時產生：
 
-- `docs/settings-schema.json`：機器可讀 schema（84 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
+- `docs/settings-schema.json`：機器可讀 schema（85 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
 - `docs/settings-reference.md`：人類表格（含型別、預設、允許值／範圍與說明）
 
 ```bash
@@ -106,11 +106,12 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「切英文的鍵改 caps lock」 | `englishToggleKey` | `capslock` / `both` / `none` |
 | 「中文組字字碼想顯示大寫」 | `composingCodeCase` | `upper` / `lower`（預設；僅顯示，不改查表） |
 | 「`,,TR` 剪貼簿翻譯想翻成別的語言」 | `translationTargetLanguage`（或指令後綴 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次覆寫） | `zh-Hant`（預設）/ `zh-Hans` / `en` / `ja` / `ko` / `fr` / `de` / `es` / `pt-BR` / `vi` / `th` / `id` |
+| 「想自訂 `,,TR<別名>` 翻譯指令」 | `translationCustomCommands` | JSON 物件字串，例如 `{"hk":"zh-Hant"}`；別名限 1–16 個英文字母，同名覆蓋內建別名；目標可為任意有效 BCP-47 代碼；UI 在 設定 → 輸入 → 自定義翻譯指令 |
 | 「關掉模式切換／Caps 大小寫提示」 | `showActivateToast` | `false`（統一模式 HUD 閘門；指令回饋／錯誤／拆碼／密碼欄位／首次提示／語料下載／LLM 結果不受影響） |
 | 「一直顯示目前中／英模式（不改系統 menu bar 圖示）」 | `modeIndicatorStyle` | `off`（預設）/ `menubar`（獨立選單列指示器）/ `floating`（右下可拖曳狀態窗）/ `both`（兩者同時顯示）；可複選，只在 Yabomish 是目前 Input Source 時顯示 |
 | 「右下狀態窗想更小／更大或更透明」 | `modeIndicatorFontSize`／`modeIndicatorBgOpacity` | 圖示大小 10–24（預設 13）；背景透明度 0.3–1.0（預設 0.85，只套底色）；右下狀態窗只顯示炸蝦標（彩色＝中文／單色＝英文），不再套用文字字型／字色／描邊 |
 
-完整 84 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
+完整 85 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
 
 ## 排障速查
 

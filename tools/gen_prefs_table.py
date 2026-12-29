@@ -142,6 +142,10 @@ KEY_META = {
         "allowed": ["zh-Hant", "zh-Hans", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "vi", "th", "id"],
         "description": "系統翻譯（,,TR）目標語言（預設 zh-Hant；,,TR<lang> 可單次覆寫）",
     },
+    "translationCustomCommands": {
+        "validate": "json_object",
+        "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → 目標語言代碼；空字串=無）",
+    },
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
     "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},

@@ -98,7 +98,7 @@ struct InputTab: View {
 
                 // ── 系統翻譯（,,TR） ──
                 SettingsSection(title: "系統翻譯",
-                                footnote: "輸入 ,,TR + Space 翻譯剪貼簿文字；可在指令後接語言（,,TRen／,,TRus／,,TRtw／,,TRcn／,,TRja）單次指定目標，不改設定。使用 macOS 26 以上的系統本機翻譯與已安裝語言包，不會自動下載或上傳。") {
+                                footnote: "輸入 ,,TR + Space 翻譯剪貼簿文字；可在指令後接語言（,,TRen／,,TRus／,,TRtw／,,TRcn／,,TRja）單次指定目標，不改設定；下方可新增自定義別名（,,TR<別名>）。使用 macOS 26 以上的系統本機翻譯與已安裝語言包，不會自動下載或上傳。") {
                     HStack(spacing: 8) {
                         Text("目標語言").font(Typo.body)
                         Spacer()
@@ -113,6 +113,8 @@ struct InputTab: View {
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .accessibilityLabel("翻譯目標語言")
                 }
+
+                TranslationCommandsSection(store: store)
 
                 // ── 固定排序 ──
                 DisclosureGroup {

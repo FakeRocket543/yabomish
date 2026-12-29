@@ -131,7 +131,7 @@ class SafeWorkflowTest(IsolatedDomainTestCase):
         schema_resp = self.run_json("schema", "--json")
         self.assertTrue(schema_resp["ok"])
         schema = schema_resp["schema"]
-        self.assertEqual(len(schema["keys"]), 84)
+        self.assertEqual(len(schema["keys"]), 85)
         self.assertEqual(set(schema["profiles"]), PROFILE_IDS)
         self.assertEqual(
             schema["suites"],
@@ -156,7 +156,7 @@ class SafeWorkflowTest(IsolatedDomainTestCase):
         self.assertTrue(dev_get["ok"])
         self.assertEqual(dev_get["suite"], "dev")
         self.assertEqual(dev_get["domain"], "com.yabomishim.inputmethod.YabomishIMDev")
-        self.assertEqual(len(dev_get["keys"]), 84)
+        self.assertEqual(len(dev_get["keys"]), 85)
         self.assertEqual(dev_get["keys"]["aiAPIKey"]["value"], "[REDACTED]")
         self.assertTrue(dev_get["keys"]["aiAPIKey"]["sensitive"])
         self.assertIn(dev_get["keys"]["panelPosition"]["source"], {"explicit", "default"})
