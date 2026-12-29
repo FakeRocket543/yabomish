@@ -65,7 +65,7 @@
 |---|---|---|---|
 | `modeIndicatorBgOpacity` | Double | `0.85` | 右下狀態窗背景透明度（0.3–1.0，預設 0.85；只套底色，文字保持不透明） |
 | `modeIndicatorFontSize` | Double | `13.0` | 右下狀態窗字級（10–24 pt，預設 13；只影響常駐右下狀態窗） |
-| `modeIndicatorStyle` | String | `"off"` | 常駐模式指示器（off 預設／menubar／floating；只顯示 Yabomish 內部模式，不改系統 Input Source 圖示） |
+| `modeIndicatorStyle` | String | `"off"` | 常駐模式指示器（off 預設／menubar／floating／both；選單列與右下狀態窗可複選；只顯示 Yabomish 內部模式，不改系統 Input Source 圖示） |
 | `showActivateToast` | Bool | `true` | 模式提示統一總開關（模式切換／特殊模式進出／Caps Lock abc/ABC／切入提示；指令回饋與錯誤訊息不受影響） |
 | `showCodeHint` | Bool | `false` |  |
 | `toastFontSize` | Double | `36.0` |  |

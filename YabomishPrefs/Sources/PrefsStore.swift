@@ -333,6 +333,16 @@ import Foundation
             postChange()
         }
     }
+    /// 選單列指示器開關；與右下狀態窗可同時開啟（modeIndicatorStyle=both）。
+    func setModeIndicatorMenubar(_ enabled: Bool) {
+        let floating = ModeIndicatorPolicy.showsFloating(style: modeIndicatorStyle)
+        modeIndicatorStyle = ModeIndicatorPolicy.combinedStyle(menubar: enabled, floating: floating)
+    }
+    /// 右下狀態窗開關；與選單列指示器可同時開啟（modeIndicatorStyle=both）。
+    func setModeIndicatorFloating(_ enabled: Bool) {
+        let menubar = ModeIndicatorPolicy.showsMenubar(style: modeIndicatorStyle)
+        modeIndicatorStyle = ModeIndicatorPolicy.combinedStyle(menubar: menubar, floating: enabled)
+    }
     /// 右下狀態窗字級（10...24 pt）；只影響常駐右下狀態窗。
     var modeIndicatorFontSize: Double {
         get {

@@ -60,7 +60,7 @@ struct YabomishPrefs {
         var toastStrokeColor = "#000000"
         var toastStrokeWidth = 1.0
         var showActivateToast = true
-        var modeIndicatorStyle = "off"   // off/menubar/floating（#50/#51 常駐模式指示器）
+        var modeIndicatorStyle = "off"   // off/menubar/floating/both（#50/#51 常駐模式指示器；兩個位置可複選）
         var modeIndicatorFontSize: CGFloat = 13.0
         var modeIndicatorBgOpacity: CGFloat = 0.85
         var appearanceMode = "auto"
@@ -619,7 +619,8 @@ struct YabomishPrefs {
         }
     }
 
-    /// 可選的常駐中英模式指示器："off"（預設）／"menubar"（獨立狀態列圖示）／"floating"（右下可拖曳狀態窗）。
+    /// 可選的常駐中英模式指示器："off"（預設）／"menubar"（獨立選單列指示器）／
+    /// "floating"（右下可拖曳狀態窗）／"both"（兩者同時顯示，複選）。
     /// 只顯示 Yabomish 內部模式，不改系統 menu bar 的 Input Source 圖示；不影響 showActivateToast 的中央 HUD。
     static var modeIndicatorStyle: String {
         get {

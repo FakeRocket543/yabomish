@@ -15,10 +15,19 @@ struct ToastTab: View {
             }
 
             SettingsSection(title: "常駐模式指示器",
-                            footnote: "額外顯示目前是中文或英文模式，只反映 Yabomish 內部中英模式，不會改變系統 menu bar 的炸蝦圖示；切到 ABC／其他輸入法時自動隱藏。三個選項互斥，預設關閉，且不受上方「顯示模式提示」影響。") {
-                SegmentedRow("常駐指示器", selection: $store.modeIndicatorStyle,
-                             options: [("off", "關閉"), ("menubar", "選單列"), ("floating", "右下狀態窗")])
-                if store.modeIndicatorStyle == "floating" {
+                            footnote: "兩個位置可獨立勾選、可同時開啟（預設皆關）。只反映 Yabomish 內部中英模式，不會改變系統 menu bar 的炸蝦圖示；切到 ABC／其他輸入法時自動隱藏；不受上方「顯示模式提示」影響。") {
+                ToggleRow(label: "選單列指示器", icon: "menubar.rectangle",
+                          desc: "在 macOS 選單列右側（狀態列區）新增獨立的中／英指示器；點擊切換中英。macOS 官方稱整條為「選單列」，右側圖示區俗稱「狀態列」。",
+                          on: Binding(
+                              get: { ModeIndicatorPolicy.showsMenubar(style: store.modeIndicatorStyle) },
+                              set: { store.setModeIndicatorMenubar($0) }))
+                InsetDivider()
+                ToggleRow(label: "右下狀態窗", icon: "rectangle.bottomhalf.filled",
+                          desc: "在畫面右下顯示可拖曳的「蝦 中」／「蝦 英」浮動藥丸；可調外觀，閒置 4 秒變淡、滑過或打字恢復。",
+                          on: Binding(
+                              get: { ModeIndicatorPolicy.showsFloating(style: store.modeIndicatorStyle) },
+                              set: { store.setModeIndicatorFloating($0) }))
+                if ModeIndicatorPolicy.showsFloating(style: store.modeIndicatorStyle) {
                     InsetDivider()
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -33,7 +42,7 @@ struct ToastTab: View {
                 }
             }
 
-            if store.modeIndicatorStyle == "floating" {
+            if ModeIndicatorPolicy.showsFloating(style: store.modeIndicatorStyle) {
                 SettingsSection(title: "右下狀態窗外觀",
                                 footnote: "字型、字色與描邊和候選窗／模式提示共用同一組設定（也可在候選窗頁調整）；字級與背景透明度只影響右下狀態窗。背景透明度只套用底色、文字保持不透明；閒置 4 秒仍會淡到 35%。") {
                     sliderRow(label: "字級", value: $store.modeIndicatorFontSize, in: 10...24, step: 1,
