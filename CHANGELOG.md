@@ -1,10 +1,27 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.5-beta.4] - 2026-12-29
+
+### 新增
+
+- **可選常駐中英模式指示器（#50／#51）**：設定 → 模式提示新增「常駐指示器」三選一（`modeIndicatorStyle`：`off` 預設／`menubar`／`floating`）。`menubar` 在系統 menu bar 圖示旁另建獨立 `NSStatusItem` 顯示 `中`／`英`，點擊切換；`floating` 顯示右下可拖曳、位置記憶、閒置 4 秒變淡、滑過或打字恢復、點擊切換、右鍵重設／關閉的「蝦 中」／「蝦 英」非激活浮動藥丸。兩者互斥、只在 Yabomish 是目前 Input Source 時顯示，切到 ABC／其他輸入法自動隱藏；不修改系統原本代表 Input Source 的炸蝦圖示，也不受中央 HUD `showActivateToast` 影響。設定程式與 IM 共用 `prefsChanged` 即時同步；新增 `StatusIndicatorPolicy` 純邏輯、`ModeIndicatorUI` 與 headless 回歸鎖
+- **中英模式切換緩衝交接**：切換中英時不再一律丟棄未送出的組字。中文一般 CIN 字根（純 ASCII 字母、非特殊模式）切英文時直接轉為英文字面送出；英文聯想的 marked `engPrefix` 切中文時回填為 CIN 組字（小寫、不超過字表最大碼長），讓候選窗直接接續，超長或不合格則保留為英文字面。`,,` 指令、`PIN:`、萬用碼 `*`、注音／拼音／同音字維持照舊清除，不把指令字串送進文件。Shift／Caps Lock 與輸入選單 steady `setValue` 共用 `transitionEnglishMode`；新增純邏輯 `ModeSwitchHandoff`、`InputEngine.adoptComposingCode` 與 controller e2e E18
+- **AFM 補句快速開關（`,,FM`）**：新增內建命令 `,,FM` + Space 切換 `afmSuggest`（AFM 停頓補全）開／關，toast 顯示「AFM 補句 ON／OFF」；寫入共用 defaults 並廣播 `com.yabomish.prefsChanged` 同步設定視窗；開啟時若有語境立即重新排程，關閉後在途結果不再顯示。非 MINIMAL 將 `fm` 列為保留碼，`,,H` 與文件同步
+- **工程**：headless 回歸與 controller e2e 新增緩衝交接測試；詳見 `docs/audits/20261229-mode-switch-buffer-handoff.md`
+
+### 修正
+ 
+ - **nano 管理程式圖示**：`YabomishNanoPrefs.app` wrapper 的 `Info.plist` 漏寫 `CFBundleIconFile`，Finder／Dock 只顯示空白通用 App 圖示；現在 release 與原始碼安裝路徑都帶入 `icon_nano.icns` 並設定 `CFBundleIconFile=icon_nano`，與 nano 描線版識別一致
++- **候選窗顯示測試偏好殘留**：E15 候選窗渲染 e2e 改以 `defer` 還原字色、字型、描邊、位置、透明度與特效；先前測試中斷時會把 `#FF8800`／`serif`／`fixed` 留在 stable suite，造成字體看起來變橘色。已清除本機殘留並回到自適應預設
 
 ### 文件修正
 
 - 更正 issue #50 指出的圖示說明錯誤：menu bar 圖示代表系統輸入方式（Input Source），不隨 Yabomish 內部 Shift／Caps Lock 中英模式切換。移除 README／手冊／網站／App 內說明中「右上角圖示隨中英模式切換」敘述，補上中央 HUD（中文「Yabo」／英文「A」）與系統 ABC 英數輸入的替代方案，並新增常見問題；同步更正 0.4.0 歷史條目
+
+### 工程
+
+- `StatusIndicatorPolicy` 加入 headless 測試；`ModeIndicatorUI` 排除於 headless 測試（UI-only），另由完整編譯與實機 UI 冒煙驗證
+- 更新 README、docs/usage、App 內說明 FAQ、網站第 2／4／8／10 章、設定參考（79 鍵）、`skills/yabomish-settings` 與 variant matrix
 
 ## [0.5.5-beta.3] - 2026-12-28
 

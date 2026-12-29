@@ -1,0 +1,80 @@
+import Foundation
+import CoreGraphics
+
+/// Optional persistent Chinese/English mode indicator (issue #50 / #51).
+///
+/// This is a **Yabomish-internal mode** indicator, not the macOS Input Source
+/// menu bar icon. The system menu bar icon always represents the whole
+/// Yabomish Input Source and cannot be changed per internal mode.
+///
+/// Pure policy lives in Shared so both the IM and the settings app (and the
+/// headless test runner) use the same normalization, labels, and geometry.
+enum ModeIndicatorPolicy {
+    static let off = "off"
+    static let menubar = "menubar"
+    static let floating = "floating"
+    static let allStyles = [off, menubar, floating]
+
+    static let floatingMargin: CGFloat = 16
+    static let floatingMinWidth: CGFloat = 68
+    static let floatingHeight: CGFloat = 28
+    static let idleDelay: TimeInterval = 4.0
+    static let activeAlpha: CGFloat = 1.0
+    static let idleAlpha: CGFloat = 0.35
+
+    /// Unknown/legacy values always fall back to the default off.
+    static func normalizedStyle(_ raw: String?) -> String {
+        guard let raw, allStyles.contains(raw) else { return off }
+        return raw
+    }
+
+    static func shouldShow(style: String, yabomishSelected: Bool) -> Bool {
+        normalizedStyle(style) != off && yabomishSelected
+    }
+
+    static func menubarTitle(english: Bool) -> String {
+        english ? "英" : "中"
+    }
+
+    static func floatingTitle(english: Bool) -> String {
+        english ? "蝦 英" : "蝦 中"
+    }
+
+    static func menubarTooltip(english: Bool) -> String {
+        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中／英）"
+    }
+
+    static func floatingTooltip(english: Bool) -> String {
+        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中／英；拖曳可移動；右鍵可重設或關閉）"
+    }
+
+    /// TIS current input source ID may be the base bundle id or an input mode
+    /// id such as `…YabomishIM.English`; an unrelated source (ABC, another IM)
+    /// must not match a prefix-only accident.
+    static func isYabomishInputSourceID(_ id: String?, bundleID: String) -> Bool {
+        guard let id, !bundleID.isEmpty else { return false }
+        return id == bundleID || id.hasPrefix(bundleID + ".")
+    }
+
+    /// Default position: bottom-right inside the screen's visible frame (above
+    /// the Dock and below the menu bar), leaving a small margin.
+    static func defaultFloatingOrigin(size: CGSize, visibleFrame: CGRect,
+                                      margin: CGFloat = floatingMargin) -> CGPoint {
+        clampFloatingOrigin(CGPoint(x: visibleFrame.maxX - size.width - margin,
+                                    y: visibleFrame.minY + margin),
+                            size: size, visibleFrame: visibleFrame, margin: margin)
+    }
+
+    /// Keep the pill fully inside the visible frame with a margin. When the
+    /// screen is smaller than the pill, pin to the top-left margin instead of
+    /// letting min > max invert.
+    static func clampFloatingOrigin(_ origin: CGPoint, size: CGSize,
+                                    visibleFrame: CGRect, margin: CGFloat = floatingMargin) -> CGPoint {
+        let minX = visibleFrame.minX + margin
+        let maxX = max(minX, visibleFrame.maxX - margin - size.width)
+        let minY = visibleFrame.minY + margin
+        let maxY = max(minY, visibleFrame.maxY - margin - size.height)
+        return CGPoint(x: min(max(origin.x, minX), maxX),
+                       y: min(max(origin.y, minY), maxY))
+    }
+}

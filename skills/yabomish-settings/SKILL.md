@@ -79,11 +79,13 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「關掉全部聯想」 | `suggestEnabled` | `false` |
 | 「中文詞級聯想沒出現」 | `wordCorpus` | `wiki`（預設）/ `news` / `moedict` |
 | 「AFM 建議停留太久」 | `afmDisplayTimeout` | `6.0`（0 = 不清除） |
+| 「快速關閉／開啟 AFM 補句」 | `afmSuggest`（或輸入法中打 `,,FM` + Space） | `false`／`true` |
 | 「切英文的鍵改 caps lock」 | `englishToggleKey` | `capslock` / `both` / `none` |
 | 「中文組字字碼想顯示大寫」 | `composingCodeCase` | `upper` / `lower`（預設；僅顯示，不改查表） |
 | 「關掉模式切換／Caps 大小寫提示」 | `showActivateToast` | `false`（統一模式 HUD 閘門；指令回饋／錯誤／拆碼／密碼欄位／首次提示／語料下載／LLM 結果不受影響） |
+| 「一直顯示目前中／英模式（不改系統 menu bar 圖示）」 | `modeIndicatorStyle` | `off`（預設）/ `menubar`（獨立狀態列圖示）/ `floating`（右下可拖曳狀態窗）；兩者互斥，只在 Yabomish 是目前 Input Source 時顯示 |
 
-完整 78 鍵見 `docs/settings-reference.md`。
+完整 79 鍵見 `docs/settings-reference.md`。
 
 ## 排障速查
 
@@ -103,6 +105,7 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 
 - 正常行為：menu bar 圖示顯示的是輸入方式（Input Source），不是 Yabomish 內部中英模式；Shift／Caps Lock 只切內部模式，圖示維持炸蝦（不是設定漏開）
 - 目前模式看中央 HUD（中文 Yabo／英文 A）；要 menu bar 顯示 A 需切換到系統 ABC 輸入方式，屆時英文聯想、英文接續預測、AFM 英文續寫與 `,,` 指令不會作用
+- 若使用者要常駐內部模式指示，可改 `modeIndicatorStyle=menubar` 或 `floating`（預設 `off`）；這只是額外自繪指示器，不會改系統炸蝦圖示，切到 ABC 會自動隱藏。右下窗位置鍵為 `modeIndicatorX`／`modeIndicatorY`（刪除即回右下角預設）
 
 ### 設定改了沒生效
 

@@ -202,6 +202,7 @@ build_prefs() {
         "$ROOT/YabomishIM/Sources/Shared/AIKeychain.swift" \
         "$ROOT/YabomishIM/Sources/Shared/AIConfigValidation.swift" \
         "$ROOT/YabomishIM/Sources/Shared/SuggestionLayerOrder.swift" \
+        "$ROOT/YabomishIM/Sources/Shared/StatusIndicatorPolicy.swift" \
         "$ROOT/YabomishIM/Sources/Shared/OutlinedLabel.swift"
     # Shared/ 下的 UserEnglishDict、AIKeychain、AIConfigValidation、OutlinedLabel 與 IM 共用，
     # 須與 yabomish.sh build_prefs 同步（單獨編 Prefs/Sources 會缺型別）
@@ -220,6 +221,7 @@ build_nano_prefs_wrapper() {
     mkdir -p "$NANO_PREFS_WRAPPER/Contents/MacOS" "$NANO_PREFS_WRAPPER/Contents/Resources"
     cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$NANO_PREFS_WRAPPER/Contents/MacOS/"
     cp -R "$PREFS_APP/Contents/Resources/." "$NANO_PREFS_WRAPPER/Contents/Resources/" 2>/dev/null || true
+    cp "$ROOT/YabomishIM/Resources/icon_nano.icns" "$NANO_PREFS_WRAPPER/Contents/Resources/"
     cat > "$NANO_PREFS_WRAPPER/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -230,6 +232,7 @@ build_nano_prefs_wrapper() {
 	<key>CFBundleDisplayName</key><string>Yabomish nano 偏好設定</string>
 	<key>CFBundleExecutable</key><string>launch</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleIconFile</key><string>icon_nano</string>
 	<key>CFBundleShortVersionString</key><string>$VER</string>
 	<key>CFBundleVersion</key><string>$VER</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

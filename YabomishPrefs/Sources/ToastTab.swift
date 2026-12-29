@@ -14,6 +14,25 @@ struct ToastTab: View {
                           on: $store.showActivateToast)
             }
 
+            SettingsSection(title: "常駐模式指示器",
+                            footnote: "額外顯示目前是中文或英文模式，只反映 Yabomish 內部中英模式，不會改變系統 menu bar 的炸蝦圖示；切到 ABC／其他輸入法時自動隱藏。三個選項互斥，預設關閉，且不受上方「顯示模式提示」影響。") {
+                SegmentedRow("常駐指示器", selection: $store.modeIndicatorStyle,
+                             options: [("off", "關閉"), ("menubar", "選單列"), ("floating", "右下狀態窗")])
+                if store.modeIndicatorStyle == "floating" {
+                    InsetDivider()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("右下狀態窗位置").font(Typo.body)
+                            Text("可拖曳移動；閒置 4 秒變淡，滑過或打字恢復。右鍵也可重設／關閉。")
+                                .font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button("重設位置") { store.resetModeIndicatorPosition() }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                }
+            }
+
             SettingsSection(title: "顯示",
                             footnote: "字體、字色與描邊在「候選窗」頁設定，與候選字共用。") {
                 VStack(spacing: 10) {

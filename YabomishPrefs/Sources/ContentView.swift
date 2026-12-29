@@ -55,7 +55,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "聯想語料",       page: "聯想", keywords: "語料 基本款 全量 暫不用 corpus lite full none 下載"),
     .init(title: "方向鍵瀏覽聯想候選", page: "聯想", keywords: "方向鍵 瀏覽 候選 arrows"),
     .init(title: "聯想預先反白",   page: "聯想", keywords: "反白 preselect"),
-    .init(title: "AFM 停頓補全",   page: "聯想", keywords: "afm 停頓 補全 續寫 下一句 候選 秒數"),
+    .init(title: "AFM 停頓補全",   page: "聯想", keywords: "afm fm 停頓 補全 續寫 下一句 候選 秒數 快速開關"),
     .init(title: "語境切換",       page: "聯想", keywords: "語境 context"),
     .init(title: "聯想層順序",     page: "聯想", keywords: "層 順序 emoji 詞庫 字級"),
     .init(title: "詞級語料來源",   page: "聯想", keywords: "萌典 維基 新聞 corpus"),
@@ -77,6 +77,8 @@ private let settingIndex: [SettingHit] = [
     .init(title: "拇指提示",       page: "候選窗", keywords: "拇指 thumb 色點 左右手 space"),
     // 模式提示
     .init(title: "模式提示",       page: "模式提示", keywords: "提示 toast hud 中 A abc ABC caps lock 大小寫 切入"),
+    .init(title: "常駐模式指示器", page: "模式提示", keywords: "常駐 指示器 menubar 選單列 狀態列 右下 狀態窗 floating indicator 中 英"),
+    .init(title: "重設狀態窗位置", page: "模式提示", keywords: "右下 狀態窗 位置 重設 reset floating"),
     .init(title: "提示字級",       page: "模式提示", keywords: "字級 大小 font size 提示"),
     .init(title: "提示透明度",     page: "模式提示", keywords: "透明度 opacity"),
     // AI

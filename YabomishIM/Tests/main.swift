@@ -210,6 +210,30 @@ func testRealCommaCommand() {
     check(engine.composing.isEmpty, "escape exits comma command")
 }
 
+func testAFMQuickToggleCommand() {
+    let prev = YabomishPrefs.afmSuggest
+    defer {
+        YabomishPrefs.afmSuggest = prev
+        YabomishPrefs.postPrefsChanged()
+    }
+    YabomishPrefs.afmSuggest = false
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+
+    for c in [",", ",", "f", "m"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(YabomishPrefs.afmSuggest, true, ",,FM enables AFM 補句")
+    checkEqual(mock.toasts.last, "AFM 補句 ON", ",,FM ON toast")
+    check(engine.composing.isEmpty, ",,FM clears composing")
+    check(mock.commits.isEmpty, ",,FM does not commit text")
+
+    for c in [",", ",", "f", "m"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(YabomishPrefs.afmSuggest, false, ",,FM disables AFM 補句")
+    checkEqual(mock.toasts.last, "AFM 補句 OFF", ",,FM OFF toast")
+}
+
 func testCommaCommandTextExpand() {
     // commands.json v2 契約：type:text 跨平台展開
     let tmp = NSTemporaryDirectory() + "/cmd-test-\(UUID().uuidString).json"
@@ -953,7 +977,7 @@ func testReservedWordsCoverBuiltinsAndModes() {
     for mode in CommaCommandHelp.modeMap.keys {
         check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
     }
-    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
     for code in builtins {
         check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
     }
@@ -1429,6 +1453,7 @@ testRealBackspace()
 testRealEscape()
 testRealModeSwitch()
 testRealCommaCommand()
+testAFMQuickToggleCommand()
 testCommaCommandTextExpand()
 testHermesEndpointLoopbackOnly()
 testHermesReplyParsing()
@@ -1501,6 +1526,8 @@ testComposingCodeDisplay()
 testComposingCodeCasePref()
 testEnglishCaseHint()
 testModeHintChannel()
+testModeSwitchHandoff()
+testModeIndicatorPolicy()
 testWikiWordNgramLiveBin()
 testEnglishTrieBundledWordList()
 
@@ -1568,6 +1595,129 @@ func testModeHintChannel() {
     engine.handleLetter("t"); engine.handleLetter("o"); engine.handleSpace()
     checkEqual(mock.modeHints, ["同音字模式：打碼送字後列同音字"],
                ",,TO entry routes to mode-hint channel")
+}
+
+func testModeIndicatorPolicy() {
+    // 純規則：正規化／顯示／可見性（off/menubar/floating 三選一互斥）
+    checkEqual(ModeIndicatorPolicy.normalizedStyle(nil), "off", "indicator default off")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("menubar"), "menubar", "indicator menubar preserved")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("floating"), "floating", "indicator floating preserved")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("hidden"), "off", "indicator unknown falls back off")
+    check(!ModeIndicatorPolicy.shouldShow(style: "off", yabomishSelected: true), "off never shows")
+    check(ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: true), "menubar shows when Yabomish selected")
+    check(!ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: false), "menubar hidden when ABC selected")
+    check(ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: true), "floating shows when Yabomish selected")
+    check(!ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: false), "floating hidden when ABC selected")
+    checkEqual(ModeIndicatorPolicy.menubarTitle(english: false), "中", "menubar Chinese title")
+    checkEqual(ModeIndicatorPolicy.menubarTitle(english: true), "英", "menubar English title")
+    checkEqual(ModeIndicatorPolicy.floatingTitle(english: false), "蝦 中", "floating Chinese title")
+    checkEqual(ModeIndicatorPolicy.floatingTitle(english: true), "蝦 英", "floating English title")
+    check(ModeIndicatorPolicy.menubarTooltip(english: true).contains("點擊切換"), "menubar tooltip explains click toggle")
+    check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIM",
+                                                       bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "exact bundle id matches")
+    check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIM.English",
+                                                       bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "English mode id matches bundle prefix")
+    check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIMNano",
+                                                       bundleID: "com.yabomishim.inputmethod.YabomishIMNano"),
+          "nano bundle id matches")
+    check(!ModeIndicatorPolicy.isYabomishInputSourceID("com.apple.keylayout.ABC",
+                                                        bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "ABC input source is not Yabomish")
+    check(!ModeIndicatorPolicy.isYabomishInputSourceID(nil,
+                                                        bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "nil input source id is not Yabomish")
+
+    // 幾何：預設右下角、拖曳位置夾回 visibleFrame（保留 margin）
+    let visible = CGRect(x: 100, y: 50, width: 1200, height: 700)
+    let size = CGSize(width: 80, height: 28)
+    let home = ModeIndicatorPolicy.defaultFloatingOrigin(size: size, visibleFrame: visible)
+    checkEqual(home.x, 1204, "floating default x = visibleFrame.maxX - width - 16")
+    checkEqual(home.y, 66, "floating default y = visibleFrame.minY + 16")
+    let clampedLow = ModeIndicatorPolicy.clampFloatingOrigin(CGPoint(x: -500, y: -500),
+                                                             size: size, visibleFrame: visible)
+    checkEqual(clampedLow.x, 116, "floating clamps left margin")
+    checkEqual(clampedLow.y, 66, "floating clamps bottom margin")
+    let clampedHigh = ModeIndicatorPolicy.clampFloatingOrigin(CGPoint(x: 99999, y: 99999),
+                                                              size: size, visibleFrame: visible)
+    checkEqual(clampedHigh.x, 1204, "floating clamps right margin")
+    checkEqual(clampedHigh.y, 706, "floating clamps top margin")
+
+    // 偏好 setter 正規化與位置儲存 round-trip（沿用 stable suite，測試後還原）
+    let ud = YabomishPrefs.defaults
+    let prevStyle = ud.object(forKey: "modeIndicatorStyle")
+    let prevX = ud.object(forKey: "modeIndicatorX")
+    let prevY = ud.object(forKey: "modeIndicatorY")
+    defer {
+        if let prevStyle { ud.set(prevStyle, forKey: "modeIndicatorStyle") }
+        else { ud.removeObject(forKey: "modeIndicatorStyle") }
+        if let prevX, let prevY { ud.set(prevX, forKey: "modeIndicatorX"); ud.set(prevY, forKey: "modeIndicatorY") }
+        else { ud.removeObject(forKey: "modeIndicatorX"); ud.removeObject(forKey: "modeIndicatorY") }
+        YabomishPrefs.modeIndicatorStyle = "off"
+    }
+    YabomishPrefs.modeIndicatorStyle = "floating"
+    checkEqual(YabomishPrefs.modeIndicatorStyle, "floating", "indicator style round-trip")
+    YabomishPrefs.modeIndicatorStyle = "bogus"
+    checkEqual(YabomishPrefs.modeIndicatorStyle, "off", "invalid indicator style falls back off")
+    YabomishPrefs.modeIndicatorOrigin = CGPoint(x: 321, y: 654)
+    checkEqual(YabomishPrefs.modeIndicatorOrigin?.x, 321, "indicator origin x round-trip")
+    checkEqual(YabomishPrefs.modeIndicatorOrigin?.y, 654, "indicator origin y round-trip")
+    YabomishPrefs.modeIndicatorOrigin = nil
+    check(YabomishPrefs.modeIndicatorOrigin == nil, "indicator origin clear restores default")
+}
+
+func testModeSwitchHandoff() {
+    // — 純規則：
+    checkEqual(ModeSwitchHandoff.literalForEnglish(composing: "ab", isSpecialMode: false), "ab",
+               "中文一般字根切英文→保留為英文字面")
+    checkEqual(ModeSwitchHandoff.literalForEnglish(composing: "Ab", isSpecialMode: false), "Ab",
+               "literalForEnglish 保留輸入大小寫")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "ab", isSpecialMode: true) == nil,
+          "特殊模式不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: ",,afm", isSpecialMode: false) == nil,
+          ",, 指令不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "PIN:ab", isSpecialMode: false) == nil,
+          "PIN 標籤不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "a*b", isSpecialMode: false) == nil,
+          "萬用碼 * 不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "ab[ㄅ]", isSpecialMode: false) == nil,
+          "同音字括號不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "", isSpecialMode: false) == nil,
+          "空組字不交接")
+
+    checkEqual(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "AbC", maxLength: 5), "abc",
+               "英文 prefix 回填 CIN 碼轉小寫")
+    checkEqual(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "hello", maxLength: 5), "hello",
+               "長度等於 maxCodeLength 可回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "hello", maxLength: 4) == nil,
+          "超過 maxCodeLength 不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "ab1", maxLength: 5) == nil,
+          "非字母不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "a*b", maxLength: 5) == nil,
+          "萬用碼字元不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "", maxLength: 5) == nil,
+          "空 prefix 不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "ab", maxLength: 0) == nil,
+          "maxLength 0 不回填")
+
+    // — Engine API：
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    check(engine.adoptComposingCode("AB"), "engine 接受合法英文 prefix")
+    checkEqual(engine.composing, "ab", "回填後 engine.composing 為小寫 CIN 碼")
+    checkEqual(mock.composingUpdates.last, "ab", "回填會通知 composing")
+    engine.handleEscape()
+    mock.reset()
+
+    engine.setEnglishMode(true)
+    check(!engine.adoptComposingCode("ab"), "英文模式不接受回填")
+    check(mock.composingUpdates.isEmpty, "拒絕時不通知 composing")
+    engine.setEnglishMode(false)
+    check(!engine.adoptComposingCode(String(repeating: "a", count: 100)),
+          "超長碼不投入 engine composing")
+    check(!engine.adoptComposingCode("a*b"), "非字母碼不投入 engine composing")
 }
 
 func testAFMLanguage() {

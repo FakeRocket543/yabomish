@@ -472,6 +472,27 @@ final class InputEngine {
         delegate?.engineDidShowModeHint(_currentModeLabel)
     } }
 
+    /// 英文聯想 marked 前綴切回中文時回填 CIN 組字（模式切換緩衝交接）。
+    /// 只接受一般中文模式（非特殊模式）、ASCII 字母且不超過字表最大碼長；
+    /// 不自動送字，只顯示 marked 字碼與候選窗，讓使用者接續選字。
+    @discardableResult
+    func adoptComposingCode(_ raw: String) -> Bool { sync {
+        guard !_isEnglishMode, !_isZhuyinMode, !_isPinyinMode, !_isSameSoundMode,
+              !_isPinMode, !_isInCommaCommand else { return false }
+        guard let code = ModeSwitchHandoff.chineseCode(fromEnglishPrefix: raw,
+                                                       maxLength: cinTable.maxCodeLength) else {
+            return false
+        }
+        _composing = code
+        _isWildcard = false
+        _currentSnippet = nil
+        _lastWasEmptySpace = false
+        _refreshCandidates()
+        _notifyComposing()
+        _notifyCandidates()
+        return true
+    } }
+
     func exitZhuyinMode() { sync {
         _exitZhuyinModeImpl()
     } }
@@ -743,6 +764,14 @@ final class InputEngine {
             let on = !YabomishPrefs.suggestEnabled
             YabomishPrefs.suggestEnabled = on
             delegate?.engineDidShowToast(on ? "聯想 ON" : "聯想 OFF"); return
+        }
+        if cmd == "fm" {
+            let on = !YabomishPrefs.afmSuggest
+            YabomishPrefs.afmSuggest = on
+            YabomishPrefs.postPrefsChanged()
+            delegate?.engineDidShowToast(on ? "AFM 補句 ON" : "AFM 補句 OFF")
+            if on { maybeTriggerAFM() }
+            return
         }
         if cmd.hasPrefix("x") {
             let sub = String(cmd.dropFirst())

@@ -270,6 +270,7 @@ build_prefs() {
         "${AI_SRCS[@]}" \
         "$IM_SRC/Shared/AIConfigValidation.swift" \
         "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
+        "$IM_SRC/Shared/StatusIndicatorPolicy.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     sign_app "$PREFS_APP" "com.yabomish.prefs"
@@ -391,6 +392,7 @@ install_prefs() {
         mkdir -p "$WAPP/Contents/MacOS" "$WAPP/Contents/Resources"
         cp "$PREFS_APP/Contents/MacOS/YabomishPrefs" "$WAPP/Contents/MacOS/"
         cp -R "$PREFS_APP/Contents/Resources" "$WAPP/Contents/" 2>/dev/null || true
+        cp "$IM_RES/icon_nano.icns" "$WAPP/Contents/Resources/"
         cat > "$WAPP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -401,6 +403,7 @@ install_prefs() {
 	<key>CFBundleDisplayName</key><string>Yabomish nano 偏好設定</string>
 	<key>CFBundleExecutable</key><string>launch</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleIconFile</key><string>icon_nano</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 </dict>
 </plist>

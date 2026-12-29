@@ -373,6 +373,25 @@ do {
     let savedPos = YabomishPrefs.panelPosition
     let savedAlpha = YabomishPrefs.fixedAlpha
     let savedVE = YabomishPrefs.visualEffects
+    // E15 會把候選窗字色／字體／描邊／位置寫進 stable suite；測試中途失敗或
+    // 被中斷時也不能把使用者實際偏好留在測試值（#FF8800／serif／fixed）。
+    defer {
+        panel.hide()
+        if let saved = savedColorObj as? String {
+            YabomishPrefs.toastTextColor = saved
+        } else {
+            d.removeObject(forKey: "toastTextColor")
+            YabomishPrefs.postPrefsChanged()
+        }
+        YabomishPrefs.toastFontStyle = savedStyle
+        YabomishPrefs.toastStroke = savedStroke
+        YabomishPrefs.toastStrokeColor = savedStrokeColor
+        YabomishPrefs.highContrast = savedHC
+        YabomishPrefs.panelPosition = savedPos
+        YabomishPrefs.fixedAlpha = savedAlpha
+        YabomishPrefs.visualEffects = savedVE
+        YabomishPrefs.postPrefsChanged()
+    }
 
     func e15Labels() -> [NSTextField] {
         for v in panel.contentView?.subviews ?? [] {
@@ -466,14 +485,6 @@ do {
     check(!serifReg.fontDescriptor.symbolicTraits.contains(.bold),
           "E15i3 明體 regular 不帶 .bold")
 
-    panel.hide()
-    YabomishPrefs.toastFontStyle = savedStyle
-    YabomishPrefs.toastStroke = savedStroke
-    YabomishPrefs.toastStrokeColor = savedStrokeColor
-    YabomishPrefs.highContrast = savedHC
-    YabomishPrefs.panelPosition = savedPos
-    YabomishPrefs.fixedAlpha = savedAlpha
-    YabomishPrefs.visualEffects = savedVE
 }
 
 // ─── E16: 組字字碼大小寫顯示（issue #49）───
@@ -608,6 +619,101 @@ do {
                                       isEnglishMode: true, capsLockToggles: true),
           "E17j Caps 作為中英切換鍵時不彈大小寫提示")
     c2.engine.setEnglishMode(false)
+}
+
+// ─── E18: 中英模式切換緩衝交接（buffer handoff）───
+do {
+    let savedToggle = YabomishPrefs.englishToggleKey
+    let savedSuggest = YabomishPrefs.englishSuggest
+    let savedAuto = YabomishPrefs.autoCommit
+    let savedToast = YabomishPrefs.showActivateToast
+    let defaults = YabomishPrefs.defaults
+    let savedAppModeMemory = defaults.object(forKey: "appModeMemory")
+    let savedGlobalEnglish = defaults.object(forKey: "globalEnglishMode")
+    defer {
+        YabomishPrefs.englishToggleKey = savedToggle
+        YabomishPrefs.englishSuggest = savedSuggest
+        YabomishPrefs.autoCommit = savedAuto
+        YabomishPrefs.showActivateToast = savedToast
+        if let savedAppModeMemory { defaults.set(savedAppModeMemory, forKey: "appModeMemory") }
+        else { defaults.removeObject(forKey: "appModeMemory") }
+        if let savedGlobalEnglish { defaults.set(savedGlobalEnglish, forKey: "globalEnglishMode") }
+        else { defaults.removeObject(forKey: "globalEnglishMode") }
+        CandidatePanel.shared.hide()
+    }
+    YabomishPrefs.englishToggleKey = "shift"
+    YabomishPrefs.englishSuggest = true
+    YabomishPrefs.autoCommit = false
+    YabomishPrefs.showActivateToast = true
+
+    func quickShift(_ c: RecordingController, _ m: MockClient) {
+        let t = ProcessInfo.processInfo.systemUptime
+        _ = c.handleWithNewEngine(flagsEvent(56, [.shift], ts: t), client: m)
+        _ = c.handleWithNewEngine(flagsEvent(56, [], ts: t + 0.1), client: m)
+    }
+
+    // E18a: 中文 CIN 字根 compose 中切英文 → 保留為英文字面，不丟字
+    let c1 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m1 = MockClient()
+    _ = c1.handleWithNewEngine(keyEvent(0), client: m1)   // a
+    _ = c1.handleWithNewEngine(keyEvent(11), client: m1)  // b
+    check(m1.marked == "ab", "E18a0 中文組字 marked=ab")
+    check(c1.engine.composing == "ab", "E18a0b 中文 engine.composing=ab")
+    quickShift(c1, m1)
+    check(c1.engine.isEnglishMode, "E18a 中文 compose 中切英文")
+    check(m1.inserted.last == "ab", "E18a2 字根交接為英文字面 ab (got \(m1.inserted))")
+    check(m1.marked.isEmpty, "E18a3 切換後 marked 清空")
+    check(c1.engine.composing.isEmpty, "E18a4 切換後 engine composing 清空")
+
+    // E18b: `,,` 指令 compose 中切英文 → 不把指令字串送進文件
+    let c2 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m2 = MockClient()
+    for code: UInt16 in [43, 43, 1] { // , , s
+        _ = c2.handleWithNewEngine(keyEvent(code), client: m2)
+    }
+    check(c2.engine.composing.hasPrefix(",,"), "E18b0 ,, 指令 compose")
+    quickShift(c2, m2)
+    check(c2.engine.isEnglishMode, "E18b 指令 compose 中可切英文")
+    check(m2.inserted.isEmpty, "E18b2 不把 ,, 指令字串送進文件 (got \(m2.inserted))")
+    check(c2.engine.composing.isEmpty, "E18b3 指令 compose 清空")
+
+    // E18c: 英文聯想 marked prefix → 切中文回填 CIN compose，不直接送出
+    // 直接注入 engPrefix/marked，避免螢幕鎖定時 IsSecureEventInputEnabled 讓英文聯想停用。
+    let c3 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m3 = MockClient()
+    c3.engine.setEnglishMode(true)
+    c3.engPrefix = "ab"
+    m3.setMarkedText("ab", selectionRange: NSRange(location: 2, length: 0),
+                     replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+    check(m3.marked == "ab", "E18c0 英文聯想 marked=ab")
+    quickShift(c3, m3)
+    check(!c3.engine.isEnglishMode, "E18c 英文 prefix 中切中文")
+    check(c3.engine.composing == "ab", "E18c2 prefix 回填中文 compose")
+    check(m3.marked == "ab", "E18c3 marked 仍顯示 ab（中文組字）")
+    check(m3.inserted.isEmpty, "E18c4 回填不直接送出字面")
+    check(c3.engPrefix.isEmpty, "E18c5 英文 prefix 清空")
+
+    // E18d: 英文 prefix 超長 → 保留為英文字面，不默默消失
+    let c4 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m4 = MockClient()
+    c4.engine.setEnglishMode(true)
+    let tooLong = String(repeating: "a", count: max(8, YabomishInputController.cinTable.maxCodeLength + 1))
+    c4.engPrefix = tooLong
+    c4.transitionEnglishMode(to: false, client: m4)
+    check(!c4.engine.isEnglishMode, "E18d 超長 prefix 仍可切中文")
+    check(m4.inserted.last == tooLong, "E18d2 超長 prefix 保留為英文字面")
+    check(c4.engine.composing.isEmpty, "E18d3 超長 prefix 不投入 composing")
+    check(m4.marked.isEmpty, "E18d4 超長 prefix 切換後 marked 清空")
+
+    // E18e: 輸入法選單 steady setValue 切英文也走同一交接
+    let c5 = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m5 = MockClient()
+    _ = c5.handleWithNewEngine(keyEvent(0), client: m5)   // a
+    _ = c5.handleWithNewEngine(keyEvent(11), client: m5)  // b
+    c5.setValue(devID + ".English", forTag: kTextServiceInputModePropertyTag, client: m5)
+    check(c5.engine.isEnglishMode, "E18e 選單 steady setValue 切英文")
+    check(m5.inserted.last == "ab", "E18e2 選單切換也交接英文字面")
+    check(m5.marked.isEmpty, "E18e3 選單切換標記清空")
 }
 
 print("\n=== \(passed) passed, \(failed) failed ===")

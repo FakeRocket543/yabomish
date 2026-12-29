@@ -319,6 +319,26 @@ import Foundation
         get { access(keyPath: \.showActivateToast); return ud.object(forKey: "showActivateToast") as? Bool ?? true }
         set { withMutation(keyPath: \.showActivateToast) { ud.set(newValue, forKey: "showActivateToast") }; postChange() }
     }
+    /// 可選的常駐中英模式指示器："off"（預設）／"menubar"（選單列獨立圖示）／"floating"（右下狀態窗）
+    var modeIndicatorStyle: String {
+        get {
+            access(keyPath: \.modeIndicatorStyle)
+            let raw = ud.string(forKey: "modeIndicatorStyle") ?? "off"
+            return ModeIndicatorPolicy.allStyles.contains(raw) ? raw : "off"
+        }
+        set {
+            withMutation(keyPath: \.modeIndicatorStyle) {
+                ud.set(ModeIndicatorPolicy.normalizedStyle(newValue), forKey: "modeIndicatorStyle")
+            }
+            postChange()
+        }
+    }
+    /// 清除右下狀態窗拖曳位置，回到預設右下角。
+    func resetModeIndicatorPosition() {
+        ud.removeObject(forKey: "modeIndicatorX")
+        ud.removeObject(forKey: "modeIndicatorY")
+        postChange()
+    }
     var debugMode: Bool {
         get { access(keyPath: \.debugMode); return ud.object(forKey: "debugMode") as? Bool ?? false }
         set { withMutation(keyPath: \.debugMode) { ud.set(newValue, forKey: "debugMode") }; postChange() }
