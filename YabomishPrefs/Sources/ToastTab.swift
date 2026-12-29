@@ -33,8 +33,56 @@ struct ToastTab: View {
                 }
             }
 
+            if store.modeIndicatorStyle == "floating" {
+                SettingsSection(title: "右下狀態窗外觀",
+                                footnote: "字型、字色與描邊和候選窗／模式提示共用同一組設定（也可在候選窗頁調整）；字級與背景透明度只影響右下狀態窗。背景透明度只套用底色、文字保持不透明；閒置 4 秒仍會淡到 35%。") {
+                    sliderRow(label: "字級", value: $store.modeIndicatorFontSize, in: 10...24, step: 1,
+                              format: { "\(Int($0)) pt" })
+                    InsetDivider()
+                    SegmentedRow("字型", selection: $store.toastFontStyle,
+                                 options: [("system", "系統"), ("rounded", "圓體"),
+                                           ("serif", "明體"), ("heiti", "黑體"),
+                                           ("kaiti", "楷體")])
+                    InsetDivider()
+                    HStack {
+                        Text("字色").font(Typo.body)
+                        Spacer()
+                        ColorPicker("", selection: $store.toastTextColor.asColor(), supportsOpacity: false)
+                            .labelsHidden()
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    InsetDivider()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("描邊").font(Typo.body)
+                            if !store.toastStroke {
+                                Text("需開啟候選字描邊").font(Typo.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        ColorPicker("", selection: $store.toastStrokeColor.asColor(), supportsOpacity: false)
+                            .labelsHidden()
+                            .disabled(!store.toastStroke)
+                            .opacity(store.toastStroke ? 1 : 0.5)
+                        Toggle("", isOn: $store.toastStroke)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .accessibilityHint(store.toastStroke ? "" : "需開啟候選字描邊")
+                    InsetDivider()
+                    sliderRow(label: "描邊粗細", value: $store.toastStrokeWidth, in: 0.5...4.0, step: 0.5,
+                              format: { "\($0) px" },
+                              disabledReason: store.toastStroke ? nil : "需開啟候選字描邊")
+                    InsetDivider()
+                    sliderRow(label: "背景透明度", value: $store.modeIndicatorBgOpacity, in: 0.3...1.0, step: 0.05,
+                              format: { "\(Int($0 * 100))%" })
+                }
+            }
+
             SettingsSection(title: "顯示",
-                            footnote: "字體、字色與描邊在「候選窗」頁設定，與候選字共用。") {
+                            footnote: "中央 HUD 顯示時的提示字級與透明度；字體、字色與描邊與候選窗／右下狀態窗外觀共用。") {
                 VStack(spacing: 10) {
                     sliderRow(label: "字級", value: $store.toastFontSize, in: 20...72, step: 2, format: { "\(Int($0)) pt" })
                     sliderRow(label: "透明度", value: $store.toastOpacity, in: 0.3...1.0, step: 0.05, format: { "\(Int($0 * 100))%" })
@@ -45,17 +93,26 @@ struct ToastTab: View {
     }
 
     @ViewBuilder
-    private func sliderRow(label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, format: @escaping (Double) -> String) -> some View {
+    private func sliderRow(label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, format: @escaping (Double) -> String, disabledReason: String? = nil) -> some View {
         HStack {
-            Text(label).font(Typo.body).frame(width: 80, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(Typo.body).frame(width: 80, alignment: .leading)
+                if let disabledReason {
+                    Text(disabledReason).font(Typo.caption).foregroundStyle(.secondary)
+                }
+            }
             Slider(value: value, in: range, step: step)
+                .disabled(disabledReason != nil)
             Stepper("", value: value, in: range, step: step)
                 .labelsHidden()
+                .disabled(disabledReason != nil)
             Text(format(value.wrappedValue)).font(Typo.bodyMono)
                 .frame(minWidth: 48, alignment: .trailing)
         }
+        .opacity(disabledReason != nil ? 0.5 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
         .accessibilityValue(format(value.wrappedValue))
+        .accessibilityHint(disabledReason ?? "")
     }
 }

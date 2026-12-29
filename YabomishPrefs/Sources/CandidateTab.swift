@@ -40,7 +40,7 @@ struct CandidateTab: View {
             }
 
             SettingsSection(title: "候選字體",
-                            footnote: "字體、字色與描邊同時套用於候選窗與模式提示；反白列保留系統選取色。") {
+                            footnote: "字體、字色與描邊同時套用於候選窗、模式提示與右下狀態窗；反白列保留系統選取色。") {
                 SegmentedRow("字型", selection: $store.toastFontStyle,
                              options: [("system", "系統"), ("rounded", "圓體"),
                                        ("serif", "明體"), ("heiti", "黑體"),

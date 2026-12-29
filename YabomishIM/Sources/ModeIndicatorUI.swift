@@ -106,16 +106,46 @@ final class ModeIndicatorPanel: NSPanel {
     /// its current origin. The controller clamps/repositions afterwards.
     func update(text: String, appearance: NSAppearance?) {
         self.appearance = appearance
-        label.stringValue = text
+        applyLabelStyle(text)
         label.sizeToFit()
         let labelWidth = ceil(label.frame.width)
+        let labelHeight = ceil(label.frame.height)
         let size = NSSize(width: max(labelWidth + 28, ModeIndicatorPolicy.floatingMinWidth),
-                          height: ModeIndicatorPolicy.floatingHeight)
+                          height: max(ModeIndicatorPolicy.floatingHeight, labelHeight + 12))
         setFrame(NSRect(origin: frame.origin, size: size), display: true)
         content.frame = NSRect(origin: .zero, size: size)
         applyBackdrop(size: size)
-        label.frame = NSRect(x: 0, y: (size.height - label.frame.height) / 2,
-                             width: size.width, height: label.frame.height)
+        label.frame = NSRect(x: 0, y: (size.height - labelHeight) / 2,
+                             width: size.width, height: labelHeight)
+    }
+
+    /// 右下狀態窗沿用候選字體的字型／字色／描邊（toastFontStyle 等），
+    /// 字級與背景透明度由自己的 modeIndicatorFontSize／modeIndicatorBgOpacity 控制。
+    private func applyLabelStyle(_ text: String) {
+        let fontSize = YabomishPrefs.modeIndicatorFontSize
+        let style = YabomishPrefs.toastFontStyle
+        let font: NSFont = style == "system"
+            ? NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+            : TextStyle.font(style: style, size: fontSize, weight: .semibold)
+        let textColor = Self.customTextColor() ?? NSColor.labelColor
+        label.font = font
+        label.textColor = textColor
+        var attrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: textColor
+        ]
+        if YabomishPrefs.toastStroke {
+            attrs[.strokeColor] = TextStyle.color(YabomishPrefs.toastStrokeColor, fallback: .black)
+            attrs[.strokeWidth] = TextStyle.strokePercent(px: YabomishPrefs.toastStrokeWidth,
+                                                          fontSize: fontSize)
+        }
+        label.attributedStringValue = NSAttributedString(string: text, attributes: attrs)
+    }
+
+    /// 使用者明確設過 toastTextColor 才用自訂色；否則跟隨 .labelColor 深淺自適應。
+    private static func customTextColor() -> NSColor? {
+        guard YabomishPrefs.defaults.object(forKey: "toastTextColor") != nil else { return nil }
+        return TextStyle.color(YabomishPrefs.toastTextColor, fallback: .labelColor)
     }
 
     private func applyBackdrop(size: NSSize) {
@@ -139,6 +169,7 @@ final class ModeIndicatorPanel: NSPanel {
         default:
             view = Self.hudBackdrop(frame: rect, radius: radius)
         }
+        view.alphaValue = YabomishPrefs.modeIndicatorBgOpacity
         content.addSubview(view, positioned: .below, relativeTo: label)
         backdrop = view
     }
