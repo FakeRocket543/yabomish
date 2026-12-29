@@ -159,7 +159,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（純字形，同樣自動還原） |
 | `,,VS` | 貼上繁→簡（台灣用語→大陸用語，`計程車兵`→`的士兵`；同樣自動還原） |
-| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原） |
+| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原）；剪貼簿只有圖片時改以 Apple Vision OCR 辨識後套用同樣轉換 |
+| `,,TR` | 用 macOS 26+ 系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 輸入 → 系統翻譯 選（預設繁體中文），亦可寫成 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次指定目標（不自動下載語言包、不上傳；上限 1500 字） |
 
 ### 聯想輸入
 
@@ -211,7 +212,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - `open` — 開啟/切換到指定 app
 - `shell` — 執行任意 shell 命令（5 秒超時）
 - `,,RL` 重載字表時一併重載自訂指令
-- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境保留）。
+- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm`、`tr` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境、`tr` 為翻譯指令保留）。
 
 ## 設定程式（YabomishPrefs.app）
 
@@ -457,7 +458,7 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 想自己調設定或請 AI 助手幫忙改？
 
-- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 83 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
+- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 84 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
 - **本機設定 CLI**：`python3 tools/yabomishctl.py schema --json`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`——寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`；手動 `defaults write` 仍需補發通知或重啟 IM
 - **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——說明 CLI／schema 用法、三個 variant 的 domain 差異、6 組情境模版與常見排障；repo skill 不會自動被 omp 掃描，需以 `omp --skill=skills/yabomish-settings` 載入（或安裝到 agent skills 目錄）
 

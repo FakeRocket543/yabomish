@@ -152,7 +152,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 | `,,P` | 打開設定程式 |
 | `,,AI` / `,,AI〈prompt〉` | AI 生成送到游標處--空指令開獨立浮動輸入窗(可打中文/空白,Enter 送出、Esc 取消);有內容直送。後端於設定→AI 選（本機指令預設 `fm`,30s 逾時／API 端點,60s／已存端點／本機 agent）;焦點切走改放剪貼簿 |
 | `,,AFM〈文字〉` / `,,AFMR` | AFM 會話語境設定／回預設（記憶體保存、不存檔、切 app 即失效，上限 60 字）；單打 `,,AFM` 僅顯示用法 toast，不清除語境；中文語境請經浮動窗貼上。詳見〈AFM 停頓補全〉 |
-| `,,INSG` 等 preset 碼 / `,,PR` | 自訂預設 prompt--commands.json `type:"preset"` 條目(`name` 顯示名、`prompt` 樣板、`ai` 專屬來源);preset key 即指令:`,,INSG` 或 `,,INSG〈補打〉` 直接啟用(最長前綴、碼後字代入 `{input}`);`,,PR` 開浮動選單瀏覽(↑↓/數字鍵)、`,,PR〈碼〉` 前綴啟用;`{clip}`=剪貼簿全文;進 ,,AI 浮動窗可再編輯。保留碼（如 `zh`、`p`、`s`）與 `pr`、`ai`、`x`、`unpin`、`afm` 開頭的 key 不能用作觸發碼，存檔時會擋下；設定→AI→一鍵指令可匯入 10 組內建範本、每列綁 AI 來源。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
+| `,,INSG` 等 preset 碼 / `,,PR` | 自訂預設 prompt--commands.json `type:"preset"` 條目(`name` 顯示名、`prompt` 樣板、`ai` 專屬來源);preset key 即指令:`,,INSG` 或 `,,INSG〈補打〉` 直接啟用(最長前綴、碼後字代入 `{input}`);`,,PR` 開浮動選單瀏覽(↑↓/數字鍵)、`,,PR〈碼〉` 前綴啟用;`{clip}`=剪貼簿全文;進 ,,AI 浮動窗可再編輯。保留碼（如 `zh`、`p`、`s`）與 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭的 key 不能用作觸發碼，存檔時會擋下；設定→AI→一鍵指令可匯入 10 組內建範本、每列綁 AI 來源。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 
 ### 剪貼簿處理
@@ -162,9 +162,10 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 | `,,V` | 貼上純文字（去除所有格式） |
 | `,,VT` | 貼上並簡→繁轉換（純字形，不套用台灣用語詞彙） |
 | `,,VS` | 貼上並繁→簡轉換（含台灣→大陸用語還原，例：`軟體`→`软件`、`計程車兵`→`的士兵`） |
-| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（ICU 字形＋台灣用語詞彙，例：`软件`→`軟體`、`出租车`→`計程車`；`的士兵` 不誤轉為 `計程車兵`），繁體／英語／日語／混排／低信心原樣（toast 顯示「簡體 → 繁體」或「未轉換」） |
+| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（ICU 字形＋台灣用語詞彙，例：`软件`→`軟體`、`出租车`→`計程車`；`的士兵` 不誤轉為 `計程車兵`），繁體／英語／日語／混排／低信心原樣（toast 顯示「簡體 → 繁體」或「未轉換」）。若剪貼簿沒有文字但有圖片（例如截圖），改以 Apple Vision OCR 辨識（zh-Hant／zh-Hans／en-US），再套用同樣的簡繁／台灣用語轉換並貼上；文字與圖片同時存在時文字優先 |
+| `,,TR` | 使用 macOS 26 以上的系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 輸入 → **系統翻譯** 選擇（預設繁體中文），可加語言後綴如 `,,TRen`／`TRus`（英文）、`TRtw`（繁體）、`TRcn`（簡體）、`TRja`／`TRjp`、`TRko`／`TRkr`、`TRfr`、`TRde`、`TRes`、`TRpt`／`TRbr`、`TRvi`、`TRth`、`TRid`，單次指定目標、不改設定。不自動下載語言包、不上傳；文字上限 1500 字、逾時 30 秒 |
 
-透過替換剪貼簿內容後模擬 Cmd+V 實現，換行正確保留，適用於所有 app。
+透過替換剪貼簿內容後模擬 Cmd+V 實現，換行正確保留，適用於所有 app；未授權 PostEvent（輔助使用）時會改用 IMK client 直接插入。`,,TR` 需要系統已安裝對應語言包；若尚未安裝，會提示「翻譯語言包未安裝」而不會自動下載。macOS 14／15 仍可正常啟動，執行 `,,TR` 時顯示「翻譯需 macOS 26 以上」；`,,VA` 的 OCR 辨識中與結果皆以 toast 提示，原圖片剪貼簿在貼上後自動還原。
 
 ### 語境切換
 
@@ -199,7 +200,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - `type: "shell"` — 執行 shell 命令（5 秒超時，非同步）
 - `type: "hermes"` — 把 `send` 字串 POST 到本機 agent listener（預設 `http://127.0.0.1:8765/ask`，可用 `url` 覆寫），回覆插入游標處。接受純文字或 `{"text"|"reply"|"response"|"content": "..."}` JSON（60 秒逾時）。只送出 `send` 字串本身——不送鍵擊、不送輸入內容、無背景流量
 - `,,RL` 重載字表時一併重載自訂指令
-- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境保留）。
+- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm`、`tr` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境、`tr` 為翻譯指令保留）。
 
 ## 查詢功能
 
@@ -232,7 +233,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **單一來源**：設定程式直接讀寫與輸入法共用的 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立），不另存設定副本。三種 variant 的 suite 不同，調錯版本會看起來「沒生效」。
 - **即時套用**：設定程式每個 setter 寫入後呼叫 `postChange()`，透過 `DistributedNotificationCenter` 廣播 `com.yabomish.prefsChanged`；IM 收到立刻重讀偏好快照（`refreshSnapshot()`），AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令。匯入字表／快捷碼則廣播 `com.yabomish.reloadTables`。
 - **反向同步**：IM 端 `,,SG`、`,,FM`、語境等修改也會廣播 `com.yabomish.prefsChanged`，開著的設定視窗收到後重讀並重繪。
-- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 83 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
+- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 84 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」不是灰階依賴，而是執行期 HUD 總開關（見〈模式提示〉）。候選窗「組字顯示」只影響中文組字顯示，不影響查表或英文大小寫。
 
 ### 輸入
@@ -247,6 +248,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **同音字多音** — 同音字查詢包含罕見讀音
 - **同音字選後自動退出** — 選字後自動退出同音字模式（預設關閉）
 - **Shift＋數字鍵** — 候選中直接輸出符號或數字（nano 版無此段）
+- **系統翻譯** — `,,TR` 剪貼簿翻譯的目標語言（繁體中文／簡體中文／English／日本語等 12 種；預設繁體中文）；也可在指令後接語言做單次覆寫（`TRen`／`TRus`／`TRtw`／`TRcn`／`TRja`…）
 - **固定同碼字排序／查字歷史** — 分頁底部可展開管理固定順序與反查記錄
 
 ### 切換
@@ -330,7 +332,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 **一鍵指令**（commands.json 的 `type: "preset"` 條目）
 
 - 觸發碼為 4 至 16 個小寫英文字母。1 至 3 碼與單字母不能用。
-- 不能是保留碼（如 `rs`、`sp`、`zh`），也不能以 `pr`、`ai`、`x`、`unpin`、`afm` 開頭。
+- 不能是保留碼（如 `rs`、`sp`、`zh`），也不能以 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭。
 - 不能是字表編碼，也不能是較長字表編碼的前綴。空碼才能用。
 - 不能與快捷碼同碼，也不能與其他指令（text、shell、open、hermes）同碼。
 - 每一列即時顯示狀態。有錯誤的列會標示原因，「儲存」停用，不寫入檔案。

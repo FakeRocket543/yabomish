@@ -487,6 +487,8 @@ class YabomishInputController: IMKInputController {
             }
         }
         Self.activeSession = self
+        translationGeneration += 1
+        ocrGeneration += 1
         // 新 session 啟用：bump 靜態 gen 作廢其他 session 的在途 AFM，並清本實例快取
         // （re-arm 建議不得跨 app 存活到下一個 session）。
         invalidateAFMSession()
@@ -636,6 +638,8 @@ class YabomishInputController: IMKInputController {
         #if !MINIMAL
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
         #endif
+        translationGeneration += 1
+        ocrGeneration += 1
         resetEnglishSuggestState()
         panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
         panel.hide()

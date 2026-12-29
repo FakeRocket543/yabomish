@@ -64,6 +64,7 @@ struct YabomishPrefs {
         var modeIndicatorFontSize: CGFloat = 13.0
         var modeIndicatorBgOpacity: CGFloat = 0.85
         var appearanceMode = "auto"
+        var translationTargetLanguage = "zh-Hant"
         var homophoneMultiReading = false
         var homophoneAutoExit = false
         var suggestEnabled = true
@@ -163,6 +164,7 @@ struct YabomishPrefs {
         s.modeIndicatorFontSize = min(24, max(10, CGFloat(defaults.object(forKey: "modeIndicatorFontSize") as? Double ?? 13.0)))
         s.modeIndicatorBgOpacity = min(1.0, max(0.3, CGFloat(defaults.object(forKey: "modeIndicatorBgOpacity") as? Double ?? 0.85)))
         s.appearanceMode = defaults.string(forKey: "appearanceMode") ?? "auto"
+        s.translationTargetLanguage = TranslationSupport.normalizedTarget(defaults.string(forKey: "translationTargetLanguage") ?? "zh-Hant")
         s.homophoneMultiReading = defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
         s.suggestEnabled = defaults.object(forKey: "suggestEnabled") as? Bool ?? true
@@ -706,6 +708,18 @@ struct YabomishPrefs {
         }
         set {
             defaults.set(newValue, forKey: "appearanceMode")
+            refreshSnapshot()
+        }
+    }
+
+    /// `,,TR` 系統翻譯的目標語言（預設繁體中文；僅接受 TranslationSupport.targets 清單）
+    static var translationTargetLanguage: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.translationTargetLanguage
+        }
+        set {
+            defaults.set(TranslationSupport.normalizedTarget(newValue), forKey: "translationTargetLanguage")
             refreshSnapshot()
         }
     }

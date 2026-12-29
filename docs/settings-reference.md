@@ -5,7 +5,7 @@
 > IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`
 > 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。
 
-共 83 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
+共 84 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
 `defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發
 `com.yabomish.prefsChanged` 分散式通知。
 
@@ -93,6 +93,12 @@
 |---|---|---|---|---|
 | `outputSimplified` | bool | `false` |  | 繁體送出前轉簡體 |
 | `regionVariant` | string | `"tw"` | 允許：tw／cn；不含 nano | 地區用詞（tw 臺灣／cn 中式） |
+
+## 翻譯
+
+| 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
+|---|---|---|---|---|
+| `translationTargetLanguage` | string | `"zh-Hant"` | 允許：zh-Hant／zh-Hans／en／ja／ko／fr／de／es／pt-BR／vi／th／id | 系統翻譯（,,TR）目標語言（預設 zh-Hant；,,TR<lang> 可單次覆寫） |
 
 ## 聯想
 

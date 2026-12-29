@@ -117,6 +117,22 @@ import Foundation
     }
     #endif
 
+    // MARK: - Translation
+
+    /// `,,TR` system translation target language (used by both stable and nano).
+    var translationTargetLanguage: String {
+        get {
+            access(keyPath: \.translationTargetLanguage)
+            return TranslationSupport.normalizedTarget(ud.string(forKey: "translationTargetLanguage") ?? "zh-Hant")
+        }
+        set {
+            withMutation(keyPath: \.translationTargetLanguage) {
+                ud.set(TranslationSupport.normalizedTarget(newValue), forKey: "translationTargetLanguage")
+            }
+            postChange()
+        }
+    }
+
     // MARK: - Font sizes
 
     var fontSize: Double {

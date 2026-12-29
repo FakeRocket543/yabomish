@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 // Minimal test harness
@@ -977,14 +978,16 @@ func testReservedWordsCoverBuiltinsAndModes() {
     for mode in CommaCommandHelp.modeMap.keys {
         check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
     }
-    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "va", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "va", "tr", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
     for code in builtins {
         check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
     }
-    for prefix in ["pr", "ai", "x", "unpin"] {
+    for prefix in ["pr", "ai", "x", "unpin", "tr"] {
         check(CommaCommandRunner.reservedPrefixes.contains(prefix), "prefix \(prefix) is reserved")
     }
     check(CommaCommandRunner.isReservedToken("ai"), "exact ai is a reserved token")
+    check(CommaCommandRunner.isReservedToken("tr"), "tr is a reserved token")
+    check(AIConfigValidation.isReserved("tr"), "prefs validation reserves tr")
     check(!CommaCommandRunner.isReservedToken("prod"), "prod is not reserved, it only starts with pr")
 }
 
@@ -1608,6 +1611,204 @@ func testAIConfigReservedCopyMatchesRunner() {
                "AIConfigValidation reserved prefixes match CommaCommandRunner")
 }
 
+func testTranslationSupport() {
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-TW"), "zh-Hant", "zh-TW normalizes to zh-Hant")
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-CN"), "zh-Hans", "zh-CN normalizes to zh-Hans")
+    check(TranslationSupport.normalizeLanguageTag("zh") == nil, "bare zh is rejected")
+    check(TranslationSupport.normalizeLanguageTag("en") == "en", "en tag preserved")
+    check(TranslationSupport.normalizeLanguageTag("ja-JP") == "ja-JP", "region tag accepted")
+    check(TranslationSupport.normalizeLanguageTag("--bad") == nil, "leading hyphen rejected")
+    checkEqual(TranslationSupport.normalizedTarget(nil), "zh-Hant", "default translation target")
+    checkEqual(TranslationSupport.normalizedTarget("en"), "en", "valid target preserved")
+    checkEqual(TranslationSupport.normalizedTarget("zh-CN"), "zh-Hans", "target aliases canonicalized")
+    checkEqual(TranslationSupport.normalizedTarget("bogus"), "zh-Hant", "invalid target falls back")
+    check(TranslationSupport.validateTranslatableText("你好 world"), "letters are translatable")
+    check(!TranslationSupport.validateTranslatableText("123。!"), "digits/punctuation are rejected")
+    check(TranslationSupport.lengthError(for: String(repeating: "字", count: 1500)) == nil,
+          "exact max length accepted")
+    checkEqual(TranslationSupport.lengthError(for: String(repeating: "字", count: 1501)),
+               .tooLong(actual: 1501, limit: 1500), "over max length reports exact counts")
+
+    if case .success(let r) = TranslationSupport.detectSource("今天天氣很好，我們去公園散步。") {
+        checkEqual(r.source, "zh-Hant", "detect traditional Chinese")
+    } else { check(false, "detect traditional Chinese failed") }
+    if case .success(let r) = TranslationSupport.detectSource("今天天气很好，我们去公园散步。") {
+        checkEqual(r.source, "zh-Hans", "detect simplified Chinese")
+    } else { check(false, "detect simplified Chinese failed") }
+    if case .success(let r) = TranslationSupport.detectSource("The weather is nice today, and we went for a walk in the park.") {
+        checkEqual(r.source, "en", "detect English")
+    } else { check(false, "detect English failed") }
+    if case .failure(let e) = TranslationSupport.detectSource("Hello world") {
+        checkEqual(e, .ambiguousSource, "short English is ambiguous")
+    } else { check(false, "short English should be ambiguous") }
+    if case .failure(let e) = TranslationSupport.detectSource("這個 API response 很慢") {
+        checkEqual(e, .ambiguousSource, "mixed text is ambiguous")
+    } else { check(false, "mixed text should be ambiguous") }
+
+    check(TranslationSupport.responseMatchesTarget("zh-Hant-TW", "zh-Hant"), "zh-Hant region suffix matches")
+    check(TranslationSupport.responseMatchesTarget("en-US", "en"), "en region suffix matches")
+    check(!TranslationSupport.responseMatchesTarget("ja", "en"), "different target does not match")
+    checkEqual(TranslationError.notInstalled(from: "zh-Hant", to: "ja").toastMessage,
+               "翻譯語言包未安裝：繁體中文 → 日本語（請至系統設定下載）", "not-installed toast wording")
+    checkEqual(TranslationSupport.commandTarget(for: "en"), "en", "inline en target")
+    checkEqual(TranslationSupport.commandTarget(for: "US"), "en", "inline us alias targets English")
+    checkEqual(TranslationSupport.commandTarget(for: "tw"), "zh-Hant", "inline tw target")
+    checkEqual(TranslationSupport.commandTarget(for: "cn"), "zh-Hans", "inline cn target")
+    checkEqual(TranslationSupport.commandTarget(for: "jp"), "ja", "inline jp target")
+    check(TranslationSupport.commandTarget(for: "zz") == nil, "unknown inline target is rejected")
+    check(TranslationSupport.commandTarget(for: "") == nil, "empty inline target is rejected")
+}
+
+func testTranslationTargetPref() {
+    let prev = YabomishPrefs.defaults.object(forKey: "translationTargetLanguage")
+    defer {
+        if let prev = prev as? String {
+            YabomishPrefs.translationTargetLanguage = prev
+        } else {
+            YabomishPrefs.defaults.removeObject(forKey: "translationTargetLanguage")
+            YabomishPrefs.postPrefsChanged()
+        }
+    }
+    YabomishPrefs.translationTargetLanguage = "en"
+    checkEqual(YabomishPrefs.translationTargetLanguage, "en", "translation target round-trip")
+    YabomishPrefs.translationTargetLanguage = "zh-CN"
+    checkEqual(YabomishPrefs.translationTargetLanguage, "zh-Hans", "translation target alias normalized")
+    YabomishPrefs.translationTargetLanguage = "not-a-language"
+    checkEqual(YabomishPrefs.translationTargetLanguage, "zh-Hant", "invalid translation target falls back")
+}
+
+func testTranslationCommand() {
+    let prev = YabomishPrefs.defaults.object(forKey: "translationTargetLanguage")
+    defer {
+        if let prev = prev as? String {
+            YabomishPrefs.translationTargetLanguage = prev
+        } else {
+            YabomishPrefs.defaults.removeObject(forKey: "translationTargetLanguage")
+            YabomishPrefs.postPrefsChanged()
+        }
+    }
+    YabomishPrefs.translationTargetLanguage = "ja"
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.handleLetter(",")
+    engine.handleLetter(",")
+    engine.handleLetter("t")
+    engine.handleLetter("r")
+    checkEqual(engine.composing, ",,tr", "TR command collects")
+    engine.handleSpace()
+    check(engine.composing.isEmpty, "TR command clears composing")
+    checkEqual(mock.translationTargets, ["ja"], "TR forwards configured target")
+    check(mock.toasts.isEmpty, "TR dispatch does not fall through to unknown command")
+
+    mock.reset()
+    for c in ",,tren" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["en"], ",,TRen overrides configured target")
+    mock.reset()
+    for c in ",,trus" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["en"], ",,TRus maps to English")
+    mock.reset()
+    for c in ",,trtw" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["zh-Hant"], ",,TRtw maps to traditional Chinese")
+    mock.reset()
+    for c in ",,trcn" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["zh-Hans"], ",,TRcn maps to simplified Chinese")
+    mock.reset()
+    for c in ",,trzz" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    check(mock.translationTargets.isEmpty, "unknown target does not dispatch translation")
+    check(mock.toasts.last?.contains("未知翻譯目標") == true, "unknown target shows toast")
+    mock.reset()
+
+    engine.handleLetter(",")
+    engine.handleLetter(",")
+    engine.handleLetter("t")
+    engine.handleLetter("r")
+    engine.handleEscape()
+    check(engine.composing.isEmpty, "escape cancels TR command")
+    checkEqual(mock.translationTargets.count, 0, "cancelled TR does not dispatch")
+
+    engine.handleLetter(",")
+    engine.handleLetter(",")
+    engine.handleLetter("t")
+    engine.handleSpace()
+    checkEqual(engine.inputMode, .t, ",,t mode command still dispatches")
+}
+
+func testClipboardOCRAssembly() {
+    let fragments: [(text: String, boundingBox: CGRect)] = [
+        ("world", CGRect(x: 0.50, y: 0.70, width: 0.20, height: 0.05)),
+        ("Hello", CGRect(x: 0.10, y: 0.705, width: 0.20, height: 0.05)),
+        ("second line", CGRect(x: 0.10, y: 0.40, width: 0.30, height: 0.05)),
+        ("   ", CGRect(x: 0.10, y: 0.20, width: 0.10, height: 0.05)),
+    ]
+    checkEqual(ClipboardOCR.assembleText(fragments), "Hello world\nsecond line",
+               "OCR fragments sort top-to-bottom, left-to-right and drop blanks")
+    checkEqual(ClipboardOCR.assembleText([]), "", "empty OCR fragments produce empty text")
+    check(ClipboardOCR.defaultRecognitionLanguages.contains("zh-Hans"),
+          "OCR includes Simplified Chinese recognition")
+
+    let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    let png = Data(base64Encoded: pngBase64)
+    check(png != nil, "1x1 PNG fixture decodes")
+    if let png, let image = ClipboardProcessor.decodeImageData(png) {
+        checkEqual(image.width, 1, "decoded PNG width")
+        checkEqual(image.height, 1, "decoded PNG height")
+    } else {
+        check(false, "1x1 PNG decoded to CGImage")
+    }
+    check(ClipboardProcessor.decodeImageData(Data()) == nil, "invalid image data returns nil")
+}
+
+func testClipboardOCRImageFallback() {
+    let pb = NSPasteboard.general
+    let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
+        var data: [NSPasteboard.PasteboardType: Data] = [:]
+        for type in item.types where !type.rawValue.contains("promised-") {
+            if let d = item.data(forType: type) { data[type] = d }
+        }
+        return data
+    }
+    defer {
+        pb.clearContents()
+        if !saved.isEmpty {
+            let items = saved.map { savedData -> NSPasteboardItem in
+                let item = NSPasteboardItem()
+                for (type, data) in savedData { item.setData(data, forType: type) }
+                return item
+            }
+            pb.writeObjects(items)
+        }
+    }
+
+    let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")!
+    let pngType = NSPasteboard.PasteboardType(rawValue: "public.png")
+    pb.clearContents()
+    pb.setData(png, forType: pngType)
+    check(ClipboardProcessor.hasImage(), "image-only pasteboard is detected")
+    check(ClipboardProcessor.clipboardImage() != nil, "image-only pasteboard decodes")
+
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    for ch in [",", ",", "v", "a"] { engine.handleLetter(ch) }
+    engine.handleSpace()
+    checkEqual(mock.ocrRequests, 1, ",,VA image-only clipboard routes to OCR")
+    check(mock.pastedTexts.isEmpty, "image OCR fallback does not paste synchronously")
+
+    pb.clearContents()
+    pb.setString("软件和鼠标", forType: .string)
+    pb.setData(png, forType: pngType)
+    for ch in [",", ",", "v", "a"] { engine.handleLetter(ch) }
+    engine.handleSpace()
+    checkEqual(mock.ocrRequests, 1, ",,VA text wins when text and image coexist")
+    checkEqual(mock.pastedTexts.last, "軟體和滑鼠", ",,VA text conversion still runs")
+}
+
 // Run all tests
 print("Running YabomishIM tests...")
 testHarness()
@@ -1669,6 +1870,11 @@ testBuildCLIArgvSubstitution()
 testCapForPromptLimit()
 testClipboardAutoConvert()
 testTaiwanTermsConversion()
+testTranslationSupport()
+testTranslationTargetPref()
+testTranslationCommand()
+testClipboardOCRAssembly()
+testClipboardOCRImageFallback()
 testEndpointExtraMergesPerKey()
 testPresetKeyProblemRules()
 testEndpointProblemRules()

@@ -39,6 +39,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "鄰鍵容錯",       page: "輸入", keywords: "打錯 fuzzy"),
     .init(title: "標點配對",       page: "輸入", keywords: "括號 quote"),
     .init(title: "Shift＋數字鍵",  page: "輸入", keywords: "符號 數字 shift digit"),
+    .init(title: "翻譯目標語言",   page: "輸入", keywords: "翻譯 translation tr 系統 語言 目標"),
     .init(title: "固定同碼字排序", page: "輸入", keywords: "pin 固定 排序"),
     .init(title: "查字歷史",       page: "輸入", keywords: "反查 歷史 lookup"),
     // 切換

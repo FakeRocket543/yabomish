@@ -13,12 +13,12 @@ enum AIConfigValidation {
         codes.append("sg")
         codes.append("fm")
         #endif
-        codes += ["v", "vt", "vs", "va", "c", "b", "f", "p", "zh", "h",
+        codes += ["v", "vt", "vs", "va", "tr", "c", "b", "f", "p", "zh", "h",
                   "pys", "pyt", "to", "t", "s", "sp", "sl", "ts", "st", "j"]
         return codes
     }()
     /// 與 CommaCommandRunner.reservedPrefixes 相同（同樣由測試比對）。
-    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin", "afm"]
+    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin", "afm", "tr"]
 
     /// 一鍵指令觸發碼長度：4 至 16 個小寫英文字母。
     static let presetKeyLength = 4...16

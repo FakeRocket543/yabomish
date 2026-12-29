@@ -1646,6 +1646,36 @@
       "deprecated": false,
       "format": "hex_color"
     },
+    "translationTargetLanguage": {
+      "type": "string",
+      "default": "zh-Hant",
+      "group": "翻譯",
+      "description": "系統翻譯（,,TR）目標語言（預設 zh-Hant；,,TR<lang> 可單次覆寫）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "zh-Hant",
+        "zh-Hans",
+        "en",
+        "ja",
+        "ko",
+        "fr",
+        "de",
+        "es",
+        "pt-BR",
+        "vi",
+        "th",
+        "id"
+      ]
+    },
     "visualEffects": {
       "type": "string",
       "default": "full",

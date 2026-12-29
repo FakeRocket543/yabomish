@@ -316,6 +316,30 @@ features:
       engineDidShowToast 不受此開關影響。
 
   # ── 系統與自訂層 ─────────────────────────────────
+  system-translation:
+    name: 剪貼簿系統翻譯（,,TR）
+    compile_unit: [Shared/TranslationSupport.swift, Shared/SystemTranslationService.swift, YabomishInputController+Translation.swift, Shared/InputEngine.swift]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [translationTargetLanguage]
+    notes: >
+      issue #65 phase 1：使用 macOS 26+ Translation.framework 本機翻譯剪貼簿文字；
+      目標語言由設定→輸入「系統翻譯」選擇（預設繁體中文），`,,TR<lang>`
+      可單次指定目標（如 ,,TRen／,,TRus／,,TRtw／,,TRcn），不改設定，不自動下載語言包、
+      不上傳。macOS 14+ 以 weak link 編譯，舊系統顯示「翻譯需 macOS 26 以上」。
+
+  clipboard-image-ocr:
+    name: 剪貼簿圖片 OCR（,,VA fallback）
+    compile_unit: [Shared/ClipboardOCR.swift, YabomishInputController+OCR.swift, Shared/InputEngine.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      issue #65 phase 1：,,VA 在剪貼簿沒有純文字但有圖片時，以 Apple Vision
+      VNRecognizeTextRequest（zh-Hant/en-US，accurate）辨識，再套用既有簡繁／
+      台灣用語自動轉換與貼上流程。純本機、無 TCC 權限；進度與錯誤以 toast 回報。
+
   text-replace:
     name: 剪貼簿貼上家族(,,V/,,VT/,,VS/,,VA)
     compile_unit: [Shared/InputEngine.swift, Shared/ClipboardProcessor.swift, Shared/TaiwanTerms.swift, Resources/tw_terms.json]

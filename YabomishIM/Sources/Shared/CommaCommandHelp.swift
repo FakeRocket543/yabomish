@@ -52,6 +52,7 @@ enum CommaCommandHelp {
         ▎剪貼簿處理
         • ,,V 貼上純文字（去格式）
         • ,,VT 貼上簡→繁  ,,VS 貼上繁→簡（含台灣用語還原）  ,,VA 自動判斷簡繁＋台灣用語
+        • ,,TR 系統翻譯剪貼簿文字（目標語言：設定 → 輸入；可加 ,,TRen／,,TRus／,,TRtw／,,TRcn／,,TRja 指定本次目標）；,,VA 遇圖片剪貼簿改走 OCR
 
         ▎自訂指令
         • 設定檔：~/Library/Application Support/Yabomish/commands.json

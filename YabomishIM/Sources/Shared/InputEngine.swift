@@ -29,6 +29,10 @@ protocol InputEngineDelegate: AnyObject {
     /// 平台端負責 {clip} 剪貼簿取代）。`ai` 為該 preset 的 AI 來源覆寫（可 nil）。
     /// 預設 no-op。
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?)
+    /// `,,TR`：請平台用系統翻譯把剪貼簿文字翻成 target 語言（macOS 26+）。
+    func engineDidRequestTranslation(target: String)
+    /// `,,VA`：剪貼簿無文字但有圖片時，請平台以 Vision OCR 辨識後沿用貼上流程。
+    func engineDidRequestClipboardOCR()
     /// `,,PR` 裸指令：請平台開 preset 選擇器（非互動預設 no-op）。
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)])
     /// `,,RP`：固定窗歸位——重置水平對齊為中央、垂直偏移回預設,並立即重排。
@@ -43,6 +47,8 @@ extension InputEngineDelegate {
     func engineDidAFMSetStyle(_ text: String) {}
     func engineDidRequestLLM(_ prompt: String) {}
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
+    func engineDidRequestTranslation(target: String) {}
+    func engineDidRequestClipboardOCR() {}
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
     func engineDidRepositionPanel() {}
     func engineDidOpenPrefs() {}
@@ -633,6 +639,20 @@ final class InputEngine {
         let cmd = raw.lowercased()
         _isInCommaCommand = false; _commaCommandBuffer = ""
         _resetComposing()
+        // `,,TR` 家族先於自訂條目與其他分支：`,,TR` 用設定值，`,,TR<lang>` 用本次指定語言。
+        if cmd == "tr" || cmd.hasPrefix("tr") {
+            if cmd == "tr" {
+                delegate?.engineDidRequestTranslation(target: YabomishPrefs.translationTargetLanguage)
+            } else {
+                let suffix = String(raw.dropFirst(2))
+                if let target = TranslationSupport.commandTarget(for: suffix) {
+                    delegate?.engineDidRequestTranslation(target: target)
+                } else {
+                    delegate?.engineDidShowToast("未知翻譯目標：,,\(raw.uppercased())（可用：\(TranslationSupport.commandTargetHint)）")
+                }
+            }
+            return
+        }
         // 完整自訂名優先（只對 pr、ai 前綴）：commands.json 精確命中 text／shell／open／hermes 條目時，
         // 先於下面的 pr、ai 分支派送（例如 text 條目 prod）。內建碼、模式碼與 x、unpin 家族仍先於自訂條目，
         // 判斷見 CommaCommandRunner.customOverridesBuiltin。
@@ -785,6 +805,12 @@ final class InputEngine {
         // ── 剪貼簿處理 ,,v 系列 ──
         if cmd == "v" || cmd == "vt" || cmd == "vs" || cmd == "va" {
             guard let text = ClipboardProcessor.plainText(), !text.isEmpty else {
+                #if os(macOS)
+                if cmd == "va" && ClipboardProcessor.hasImage() {
+                    delegate?.engineDidRequestClipboardOCR()
+                    return
+                }
+                #endif
                 delegate?.engineDidShowToast("剪貼簿為空"); return
             }
             let result: String

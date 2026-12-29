@@ -138,6 +138,10 @@ KEY_META = {
     "toastStrokeColor": {"format": "hex_color", "depends_on": [{"key": "toastStroke", "equals": True}], "description": "描邊色（#RRGGBB）"},
     "toastStrokeWidth": {"min": 0.5, "max": 4.0, "depends_on": [{"key": "toastStroke", "equals": True}], "description": "描邊粗細（px）"},
     "toastTextColor": {"format": "hex_color", "description": "候選／提示文字色（#RRGGBB）"},
+    "translationTargetLanguage": {
+        "allowed": ["zh-Hant", "zh-Hans", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "vi", "th", "id"],
+        "description": "系統翻譯（,,TR）目標語言（預設 zh-Hant；,,TR<lang> 可單次覆寫）",
+    },
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
     "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
@@ -370,6 +374,7 @@ def group_of(key: str) -> str:
         ("font", "字級"), ("spaceThumb", "Space 拇指提示"),
         ("domain", "詞庫"), ("homophone", "同音字"), ("inputMode", "模式"),
         ("appMode", "模式"), ("region", "繁簡"), ("outputSimplified", "繁簡"),
+        ("translation", "翻譯"),
     ]:
         if key.lower().startswith(prefix.lower()):
             return label
