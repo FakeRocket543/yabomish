@@ -60,12 +60,22 @@ final class ModeIndicatorContentView: NSView {
     override func mouseExited(with event: NSEvent) { onHoverChanged?(false) }
 }
 
+/// 常駐指示器用的炸蝦標資產（彩色＝中文／template 單色＝英文）。
+private enum ModeIndicatorArt {
+    static func image(english: Bool) -> NSImage? {
+        guard let url = Bundle.main.url(forResource: "mode_indicator_shrimp", withExtension: "png"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.isTemplate = ModeIndicatorPolicy.indicatorUsesTemplateIcon(english: english)
+        return image
+    }
+}
+
 /// Floating pill used for the optional Windows-style bottom-right indicator.
 /// Non-activating, never takes key focus, joins all Spaces and stays out of
 /// the Dock; it is shown only while Yabomish is the selected Input Source.
 final class ModeIndicatorPanel: NSPanel {
     let content = ModeIndicatorContentView()
-    private let label = NSTextField(labelWithString: "")
+    private let iconView = NSImageView()
     private var backdrop: NSView?
 
     init() {
@@ -87,72 +97,34 @@ final class ModeIndicatorPanel: NSPanel {
                                size: NSSize(width: ModeIndicatorPolicy.floatingMinWidth,
                                             height: ModeIndicatorPolicy.floatingHeight))
         content.autoresizingMask = [.width, .height]
-        content.addSubview(label)
+        iconView.imageAlignment = .alignCenter
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        content.addSubview(iconView)
         self.contentView = content
-
-        label.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        label.alignment = .center
-        label.lineBreakMode = .byClipping
-        label.isBordered = false
-        label.isEditable = false
-        label.isSelectable = false
-        label.drawsBackground = false
-        label.textColor = .labelColor
     }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// Update the pill text and surface; resizes the panel while preserving
+    /// Update the pill icon and surface; resizes the panel while preserving
     /// its current origin. The controller clamps/repositions afterwards.
-    func update(text: String, appearance: NSAppearance?) {
+    func update(english: Bool, appearance: NSAppearance?) {
         self.appearance = appearance
-        applyLabelStyle(text)
-        label.sizeToFit()
-        let labelWidth = ceil(label.frame.width)
-        let labelHeight = ceil(label.frame.height)
-        let size = NSSize(width: max(labelWidth + 28, ModeIndicatorPolicy.floatingMinWidth),
-                          height: max(ModeIndicatorPolicy.floatingHeight, labelHeight + 12))
+        let iconSize = YabomishPrefs.modeIndicatorFontSize
+        let size = NSSize(width: max(iconSize + 24, ModeIndicatorPolicy.floatingMinWidth),
+                          height: max(ModeIndicatorPolicy.floatingHeight, iconSize + 8))
         setFrame(NSRect(origin: frame.origin, size: size), display: true)
         content.frame = NSRect(origin: .zero, size: size)
         applyBackdrop(size: size)
-        label.frame = NSRect(x: 0, y: (size.height - labelHeight) / 2,
-                             width: size.width, height: labelHeight)
-    }
-
-    /// 右下狀態窗沿用候選字體的字型／字色／描邊（toastFontStyle 等），
-    /// 字級與背景透明度由自己的 modeIndicatorFontSize／modeIndicatorBgOpacity 控制。
-    private func applyLabelStyle(_ text: String) {
-        let fontSize = YabomishPrefs.modeIndicatorFontSize
-        let style = YabomishPrefs.toastFontStyle
-        let font: NSFont = style == "system"
-            ? NSFont.systemFont(ofSize: fontSize, weight: .semibold)
-            : TextStyle.font(style: style, size: fontSize, weight: .semibold)
-        let textColor = Self.customTextColor() ?? NSColor.labelColor
-        label.font = font
-        label.textColor = textColor
-        // attributedStringValue 會依段落樣式排版；不顯式指定置中會退回靠左。
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        paragraph.lineBreakMode = .byClipping
-        var attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: textColor,
-            .paragraphStyle: paragraph
-        ]
-        if YabomishPrefs.toastStroke {
-            attrs[.strokeColor] = TextStyle.color(YabomishPrefs.toastStrokeColor, fallback: .black)
-            attrs[.strokeWidth] = TextStyle.strokePercent(px: YabomishPrefs.toastStrokeWidth,
-                                                          fontSize: fontSize)
-        }
-        label.attributedStringValue = NSAttributedString(string: text, attributes: attrs)
-        label.alignment = .center
-    }
-
-    /// 使用者明確設過 toastTextColor 才用自訂色；否則跟隨 .labelColor 深淺自適應。
-    private static func customTextColor() -> NSColor? {
-        guard YabomishPrefs.defaults.object(forKey: "toastTextColor") != nil else { return nil }
-        return TextStyle.color(YabomishPrefs.toastTextColor, fallback: .labelColor)
+        let image = ModeIndicatorArt.image(english: english)
+        image?.size = NSSize(width: iconSize, height: iconSize)
+        iconView.image = image
+        iconView.contentTintColor = english ? .labelColor : nil
+        iconView.frame = NSRect(x: (size.width - iconSize) / 2,
+                                y: (size.height - iconSize) / 2,
+                                width: iconSize, height: iconSize)
+        iconView.toolTip = ModeIndicatorPolicy.floatingTooltip(english: english)
+        iconView.setAccessibilityLabel(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: english))
     }
 
     private func applyBackdrop(size: NSSize) {
@@ -177,7 +149,7 @@ final class ModeIndicatorPanel: NSPanel {
             view = Self.hudBackdrop(frame: rect, radius: radius)
         }
         view.alphaValue = YabomishPrefs.modeIndicatorBgOpacity
-        content.addSubview(view, positioned: .below, relativeTo: label)
+        content.addSubview(view, positioned: .below, relativeTo: iconView)
         backdrop = view
     }
 
@@ -299,14 +271,20 @@ final class ModeIndicatorController: NSObject {
                 button.target = self
                 button.action = #selector(menubarClicked)
                 button.sendAction(on: [.leftMouseUp])
-                button.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-                button.setAccessibilityLabel("Yabomish 中英模式")
+                button.imagePosition = .imageOnly
+                button.imageScaling = .scaleProportionallyDown
+                button.setAccessibilityLabel("Yabomish 模式指示器")
             }
             statusItem = item
         }
         guard let button = statusItem?.button else { return }
-        button.title = ModeIndicatorPolicy.menubarTitle(english: englishMode)
+        let image = ModeIndicatorArt.image(english: englishMode)
+            ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Yabomish")
+        image?.size = NSSize(width: 18, height: 18)
+        button.image = image
+        button.title = ""
         button.toolTip = ModeIndicatorPolicy.menubarTooltip(english: englishMode)
+        button.setAccessibilityLabel(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: englishMode))
     }
 
     @objc private func menubarClicked() {
@@ -334,8 +312,7 @@ final class ModeIndicatorController: NSObject {
             return
         }
         let p = ensurePanel()
-        p.update(text: ModeIndicatorPolicy.floatingTitle(english: englishMode),
-                 appearance: YabomishPrefs.resolvedAppearance)
+        p.update(english: englishMode, appearance: YabomishPrefs.resolvedAppearance)
         positionFloatingPanel(p)
         if !p.isVisible {
             p.alphaValue = ModeIndicatorPolicy.activeAlpha
@@ -433,7 +410,7 @@ final class ModeIndicatorController: NSObject {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        let toggle = NSMenuItem(title: "切換中／英", action: #selector(contextToggle), keyEquivalent: "")
+        let toggle = NSMenuItem(title: "切換中文／英文", action: #selector(contextToggle), keyEquivalent: "")
         toggle.target = self
         menu.addItem(toggle)
         menu.addItem(.separator())

@@ -87,12 +87,12 @@ import Foundation
         set { withMutation(keyPath: \.afmCandidateCount) { ud.set(min(3, max(1, newValue)), forKey: "afmCandidateCount") }; postChange() }
     }
     var afmPauseSeconds: Double {
-        get { access(keyPath: \.afmPauseSeconds); return min(2.0, max(0.6, ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2)) }
-        set { withMutation(keyPath: \.afmPauseSeconds) { ud.set(min(2.0, max(0.6, newValue)), forKey: "afmPauseSeconds") }; postChange() }
+        get { access(keyPath: \.afmPauseSeconds); return min(10.0, max(0.5, ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2)) }
+        set { withMutation(keyPath: \.afmPauseSeconds) { ud.set(min(10.0, max(0.5, newValue)), forKey: "afmPauseSeconds") }; postChange() }
     }
     var afmDisplayTimeout: Double {
-        get { access(keyPath: \.afmDisplayTimeout); return min(30, max(0, ud.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0)) }
-        set { withMutation(keyPath: \.afmDisplayTimeout) { ud.set(min(30, max(0, newValue)), forKey: "afmDisplayTimeout") }; postChange() }
+        get { access(keyPath: \.afmDisplayTimeout); return min(10.0, max(0, ud.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0)) }
+        set { withMutation(keyPath: \.afmDisplayTimeout) { ud.set(min(10.0, max(0, newValue)), forKey: "afmDisplayTimeout") }; postChange() }
     }
     var afmNextSentence: Bool {
         get { access(keyPath: \.afmNextSentence); return ud.object(forKey: "afmNextSentence") as? Bool ?? false }
@@ -343,7 +343,7 @@ import Foundation
         let menubar = ModeIndicatorPolicy.showsMenubar(style: modeIndicatorStyle)
         modeIndicatorStyle = ModeIndicatorPolicy.combinedStyle(menubar: menubar, floating: enabled)
     }
-    /// 右下狀態窗字級（10...24 pt）；只影響常駐右下狀態窗。
+    /// 右下狀態窗圖示大小（10...24 pt）；只影響常駐右下狀態窗的炸蝦標。
     var modeIndicatorFontSize: Double {
         get {
             access(keyPath: \.modeIndicatorFontSize)

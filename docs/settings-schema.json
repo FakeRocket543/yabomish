@@ -56,7 +56,7 @@
       "type": "double",
       "default": 6.0,
       "group": "其他",
-      "description": "AFM 建議顯示秒數（0=不清除）",
+      "description": "AFM 建議顯示秒數（0=不清除；0.5–10 秒）",
       "variants": [
         "stable",
         "dev"
@@ -67,7 +67,7 @@
       "internal": false,
       "deprecated": false,
       "min": 0.0,
-      "max": 30.0,
+      "max": 10.0,
       "depends_on": [
         {
           "key": "suggestEnabled",
@@ -133,7 +133,7 @@
       "type": "double",
       "default": 1.2,
       "group": "其他",
-      "description": "AFM 停頓觸發秒數（0.6–2.0）",
+      "description": "AFM 停頓觸發秒數（0.5–10 秒）",
       "variants": [
         "stable",
         "dev"
@@ -143,8 +143,8 @@
       "writable": true,
       "internal": false,
       "deprecated": false,
-      "min": 0.6,
-      "max": 2.0,
+      "min": 0.5,
+      "max": 10.0,
       "depends_on": [
         {
           "key": "suggestEnabled",
@@ -1053,7 +1053,7 @@
       "type": "double",
       "default": 13.0,
       "group": "提示",
-      "description": "右下狀態窗字級（pt）",
+      "description": "右下狀態窗圖示大小（pt）",
       "variants": [
         "stable",
         "dev",

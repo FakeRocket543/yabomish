@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.5.9-beta] - 2026-12-29
+
+:::note Beta 說明
+本版彙整上次公開 pre-release（`0.5.5-beta.3`）之後的所有更新，包含常駐模式指示器、中英切換緩衝交接、AFM 快速開關與時間滑桿、剪貼簿智慧貼上／台灣用語轉換，以及本機 agent 設定介面。DMG 以 Developer ID 簽章、Apple 公證並 staple 後以 pre-release 發佈。
+:::
+
+### 新增
+
+- **可選常駐中英模式指示器（#50／#51）**：設定 → 模式提示 → 常駐模式指示器提供「選單列指示器」與「右下狀態窗」兩個獨立開關，可單開、可同時開啟（`modeIndicatorStyle`：`off`／`menubar`／`floating`／`both`，預設 `off`）。兩者統一以品牌炸蝦標顯示模式——**彩色＝中文、單色 template＝英文**，不再使用「中／英／蝦 中／蝦 英」文字。選單列項目點擊切換；右下狀態窗可拖曳並記憶位置、閒置 4 秒變淡、滑過或打字恢復、點擊切換、右鍵可重設位置或關閉，另可調圖示大小（10–24 pt）與背景透明度（30–100%）。只在 Yabomish 是目前 Input Source 時顯示，切到 ABC／其他輸入法自動隱藏；不修改系統 menu bar 的 Input Source 圖示，也不受「顯示模式提示」開關影響
+- **中英模式切換緩衝交接**：切換中英時不再一律丟棄未送出的組字。中文一般 CIN 字根（純 ASCII 字母、非特殊模式）切英文時直接轉為英文字面送出；英文聯想的 marked `engPrefix` 切中文時回填為小寫 CIN 組字並顯示候選窗（不超過字表最大碼長），超長或不合格則保留英文字面；`,,` 指令、`PIN:`、萬用碼 `*`、注音／拼音／同音字維持照舊清除。Shift／Caps Lock 與輸入法選單切換共用同一交接邏輯
+- **剪貼簿智慧貼上（`,,VA`）與台灣用語詞彙轉換（issue #58）**：`,,VA` 以本機 NaturalLanguage 判斷剪貼簿文字語言，只有簡體中文且高信心時轉繁體（經 OpenCC `TWPhrases`／`TWVariants` 套用台灣用語：`軟件`→`軟體`、`鼠標`→`滑鼠`、`網絡`→`網路`、`內存`→`記憶體`、`出租車`→`計程車`），其他語言／混排／低信心一律原樣貼上；`,,VS` 還原台灣→大陸用語後轉簡體，`,,VT` 維持純字形轉換。貼上沿用 `,,V` 的剪貼簿還原流程；詞表 vendored 於 `YabomishIM/Resources/tw_terms.json`（Apache-2.0，含 `docs/licenses/OpenCC-Apache-2.0.txt`），含最長匹配與 `的士` 誤切防護
+- **AFM 補句快速開關（`,,FM`）**：`,,FM` + Space 切換 AFM 停頓補全開／關，toast 顯示 `AFM 補句 ON`／`OFF`；寫入共用 defaults 並廣播 `com.yabomish.prefsChanged` 即時同步設定視窗；開啟時若有語境立即重新排程，關閉後在途結果不再顯示
+- **AFM 時間設定改為滑桿並保留數字預設**：AFM 停頓秒數改為 0.5–10 秒滑桿（步進 0.1 秒），建議顯示秒數改為 0.5–10 秒滑桿、0＝不清除（步進 0.5 秒）；兩者都保留原本的數字預設按鈕（停頓 0.6／1.2／2.0；顯示 不清除／3／6／10），滑桿與預設並存
+- **本機 agent 設定介面（#52）**：`tools/gen_prefs_table.py` 同步產生 `docs/settings-schema.json`（83 鍵：型別、預設、allowed／min-max／pattern／depends_on、variants、sensitive／risky、動態鍵、6 組 profiles）與 `docs/settings-reference.md`；新增 `tools/yabomishctl.py`（`schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`，支援 `--dry-run`／`--json`／`--suite stable|dev|nano`）。寫入前全鍵驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`；`aiAPIKey` 唯讀（Keychain／GUI 管理）；風險鍵需 `--allow-risky`；同步更新 `skills/yabomish-settings/SKILL.md`
+
+### 改進
+
+- **「模式提示」頁重新整理**：側邊欄順序移到「切換」之後（tag 仍為 8，`-page 8` 不變）；中央 HUD 的開關、字級、透明度收在同一區段；常駐模式指示器只留位置／圖示大小／背景透明度，移除重複的候選窗字型／字色／描邊控制與誤導的「需開啟候選字描邊」提示
+- **常駐指示器改用品牌炸蝦標**：選單列獨立 `NSStatusItem` 與右下狀態窗不再顯示文字，改以彩色炸蝦標（中文）／單色 template 炸蝦標（英文）顯示目前模式；右下狀態窗改以 `NSImageView` 顯示圖示，tooltip 與無障礙標籤使用「中文／英文」，右鍵選單改為「切換中文／英文」
+- **文件與說明對齊**：更正 menu bar 圖示代表系統 Input Source 的說明（不隨 Yabomish 內部 Shift／Caps 中英模式切換），補上中央 HUD 與系統 ABC 英數輸入的替代方案；同步更新 README、`docs/usage.md`、App 說明、網站手冊、variant matrix、settings reference／schema 與 `skills/yabomish-settings`
+
+### 修正
+
+- **`,,V`／`,,VT`／`,,VS`／`,,VA` 貼上無反應**：合成 Cmd+V 需要 PostEvent（輔助使用）權限，換成 Developer ID 簽章後舊 cdhash 的 TCC 授權失效，`CGEvent.post` 被靜默丟棄；`engineDidPasteText` 先以 `CGPreflightPostEventAccess()` 檢查，未授權時改用 IMK `client.insertText` 並一次性呼叫 `CGRequestPostEventAccess()` 請求權限；有權限時仍走剪貼簿＋Cmd+V
+- **nano 管理程式空白圖示**：`YabomishNanoPrefs.app` wrapper 的 `Info.plist` 補上 `CFBundleIconFile=icon_nano`，Resources 帶入 `icon_nano.icns`；release 與原始碼安裝路徑同步修正
+- **候選窗顯示測試偏好殘留**：E15 候選窗渲染 e2e 改以 `defer` 還原字色、字型、描邊、位置、透明度與特效，避免測試中斷時把 `#FF8800`／`serif`／`fixed` 留在 stable suite
+- **AFM 續寫語言判定 POC（#56，僅保留評估）**：新增 `AFMLanguage.targetEnglishPOC` 與 105 筆 table-driven 測試作為基準；36 筆語境實測與現行 heuristic 36/36 一致，不接 runtime（結論 wontfix）
+
+### 工程
+
+- 新增 `YabomishIM/Resources/mode_indicator_shrimp.png`（128px 彩色炸蝦標，可由 `tools/make_icons.swift` 重建），`yabomish.sh` 與 `tools/release.sh` 核心資源清單同步納入
+- 新增 `StatusIndicatorPolicy`／`ModeSwitchHandoff`／AFM 語言 POC 等 headless 測試，以及 controller／候選窗 e2e；schema 漂移檢查納入 `./yabomish.sh test`
+- 更新 `docs/settings-reference.md`、`docs/settings-schema.json`、`docs/usage.md`、`site/src/content/chapters/*`、`skills/yabomish-settings/SKILL.md` 與 `tools/variant-matrix.yaml`
+- 驗證：`./yabomish.sh test` **751 passed, 0 failed**；`tools/test_yabomishctl.py` **22 tests OK**；`tools/test_skill_workflow.py` **6 tests OK**；`gen_prefs_table.py --check`（83 鍵）、`check-variant-matrix.rb`（36 rows）、`cd site && npm run build`（13 pages）、`bash -n tools/release.sh yabomish.sh`、`git diff --check` 全數通過
+
+## [0.5.7-beta.3] - 2026-12-29
+
+### 變更
+
+- **常駐模式指示器改用品牌炸蝦標**：選單列獨立 `NSStatusItem` 與右下狀態窗不再顯示「中／英」「蝦 中／蝦 英」文字，統一以炸蝦標顯示目前模式——彩色＝中文、單色 template＝英文；右下狀態窗改以 `NSImageView` 顯示彩色／單色炸蝦標，點擊切換與右鍵選單維持不變。右下外觀只保留圖示大小（10–24 pt，`modeIndicatorFontSize`）與背景透明度（`modeIndicatorBgOpacity`）；文字用的字型／字色／描邊不再套用到右下狀態窗（原本以一般 `NSTextField` 套負 `strokeWidth` 會呈現內側描邊；候選窗與中央 HUD 仍走 `OutlinedLabel` 外側描邊）
+- **「模式提示」頁不再與候選窗混在一起**：側邊欄順序移到「切換」之後（tag 仍為 8，`-page 8` 不變）；中央 HUD 的開關、字級、透明度收在同一區段；常駐模式指示器只留位置／圖示大小／背景透明度，移除重複的候選窗字型／字色／描邊控制與誤導的「需開啟候選字描邊」提示
+- **AFM 時間設定改為滑桿並保留數字預設**：AFM 停頓秒數改為 0.5–10 秒滑桿（步進 0.1 秒，保留 0.6／1.2／2.0 預設按鈕）；建議顯示秒數改為 0.5–10 秒滑桿、0＝不清除（保留 不清除／3／6／10 預設按鈕）；`Prefs`、設定程式、schema 與文件同步放寬／調整範圍（停頓 0.5–10 秒、顯示 0–10 秒）
+
+### 修正
+
+- 右下狀態窗與選單列指示器不再使用「中」「蝦」等字樣；選單列 tooltip 與無障礙標籤改用「中文／英文」，右鍵選單改為「切換中文／英文」
+- 設定搜尋索引同步移除指示器的文字外觀關鍵字，改列炸蝦圖示／圖示大小／背景透明度
+
+### 工程
+
+- 新增 `YabomishIM/Resources/mode_indicator_shrimp.png`（128px 彩色炸蝦標，`tools/make_icons.swift` 可重建），`yabomish.sh` 與 `tools/release.sh` 核心資源清單同步納入
+- `StatusIndicatorPolicy` 測試改驗彩色／單色 template 選擇與無障礙標籤；更新 README、`docs/usage.md`、App 說明、網站第 2／4／8／10 章、variant matrix 與自動生成 settings reference／schema
+
 ## [0.5.7-beta.2] - 2026-12-29
 
 ### 新增

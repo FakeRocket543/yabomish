@@ -18,7 +18,7 @@ enum ModeIndicatorPolicy {
 
     static let floatingMargin: CGFloat = 16
     static let floatingMinWidth: CGFloat = 68
-    static let floatingHeight: CGFloat = 28
+    static let floatingHeight: CGFloat = 32
     static let idleDelay: TimeInterval = 4.0
     static let activeAlpha: CGFloat = 1.0
     static let idleAlpha: CGFloat = 0.35
@@ -67,20 +67,22 @@ enum ModeIndicatorPolicy {
         normalizedStyle(style) != off && yabomishSelected
     }
 
-    static func menubarTitle(english: Bool) -> String {
-        english ? "英" : "中"
+    /// 常駐指示器一律使用品牌炸蝦標，不以文字顯示「中／英／蝦」。
+    /// 彩色＝中文模式；單色 template（跟隨選單列深淺）＝英文模式。
+    static func indicatorUsesTemplateIcon(english: Bool) -> Bool {
+        english
     }
 
-    static func floatingTitle(english: Bool) -> String {
-        english ? "蝦 英" : "蝦 中"
+    static func indicatorAccessibilityLabel(english: Bool) -> String {
+        "Yabomish 模式：\(english ? "英文" : "中文")"
     }
 
     static func menubarTooltip(english: Bool) -> String {
-        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中／英）"
+        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中文／英文）"
     }
 
     static func floatingTooltip(english: Bool) -> String {
-        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中／英；拖曳可移動；右鍵可重設或關閉）"
+        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中文／英文；拖曳可移動；右鍵可重設或關閉）"
     }
 
     /// TIS current input source ID may be the base bundle id or an input mode

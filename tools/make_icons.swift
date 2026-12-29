@@ -118,6 +118,18 @@ func shrimpMask(svgPath: String, px: Int) -> NSBitmapImageRep {
 // zh：彩色炸蝦（Twemoji 原色；assets/menubar-friedshrimp-color.svg）
 writeTIFF(shrimpMask(svgPath: "assets/menubar-friedshrimp-color.svg", px: 16),
           shrimpMask(svgPath: "assets/menubar-friedshrimp-color.svg", px: 32), to: "\(res)/icon.tiff")
+// 模式指示器用 128px 彩色炸蝦 PNG（floating 狀態窗可放大；英文模式同圖以 template 單色渲染）
+let indicatorPNG = "\(res)/mode_indicator_shrimp.png"
+let indicatorRender = Process()
+indicatorRender.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/rsvg-convert")
+indicatorRender.arguments = ["-w", "128", "-h", "128",
+                             "assets/menubar-friedshrimp-color.svg", "-o", indicatorPNG]
+try! indicatorRender.run(); indicatorRender.waitUntilExit()
+guard indicatorRender.terminationStatus == 0 else {
+    FileHandle.standardError.write("rsvg-convert failed for mode_indicator_shrimp.png\n".data(using: .utf8)!)
+    exit(1)
+}
+print("wrote \(indicatorPNG)")
 // en mode：A（同 dev——透明底字形，template 遮罩下字形清楚）
 writeTIFF(glyphMask("A", font: .systemFont(ofSize: 11, weight: .bold), size: 16),
           glyphMask("A", font: .systemFont(ofSize: 22, weight: .bold), size: 32), to: "\(res)/icon_en.tiff")

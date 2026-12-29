@@ -37,7 +37,7 @@ check_xcode() {
 # 核心資源單一清單（所有版本都包含：打字、查碼、繁簡轉換、英數聯想、語料下載）
 # 與 yabomish.sh 的核心複製清單保持一致；build_im 複製後、create_installer 打包前
 # 由 verify_core_resources 逐項核驗，缺任一項即中止——避免再次出現單邊漏抄（#26）。
-CORE_RES="icon.tiff icon_en.tiff icon.icns zhuyin_data.json pinyin_data.json t2s.json s2t.json tw_terms.json char_freq.json corpus_manifest.json english_10k.txt"
+CORE_RES="icon.tiff icon_en.tiff icon.icns mode_indicator_shrimp.png zhuyin_data.json pinyin_data.json t2s.json s2t.json tw_terms.json char_freq.json corpus_manifest.json english_10k.txt"
 
 # 資源完整性檢查：$IM_APP/Contents/Resources 須含 CORE_RES 每項（nano 複製後
 # 已刻意移除 icon.tiff/icon.icns，故 nano variant 豁免這兩項；其餘含 english_10k.txt 一律必備）

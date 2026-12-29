@@ -12,13 +12,13 @@ import SwiftUI
 enum PrefsPage: Int, CaseIterable, Identifiable {
     case input         = 0
     case switching     = 1
+    case toast         = 8
     case english       = 2
     case suggest       = 3
     case corpusGeneral = 4
     case corpusPro     = 5
     case shortcut      = 6
     case candidate     = 7
-    case toast         = 8
     case interface     = 9
     case ai            = 12
     case help          = 10

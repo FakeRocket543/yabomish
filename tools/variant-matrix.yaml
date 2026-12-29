@@ -409,10 +409,11 @@ features:
     prefs_keys: [modeIndicatorStyle, modeIndicatorFontSize, modeIndicatorBgOpacity]
     notes: >
       選單列獨立 NSStatusItem 與右下非激活浮動窗可獨立勾選、可同時開啟
-      （off 預設／menubar／floating／both）；右下位置記憶、閒置淡出、hover/打字喚醒、
-      右鍵重設、文字置中；字級 10–24、背景透明度 0.3–1.0、字型／字色／描邊沿用
-      toast* 共用設定；只顯示 Yabomish 內部模式，不改系統 Input Source menu bar 圖示，
-      切到 ABC／其他輸入法自動隱藏；兩變體共用。
+      （off 預設／menubar／floating／both）；兩者固定顯示品牌炸蝦標（彩色＝中文、
+      單色 template＝英文），不以「中／英／蝦」文字顯示；右下位置記憶、閒置淡出、
+      hover/打字喚醒、右鍵重設；圖示大小 10–24 pt、背景透明度 0.3–1.0；只顯示
+      Yabomish 內部模式，不改系統 Input Source menu bar 圖示，切到 ABC／其他輸入法
+      自動隱藏；兩變體共用。
 
   prefs-app:
     name: 管理程式

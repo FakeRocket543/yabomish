@@ -61,8 +61,8 @@ PLUMBING = {
     "composingCodeCase": "中文組字字碼顯示大小寫（lower=abc／upper=ABC；僅顯示，不影響查表）",
     "showActivateToast": "模式提示統一總開關（模式切換／特殊模式進出／Caps Lock abc/ABC／切入提示；指令回饋與錯誤訊息不受影響）",
     "modeIndicatorStyle": "常駐模式指示器（off 預設／menubar／floating／both；選單列與右下狀態窗可複選；只顯示 Yabomish 內部模式，不改系統 Input Source 圖示）",
-    "modeIndicatorFontSize": "右下狀態窗字級（10–24 pt，預設 13；只影響常駐右下狀態窗）",
-    "modeIndicatorBgOpacity": "右下狀態窗背景透明度（0.3–1.0，預設 0.85；只套底色，文字保持不透明）",
+    "modeIndicatorFontSize": "右下狀態窗圖示大小（10–24 pt，預設 13；只影響常駐右下狀態窗的炸蝦標）",
+    "modeIndicatorBgOpacity": "右下狀態窗背景透明度（0.3–1.0，預設 0.85；只套底色，圖示保持不透明）",
 }
 
 # Curated constraints / metadata keyed by UserDefaults key. Keep descriptions
@@ -110,7 +110,7 @@ KEY_META = {
     "homophoneMultiReading": {"description": "同音字多音字讀音"},
     "inputModePolicy": {"allowed": ["remember", "resetChinese", "resetEnglish", "global"], "description": "輸入模式策略"},
     "modeIndicatorBgOpacity": {"min": 0.3, "max": 1.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗背景透明度（只套底色）"},
-    "modeIndicatorFontSize": {"min": 10.0, "max": 24.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗字級（pt）"},
+    "modeIndicatorFontSize": {"min": 10.0, "max": 24.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗圖示大小（pt）"},
     "modeIndicatorStyle": {"allowed": ["off", "menubar", "floating", "both"], "description": "常駐模式指示器（off 預設；選單列與右下狀態窗可複選）"},
     "modeIndicatorX": {"optional": True, "min": 0.0, "max": 20000.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗 X 座標（unset=預設位置）"},
     "modeIndicatorY": {"optional": True, "min": 0.0, "max": 20000.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗 Y 座標（unset=預設位置）"},
@@ -141,10 +141,10 @@ KEY_META = {
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
     "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
-    "afmDisplayTimeout": {"min": 0.0, "max": 30.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除）"},
+    "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除；0.5–10 秒）"},
     "afmInEnglishMode": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},
     "afmNextSentence": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 下一句建議模式"},
-    "afmPauseSeconds": {"min": 0.6, "max": 2.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.6–2.0）"},
+    "afmPauseSeconds": {"min": 0.5, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.5–10 秒）"},
     "afmSuggest": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "Apple Foundation Models 停頓補全（macOS 26+）"},
 }
 

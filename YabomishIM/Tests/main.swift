@@ -1794,14 +1794,17 @@ func testModeIndicatorPolicy() {
     check(!ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: false), "menubar hidden when ABC selected")
     check(ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: true), "floating shows when Yabomish selected")
     check(!ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: false), "floating hidden when ABC selected")
-    checkEqual(ModeIndicatorPolicy.menubarTitle(english: false), "中", "menubar Chinese title")
-    checkEqual(ModeIndicatorPolicy.menubarTitle(english: true), "英", "menubar English title")
-    checkEqual(ModeIndicatorPolicy.floatingTitle(english: false), "蝦 中", "floating Chinese title")
-    checkEqual(ModeIndicatorPolicy.floatingTitle(english: true), "蝦 英", "floating English title")
-    check(ModeIndicatorPolicy.menubarTooltip(english: true).contains("點擊切換"), "menubar tooltip explains click toggle")
-    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(2), 10, "indicator font size clamps low")
-    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(99), 24, "indicator font size clamps high")
-    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(18), 18, "indicator font size keeps valid value")
+    check(!ModeIndicatorPolicy.indicatorUsesTemplateIcon(english: false),
+          "Chinese mode uses colored fried shrimp logo")
+    check(ModeIndicatorPolicy.indicatorUsesTemplateIcon(english: true),
+          "English mode uses template fried shrimp logo")
+    check(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: true).contains("英文"),
+          "indicator accessibility label names English mode")
+    check(ModeIndicatorPolicy.menubarTooltip(english: true).contains("點擊切換"),
+          "menubar tooltip explains click toggle")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(2), 10, "indicator icon size clamps low")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(99), 24, "indicator icon size clamps high")
+    checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(18), 18, "indicator icon size keeps valid value")
     checkEqual(ModeIndicatorPolicy.normalizedFloatingBgOpacity(0.05), 0.3, "indicator bg opacity clamps low")
     checkEqual(ModeIndicatorPolicy.normalizedFloatingBgOpacity(2), 1.0, "indicator bg opacity clamps high")
     checkEqual(ModeIndicatorPolicy.normalizedFloatingBgOpacity(0.6), 0.6, "indicator bg opacity keeps valid value")
@@ -1852,7 +1855,12 @@ func testModeIndicatorPolicy() {
         else { ud.removeObject(forKey: "modeIndicatorBgOpacity") }
         if let prevX, let prevY { ud.set(prevX, forKey: "modeIndicatorX"); ud.set(prevY, forKey: "modeIndicatorY") }
         else { ud.removeObject(forKey: "modeIndicatorX"); ud.removeObject(forKey: "modeIndicatorY") }
-        YabomishPrefs.modeIndicatorStyle = "off"
+        // 直接還原 ud 後要同步快照；不可再覆寫成 off（會清掉使用者原本的指示器設定）。
+        if let prevStyle {
+            YabomishPrefs.modeIndicatorStyle = (prevStyle as? String) ?? "off"
+        } else {
+            YabomishPrefs.modeIndicatorStyle = "off"
+        }
     }
     YabomishPrefs.modeIndicatorStyle = "floating"
     checkEqual(YabomishPrefs.modeIndicatorStyle, "floating", "indicator style round-trip")
@@ -1866,9 +1874,9 @@ func testModeIndicatorPolicy() {
     YabomishPrefs.modeIndicatorOrigin = nil
     check(YabomishPrefs.modeIndicatorOrigin == nil, "indicator origin clear restores default")
     YabomishPrefs.modeIndicatorFontSize = 18
-    checkEqual(YabomishPrefs.modeIndicatorFontSize, 18, "indicator font size round-trip")
+    checkEqual(YabomishPrefs.modeIndicatorFontSize, 18, "indicator icon size round-trip")
     YabomishPrefs.modeIndicatorFontSize = 99
-    checkEqual(YabomishPrefs.modeIndicatorFontSize, 24, "indicator font size setter clamps")
+    checkEqual(YabomishPrefs.modeIndicatorFontSize, 24, "indicator icon size setter clamps")
     YabomishPrefs.modeIndicatorBgOpacity = 0.6
     checkEqual(YabomishPrefs.modeIndicatorBgOpacity, 0.6, "indicator bg opacity round-trip")
     YabomishPrefs.modeIndicatorBgOpacity = 0.05

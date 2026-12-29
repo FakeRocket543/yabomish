@@ -67,7 +67,7 @@
 | 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
 |---|---|---|---|---|
 | `modeIndicatorBgOpacity` | double | `0.85` | 範圍：0.3–1.0；依賴：modeIndicatorStyle∈{floating／both} | 右下狀態窗背景透明度（只套底色） |
-| `modeIndicatorFontSize` | double | `13.0` | 範圍：10.0–24.0；依賴：modeIndicatorStyle∈{floating／both} | 右下狀態窗字級（pt） |
+| `modeIndicatorFontSize` | double | `13.0` | 範圍：10.0–24.0；依賴：modeIndicatorStyle∈{floating／both} | 右下狀態窗圖示大小（pt） |
 | `modeIndicatorStyle` | string | `"off"` | 允許：off／menubar／floating／both | 常駐模式指示器（off 預設；選單列與右下狀態窗可複選） |
 | `modeIndicatorX` | double | （未設定） | 範圍：0.0–20000.0；依賴：modeIndicatorStyle∈{floating／both} | 右下狀態窗 X 座標（unset=預設位置） |
 | `modeIndicatorY` | double | （未設定） | 範圍：0.0–20000.0；依賴：modeIndicatorStyle∈{floating／both} | 右下狀態窗 Y 座標（unset=預設位置） |
@@ -132,10 +132,10 @@
 | 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
 |---|---|---|---|---|
 | `afmCandidateCount` | int | `2` | 範圍：1–3；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 候選數（1–3） |
-| `afmDisplayTimeout` | double | `6.0` | 範圍：0.0–30.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 建議顯示秒數（0=不清除） |
+| `afmDisplayTimeout` | double | `6.0` | 範圍：0.0–10.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 建議顯示秒數（0=不清除；0.5–10 秒） |
 | `afmInEnglishMode` | bool | `false` | 依賴：suggestEnabled=True、afmSuggest=True；不含 nano | 英數模式 AFM 續寫 opt-in |
 | `afmNextSentence` | bool | `false` | 依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 下一句建議模式 |
-| `afmPauseSeconds` | double | `1.2` | 範圍：0.6–2.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 停頓觸發秒數（0.6–2.0） |
+| `afmPauseSeconds` | double | `1.2` | 範圍：0.5–10.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 停頓觸發秒數（0.5–10 秒） |
 | `afmSuggest` | bool | `false` | 依賴：suggestEnabled=True；不含 nano | Apple Foundation Models 停頓補全（macOS 26+） |
 | `allowSecureInput` | bool | `false` | 風險鍵 | 密碼／安全欄位放行（安全期間 debug 與學習靜音） |
 | `appearanceMode` | string | `"auto"` | 允許：auto／light／dark | 介面外觀 |

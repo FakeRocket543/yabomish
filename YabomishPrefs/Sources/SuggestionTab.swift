@@ -1,5 +1,6 @@
 #if !MINIMAL
 import SwiftUI
+import Foundation
 
 
 private struct SuggestLayer: Identifiable {
@@ -44,7 +45,7 @@ struct SuggestionTab: View {
                           on: $store.suggestPreselect)
                 InsetDivider()
                 ToggleRow(label: "AFM 停頓補全", icon: "sparkles",
-                          desc: "停頓 1.2 秒後由系統小模型續寫（預設關；需 macOS 26，僅本機）",
+                          desc: "停頓指定秒數後由系統小模型續寫（預設關；需 macOS 26，僅本機）",
                           disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入",
                           on: $store.afmSuggest)
                 InsetDivider()
@@ -64,16 +65,22 @@ struct SuggestionTab: View {
                     options: [("1", "1 條"), ("2", "2 條"), ("3", "3 條")],
                     disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
                 InsetDivider()
-                SegmentedRow("AFM 停頓秒數", selection: Binding(
-                    get: { store.afmPauseSeconds <= 0.9 ? "0.6" : (store.afmPauseSeconds <= 1.6 ? "1.2" : "2.0") },
-                    set: { store.afmPauseSeconds = Double($0) ?? 1.2 }),
-                    options: [("0.6", "0.6 秒"), ("1.2", "1.2 秒"), ("2.0", "2.0 秒")],
+                timedSliderRow(
+                    label: "AFM 停頓秒數",
+                    value: $store.afmPauseSeconds,
+                    range: 0.5...10.0,
+                    step: 0.1,
+                    presets: [(0.6, "0.6 秒"), (1.2, "1.2 秒"), (2.0, "2.0 秒")],
+                    format: { String(format: "%.1f 秒", $0) },
                     disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
                 InsetDivider()
-                SegmentedRow("建議顯示秒數", selection: Binding(
-                    get: { String(Int(store.afmDisplayTimeout)) },
-                    set: { store.afmDisplayTimeout = Double($0) ?? 6.0 }),
-                    options: [("0", "不清除"), ("3", "3 秒"), ("6", "6 秒"), ("10", "10 秒")],
+                timedSliderRow(
+                    label: "建議顯示秒數",
+                    value: $store.afmDisplayTimeout,
+                    range: 0.0...10.0,
+                    step: 0.5,
+                    presets: [(0.0, "不清除"), (3.0, "3 秒"), (6.0, "6 秒"), (10.0, "10 秒")],
+                    format: { $0 <= 0.001 ? "不清除" : String(format: "%.1f 秒", $0) },
                     disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
             }
 
@@ -127,6 +134,55 @@ struct SuggestionTab: View {
             Button("取消", role: .cancel) {}
             Button("重置", role: .destructive) { resetDefaults() }
         }
+    }
+
+    // MARK: - AFM timing slider + preset row
+
+    /// 滑桿（0.5–10 秒；建議顯示另有 0=不清除）與數字預設按鈕並存。
+    private func timedSliderRow(label: String,
+                                value: Binding<Double>,
+                                range: ClosedRange<Double>,
+                                step: Double,
+                                presets: [(Double, String)],
+                                format: @escaping (Double) -> String,
+                                disabledReason: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label).font(Typo.body)
+                    if let disabledReason {
+                        Text(disabledReason).font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Text(format(value.wrappedValue)).font(Typo.bodyMono).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 8) {
+                Slider(value: value, in: range, step: step)
+                    .disabled(disabledReason != nil)
+                Stepper("", value: value, in: range, step: step)
+                    .labelsHidden()
+                    .disabled(disabledReason != nil)
+            }
+            HStack(spacing: 6) {
+                ForEach(presets.indices, id: \.self) { index in
+                    let preset = presets[index]
+                    let selected = abs(value.wrappedValue - preset.0) < 0.001
+                    Button(preset.1) { value.wrappedValue = preset.0 }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .tint(selected ? Color.accentColor : Color.gray)
+                        .disabled(disabledReason != nil)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .opacity(disabledReason != nil ? 0.5 : 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
+        .accessibilityValue(format(value.wrappedValue))
+        .accessibilityHint(disabledReason ?? "")
     }
 
     // MARK: - Layer row (drag-reorderable)
