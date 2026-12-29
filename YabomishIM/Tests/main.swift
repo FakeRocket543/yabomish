@@ -1614,9 +1614,15 @@ func testAIConfigReservedCopyMatchesRunner() {
 func testTranslationSupport() {
     checkEqual(TranslationSupport.normalizeLanguageTag("zh-TW"), "zh-Hant", "zh-TW normalizes to zh-Hant")
     checkEqual(TranslationSupport.normalizeLanguageTag("zh-CN"), "zh-Hans", "zh-CN normalizes to zh-Hans")
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-HK"), "zh-Hant", "zh-HK normalizes to zh-Hant")
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-SG"), "zh-Hans", "zh-SG normalizes to zh-Hans")
     check(TranslationSupport.normalizeLanguageTag("zh") == nil, "bare zh is rejected")
     check(TranslationSupport.normalizeLanguageTag("en") == "en", "en tag preserved")
-    check(TranslationSupport.normalizeLanguageTag("ja-JP") == "ja-JP", "region tag accepted")
+    checkEqual(TranslationSupport.normalizeLanguageTag("ja-JP"), "ja-JP", "region tag accepted")
+    checkEqual(TranslationSupport.normalizeLanguageTag("en-gb"), "en-GB", "region casing canonicalized")
+    checkEqual(TranslationSupport.normalizeLanguageTag("sr-latn"), "sr-Latn", "script casing canonicalized")
+    check(TranslationSupport.normalizeLanguageTag("h1") == nil, "digit in primary language rejected")
+    check(TranslationSupport.normalizeLanguageTag("ab-c") == nil, "one-letter subtag rejected")
     check(TranslationSupport.normalizeLanguageTag("--bad") == nil, "leading hyphen rejected")
     checkEqual(TranslationSupport.normalizedTarget(nil), "zh-Hant", "default translation target")
     checkEqual(TranslationSupport.normalizedTarget("en"), "en", "valid target preserved")
@@ -1667,6 +1673,8 @@ func testTranslationSupport() {
     checkEqual(decodedCustom.commands["hk"], "zh-Hant", "custom hk decoded")
     checkEqual(decodedCustom.commands["eng"], "en", "custom uppercase alias lowercased on decode")
     checkEqual(decodedCustom.commands["ru"], "ru", "custom BCP-47 tag kept")
+    checkEqual(TranslationSupport.decodeCustomCommands(#"{"eng":"EN"}"#).commands["eng"], "en",
+               "custom curated target case canonicalized")
     checkEqual(TranslationSupport.commandTarget(for: "hk", customCommands: customJSON),
                "zh-Hant", "custom alias resolves")
     checkEqual(TranslationSupport.commandTarget(for: "ru", customCommands: customJSON),
@@ -1684,7 +1692,9 @@ func testTranslationSupport() {
           "case-insensitive duplicate custom aliases are reported")
     check(TranslationSupport.sameLanguage("en", "en-US"), "region suffix same language")
     check(TranslationSupport.sameLanguage("zh-Hant", "zh-Hant-TW"), "Chinese region suffix same script")
+    check(TranslationSupport.sameLanguage("zh-Hant", "zh-HK"), "zh-HK treated as Traditional Chinese")
     check(!TranslationSupport.sameLanguage("zh-Hant", "zh-Hans"), "Traditional vs Simplified are different")
+    check(!TranslationSupport.sameLanguage("sr-Latn", "sr-Cyrl"), "different scripts are not same language")
 }
 
 func testTranslationTargetPref() {

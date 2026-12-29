@@ -143,8 +143,8 @@ KEY_META = {
         "description": "系統翻譯（,,TR）目標語言（預設 zh-Hant；,,TR<lang> 可單次覆寫）",
     },
     "translationCustomCommands": {
-        "validate": "json_object",
-        "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → 目標語言代碼；空字串=無）",
+        "validate": "translation_custom_commands",
+        "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → BCP-47；別名 1–16 字母、最多 64 筆；空字串=無）",
     },
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
@@ -418,6 +418,8 @@ def constraint_summary(entry: dict) -> str:
         parts.append("格式：#RRGGBB" + ("（可空）" if entry.get("optional_empty") else ""))
     if entry.get("validate") == "json_object":
         parts.append("格式：JSON 物件或空字串")
+    if entry.get("validate") == "translation_custom_commands":
+        parts.append("格式：JSON 物件 alias→BCP-47（別名 1–16 字母、最多 64 筆）")
     if entry.get("depends_on"):
         deps = []
         for d in entry["depends_on"]:

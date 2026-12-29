@@ -518,6 +518,8 @@ import Foundation
         }
         postChange()
     }
+    #endif
+
     // MARK: - IM 端變更同步（#39）
 
     /// IM 端（,,SG／,,X）改設定時，開著的 prefs 視窗得重讀 defaults：
@@ -532,7 +534,9 @@ import Foundation
             forName: .init("com.yabomish.prefsChanged"), object: nil, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
+            #if !MINIMAL
             domainStates.removeAll()
+            #endif
             generation += 1
         }
     }
@@ -543,12 +547,12 @@ import Foundation
         }
     }
 
+    #if !MINIMAL
     /// 語境套用前寫入 transient key：IM 端 refreshSnapshot 排空後套用到 engine
     /// （只寫不 post，由後續屬性 setter 的 postChange 一併通知）
     func setPendingInputMode(_ mode: String) {
         ud.set(mode, forKey: "pendingInputMode")
     }
-
     #endif
 
     // MARK: - Onboarding

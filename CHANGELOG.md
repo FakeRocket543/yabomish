@@ -5,7 +5,7 @@
 ### 新增
 
 - **系統翻譯 `,,TR`（Phase 1）**：以 macOS 26+ Translation.framework 本機翻譯剪貼簿文字，支援 12 種目標語言設定；`,,TR<lang>`（如 `,,TRen`／`,,TRus`／`,,TRtw`／`,,TRcn`／`,,TRja`）單次覆寫目標，不改設定。不自動下載語言包、不上傳；macOS 14/15 以 weak link 編譯，執行時提示系統版本不足。
-- **自定義翻譯指令**：設定 → 輸入 → 「自定義翻譯指令」可新增 `,,TR<別名>` 對應目標語言，存於 `translationCustomCommands` JSON；別名限 1–16 個英文字母，同名覆蓋內建別名，目標可為任意有效 BCP-47 代碼，存檔後 IM 自動重讀。
+- **自定義翻譯指令**：設定 → 輸入 → 「自定義翻譯指令」可新增 `,,TR<別名>` 對應目標語言，存於 `translationCustomCommands` JSON；別名限 1–16 個英文字母、最多 64 筆，同名覆蓋內建別名；目標可選常用語言或輸入自訂 BCP-47 代碼，存檔後 IM 自動重讀。
 - **剪貼簿圖片 OCR（`,,VA` fallback）**：剪貼簿無文字但有圖片時，以 Apple Vision `VNRecognizeTextRequest` 辨識（zh-Hant／zh-Hans／en-US），再套用既有簡繁／台灣用語轉換與貼上流程；文字與圖片同時存在時文字優先。
 
 ### 文件與工程

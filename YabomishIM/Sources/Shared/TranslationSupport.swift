@@ -41,7 +41,8 @@ enum TranslationSupport {
     }
 
     /// Normalize a BCP-47-ish tag. Reject bare `zh` (Traditional/Simplified
-    /// ambiguity) but accept common aliases and the generic ASCII tag shape.
+    /// ambiguity) and malformed subtags; accept common aliases and canonicalize
+    /// casing (`EN-gb` → `en-GB`, `sr-latn` → `sr-Latn`).
     static func normalizeLanguageTag(_ raw: String) -> String? {
         let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return nil }
@@ -49,18 +50,41 @@ enum TranslationSupport {
         let aliases: [String: String] = [
             "zh": "", // ambiguous; require script/region
             "zh-tw": "zh-Hant", "zh_tw": "zh-Hant", "zh-hant-tw": "zh-Hant",
-            "zh-hant-hk": "zh-Hant", "zh-hant": "zh-Hant",
+            "zh-hk": "zh-Hant", "zh_hk": "zh-Hant", "zh-hant-hk": "zh-Hant",
+            "zh-mo": "zh-Hant", "zh_mo": "zh-Hant", "zh-hant-mo": "zh-Hant",
+            "zh-hant": "zh-Hant",
             "zh-cn": "zh-Hans", "zh_cn": "zh-Hans", "zh-hans-cn": "zh-Hans",
-            "zh-hans-sg": "zh-Hans", "zh-hans": "zh-Hans",
+            "zh-sg": "zh-Hans", "zh_sg": "zh-Hans", "zh-hans-sg": "zh-Hans",
+            "zh-hans": "zh-Hans",
         ]
         if let mapped = aliases[lower] { return mapped.isEmpty ? nil : mapped }
-        let chars = Array(t)
-        guard (2...20).contains(chars.count), let first = chars.first, first.isASCII, first.isLetter else { return nil }
-        guard !t.hasPrefix("-"), !t.hasSuffix("-"), !t.contains("--") else { return nil }
-        for ch in chars {
-            guard ch.isASCII, ch.isLetter || ch.isNumber || ch == "-" else { return nil }
+        let parts = t.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard (1...8).contains(parts.count), t.count <= 35 else { return nil }
+        guard let first = parts.first, (2...8).contains(first.count),
+              first.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+        for part in parts.dropFirst() {
+            guard (2...8).contains(part.count),
+                  part.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
         }
-        return t
+        return canonicalLanguageTag(t)
+    }
+
+    /// BCP-47-ish casing: primary lowercase, 4-letter script Titlecase, 2-letter
+    /// region uppercase, everything else lowercase.
+    static func canonicalLanguageTag(_ tag: String) -> String {
+        let parts = tag.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard let first = parts.first else { return tag }
+        var out = [first.lowercased()]
+        for part in parts.dropFirst() {
+            if part.count == 4 && part.allSatisfy({ $0.isASCII && $0.isLetter }) {
+                out.append(part.prefix(1).uppercased() + part.dropFirst().lowercased())
+            } else if part.count == 2 && part.allSatisfy({ $0.isASCII && $0.isLetter }) {
+                out.append(part.uppercased())
+            } else {
+                out.append(part.lowercased())
+            }
+        }
+        return out.joined(separator: "-")
     }
 
     /// Resolve a stored target preference. Unknown/invalid values fall back to
@@ -85,12 +109,19 @@ enum TranslationSupport {
         guard let na = normalizedResolvedTarget(a)?.lowercased(),
               let nb = normalizedResolvedTarget(b)?.lowercased() else { return false }
         if na == nb { return true }
-        if na.hasPrefix("zh-") || nb.hasPrefix("zh-") {
+        let pa = na.split(separator: "-").map(String.init)
+        let pb = nb.split(separator: "-").map(String.init)
+        let baseA = pa.first ?? na
+        let baseB = pb.first ?? nb
+        guard baseA == baseB else { return false }
+        if baseA == "zh" {
             return na.hasPrefix(nb + "-") || nb.hasPrefix(na + "-")
         }
-        let ba = na.split(separator: "-").first.map(String.init) ?? na
-        let bb = nb.split(separator: "-").first.map(String.init) ?? nb
-        return ba == bb && ba != "zh"
+        func script(_ parts: [String]) -> String? {
+            parts.dropFirst().first { $0.count == 4 && $0.allSatisfy { $0.isASCII && $0.isLetter } }
+        }
+        if let sa = script(pa), let sb = script(pb), sa != sb { return false }
+        return true
     }
 
     /// Custom translation command aliases are stored as a JSON object string
@@ -123,7 +154,7 @@ enum TranslationSupport {
                 continue
             }
             guard let value = obj[key] as? String,
-                  let target = normalizeLanguageTag(value) else {
+                  let target = normalizedResolvedTarget(value) else {
                 problems.append("「\(alias)」的目標語言代碼無效")
                 continue
             }
@@ -133,8 +164,10 @@ enum TranslationSupport {
             }
             commands[alias] = target
         }
-        guard commands.count <= maxCustomCommandCount else {
-            return ([:], ["自訂翻譯指令最多 \(maxCustomCommandCount) 筆"])
+        if commands.count > maxCustomCommandCount {
+            problems.append("自訂翻譯指令最多 \(maxCustomCommandCount) 筆，超出部分已忽略")
+            let kept = commands.sorted { $0.key < $1.key }.prefix(maxCustomCommandCount)
+            commands = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
         }
         return (commands, problems)
     }
@@ -145,8 +178,12 @@ enum TranslationSupport {
         var clean: [String: String] = [:]
         for (key, value) in commands {
             guard let alias = normalizedAlias(key),
-                  let target = normalizeLanguageTag(value) else { continue }
+                  let target = normalizedResolvedTarget(value) else { continue }
             clean[alias] = target
+        }
+        if clean.count > maxCustomCommandCount {
+            let kept = clean.sorted { $0.key < $1.key }.prefix(maxCustomCommandCount)
+            clean = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
         }
         guard !clean.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys])

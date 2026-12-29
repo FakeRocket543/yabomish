@@ -1650,7 +1650,7 @@
       "type": "string",
       "default": "",
       "group": "翻譯",
-      "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → 目標語言代碼；空字串=無）",
+      "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → BCP-47；別名 1–16 字母、最多 64 筆；空字串=無）",
       "variants": [
         "stable",
         "dev",
@@ -1661,7 +1661,7 @@
       "writable": true,
       "internal": false,
       "deprecated": false,
-      "validate": "json_object"
+      "validate": "translation_custom_commands"
     },
     "translationTargetLanguage": {
       "type": "string",
