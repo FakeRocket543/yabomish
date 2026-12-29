@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.7-beta.1] - 2026-12-29
+
+### 修正
+
+- **`,,V`／`,,VT`／`,,VS`／`,,VA` 貼上無反應（DMG 重裝後 TCC 權限失效）**：合成 Cmd+V 需要 PostEvent（輔助使用）權限；舊權限綁在舊版 ad-hoc 簽章的 cdhash（`74632216…`）上，換成 Developer ID 簽章的 beta.4／beta.5 後 `CGEvent.post` 被 TCC 靜默丟棄，指令跑完卻沒有文字。`engineDidPasteText` 現在先以 `CGPreflightPostEventAccess()` 檢查，未授權時直接改用 IMK `client.insertText`（沿用 commit 的 marked range 處理與 `\n` 還原）並一次性呼叫 `CGRequestPostEventAccess()` 請求權限；有權限時照舊走剪貼簿＋Cmd+V（保留換行品質）。同時已 `tccutil reset` 清除本機綁舊 cdhash 的 PostEvent／Accessibility 殘留
+
+### 新增
+
+- **剪貼簿智慧貼上（`,,VA`，issue #55）**：新增內建指令 `,,VA` + Space，以 NaturalLanguage `NLLanguageRecognizer` 在本機判斷剪貼簿文字語言；只有簡體中文且信心 ≥ 0.7、領先第二名 ≥ 0.2 時轉繁體（`StringTransform("Hans-Hant")`），繁體／英語／日語／混排（晶晶體）／低信心一律原樣貼上，不猜。toast 顯示「簡體 → 繁體」或「未轉換」；貼上沿用 `,,V` 的剪貼簿還原流程（0.55 秒後還原）。`va` 列入保留碼（`CommaCommandRunner` 與 `AIConfigValidation` 副本），`,,V/VT/VS` 行為不變；`CommaCommandHelp`、README、`docs/usage.md`、手冊第 4 章、設定程式說明同步
+
 ## [0.5.5-beta.4] - 2026-12-29
 
 ### 新增

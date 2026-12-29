@@ -234,7 +234,7 @@ enum CommaCommandRunner {
         codes.append("sg")
         codes.append("fm")
         #endif
-        codes += ["v", "vt", "vs", "c", "b", "f", "p", "zh", "h",
+        codes += ["v", "vt", "vs", "va", "c", "b", "f", "p", "zh", "h",
                   "pys", "pyt", "to", "t", "s", "sp", "sl", "ts", "st", "j"]
         return codes
     }()

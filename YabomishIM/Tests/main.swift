@@ -977,7 +977,7 @@ func testReservedWordsCoverBuiltinsAndModes() {
     for mode in CommaCommandHelp.modeMap.keys {
         check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
     }
-    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "va", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
     for code in builtins {
         check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
     }
@@ -1017,6 +1017,37 @@ func testCapForPromptLimit() {
     let cjk = ClipboardProcessor.capForPrompt("一二三四五", limit: 3)
     checkEqual(cjk.text, "一二三", "limit counts characters, not bytes")
     checkEqual(cjk.truncated, true, "CJK text over the limit reports truncated")
+}
+
+func testClipboardAutoConvert() {
+    // 純判定：只有簡體中文且信心、領先差距都過門檻才轉繁；其餘原樣
+    typealias Action = ClipboardProcessor.AutoConvertAction
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .simplifiedChinese, confidence: 1.0, secondConfidence: 0.0),
+               Action.simplifiedToTraditional, "zh-Hans high confidence converts")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .simplifiedChinese, confidence: 0.7, secondConfidence: 0.1),
+               Action.simplifiedToTraditional, "zh-Hans at threshold converts")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .simplifiedChinese, confidence: 0.69, secondConfidence: 0.0),
+               Action.unchanged, "zh-Hans low confidence stays")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .simplifiedChinese, confidence: 0.8, secondConfidence: 0.65),
+               Action.unchanged, "zh-Hans narrow margin stays")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .traditionalChinese, confidence: 1.0, secondConfidence: 0.0),
+               Action.unchanged, "zh-Hant stays")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .english, confidence: 1.0, secondConfidence: 0.0),
+               Action.unchanged, "English stays")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: .japanese, confidence: 1.0, secondConfidence: 0.0),
+               Action.unchanged, "Japanese stays")
+    checkEqual(ClipboardProcessor.autoConvertAction(dominant: nil, confidence: 0, secondConfidence: 0),
+               Action.unchanged, "no dominant stays")
+    checkEqual(Action.simplifiedToTraditional.toast, "簡體 → 繁體", "converted toast")
+    checkEqual(Action.unchanged.toast, "未轉換", "unchanged toast")
+
+    // 實際 recognizer：簡體轉繁、繁體／英文／混排原樣
+    let simp = ClipboardProcessor.autoConvert("今天天气")
+    checkEqual(simp.text, "今天天氣", "simplified converts to traditional")
+    checkEqual(simp.action, Action.simplifiedToTraditional, "simplified action")
+    checkEqual(ClipboardProcessor.autoConvert("天氣真好").text, "天氣真好", "traditional stays")
+    checkEqual(ClipboardProcessor.autoConvert("hello world").text, "hello world", "English stays")
+    checkEqual(ClipboardProcessor.autoConvert("這個 API response 很慢").text, "這個 API response 很慢", "mixed stays")
 }
 
 func testEndpointExtraMergesPerKey() {
@@ -1499,6 +1530,7 @@ testSkippedFileAndCaseDuplicates()
 testReservedWordsCoverBuiltinsAndModes()
 testBuildCLIArgvSubstitution()
 testCapForPromptLimit()
+testClipboardAutoConvert()
 testEndpointExtraMergesPerKey()
 testPresetKeyProblemRules()
 testEndpointProblemRules()

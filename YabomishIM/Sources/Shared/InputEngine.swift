@@ -783,7 +783,7 @@ final class InputEngine {
         }
         #endif
         // ── 剪貼簿處理 ,,v 系列 ──
-        if cmd == "v" || cmd == "vt" || cmd == "vs" {
+        if cmd == "v" || cmd == "vt" || cmd == "vs" || cmd == "va" {
             guard let text = ClipboardProcessor.plainText(), !text.isEmpty else {
                 delegate?.engineDidShowToast("剪貼簿為空"); return
             }
@@ -791,6 +791,10 @@ final class InputEngine {
             switch cmd {
             case "vt":  result = ClipboardProcessor.toTraditional(text)
             case "vs":  result = ClipboardProcessor.toSimplified(text)
+            case "va":
+                let auto = ClipboardProcessor.autoConvert(text)
+                result = auto.text
+                delegate?.engineDidShowToast(auto.action.toast)
             default:    result = text
             }
             delegate?.engineDidPasteText(result); return

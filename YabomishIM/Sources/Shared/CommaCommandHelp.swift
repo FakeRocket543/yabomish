@@ -51,7 +51,7 @@ enum CommaCommandHelp {
 
         ▎剪貼簿處理
         • ,,V 貼上純文字（去格式）
-        • ,,VT 貼上簡→繁  ,,VS 貼上繁→簡
+        • ,,VT 貼上簡→繁  ,,VS 貼上繁→簡  ,,VA 自動判斷簡繁
 
         ▎自訂指令
         • 設定檔：~/Library/Application Support/Yabomish/commands.json

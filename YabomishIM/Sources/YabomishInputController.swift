@@ -1246,7 +1246,41 @@ extension YabomishInputController: InputEngineDelegate {
         }
     }
 
+    /// CGRequestPostEventAccess 每個 process 只請求一次，避免每次 ,,V 都彈權限視窗。
+    private static var didRequestPostEventAccess = false
+
+    /// 直接透過 IMK client 插入文字（PostEvent 未授權時的 fallback）。
+    /// 與 engineDidCommit 相同的 marked range 處理；`\n` 還原成真換行。
+    /// 回傳 false 表示目前沒有 active client。
+    @discardableResult
+    func insertViaClient(_ text: String) -> Bool {
+        guard let client = engineClient else { return false }
+        let output = text.replacingOccurrences(of: "\\n", with: "\n")
+        let range = client.markedRange()
+        if output.utf16.count > range.length && range.length > 0 {
+            client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                                 replacementRange: range)
+            client.insertText(output, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+        } else {
+            client.insertText(output, replacementRange: range)
+        }
+        if !output.isEmpty { _lastOutputUnit = String(output.suffix(1)) }
+        return true
+    }
+
     func engineDidPasteText(_ text: String) {
+        // 合成 Cmd+V 需要 PostEvent（輔助使用）權限。TCC 未授權——或授權綁在舊版
+        // ad-hoc cdhash 上、重裝後失效——時 CGEvent.post 會被靜默丟棄，,,V/VT/VS/VA
+        // 看起來完全沒反應。沒有權限就改用 IMK client 直接插入，並一次性請求權限。
+        if !CGPreflightPostEventAccess() {
+            DebugLog.log("paste: PostEvent 未授權，fallback client.insertText")
+            guard insertViaClient(text) else { return }
+            if !Self.didRequestPostEventAccess {
+                Self.didRequestPostEventAccess = true
+                DispatchQueue.main.async { _ = CGRequestPostEventAccess() }
+            }
+            return
+        }
         // Replace clipboard with processed text, then simulate Cmd+V
         // This preserves newlines better than insertText through IMK
         let pb = NSPasteboard.general
