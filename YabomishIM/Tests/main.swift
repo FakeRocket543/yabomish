@@ -1602,8 +1602,23 @@ func testModeIndicatorPolicy() {
     checkEqual(ModeIndicatorPolicy.normalizedStyle(nil), "off", "indicator default off")
     checkEqual(ModeIndicatorPolicy.normalizedStyle("menubar"), "menubar", "indicator menubar preserved")
     checkEqual(ModeIndicatorPolicy.normalizedStyle("floating"), "floating", "indicator floating preserved")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("both"), "both", "indicator both preserved")
     checkEqual(ModeIndicatorPolicy.normalizedStyle("hidden"), "off", "indicator unknown falls back off")
+    check(!ModeIndicatorPolicy.showsMenubar(style: "off"), "off hides menubar")
+    check(!ModeIndicatorPolicy.showsFloating(style: "off"), "off hides floating")
+    check(ModeIndicatorPolicy.showsMenubar(style: "menubar"), "menubar shows menubar only")
+    check(!ModeIndicatorPolicy.showsFloating(style: "menubar"), "menubar hides floating")
+    check(!ModeIndicatorPolicy.showsMenubar(style: "floating"), "floating hides menubar")
+    check(ModeIndicatorPolicy.showsFloating(style: "floating"), "floating shows floating only")
+    check(ModeIndicatorPolicy.showsMenubar(style: "both"), "both shows menubar")
+    check(ModeIndicatorPolicy.showsFloating(style: "both"), "both shows floating")
+    checkEqual(ModeIndicatorPolicy.combinedStyle(menubar: false, floating: false), "off", "combined off")
+    checkEqual(ModeIndicatorPolicy.combinedStyle(menubar: true, floating: false), "menubar", "combined menubar")
+    checkEqual(ModeIndicatorPolicy.combinedStyle(menubar: false, floating: true), "floating", "combined floating")
+    checkEqual(ModeIndicatorPolicy.combinedStyle(menubar: true, floating: true), "both", "combined both")
     check(!ModeIndicatorPolicy.shouldShow(style: "off", yabomishSelected: true), "off never shows")
+    check(ModeIndicatorPolicy.shouldShow(style: "both", yabomishSelected: true), "both shows when Yabomish selected")
+    check(!ModeIndicatorPolicy.shouldShow(style: "both", yabomishSelected: false), "both hidden when ABC selected")
     check(ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: true), "menubar shows when Yabomish selected")
     check(!ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: false), "menubar hidden when ABC selected")
     check(ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: true), "floating shows when Yabomish selected")
@@ -1670,6 +1685,8 @@ func testModeIndicatorPolicy() {
     }
     YabomishPrefs.modeIndicatorStyle = "floating"
     checkEqual(YabomishPrefs.modeIndicatorStyle, "floating", "indicator style round-trip")
+    YabomishPrefs.modeIndicatorStyle = "both"
+    checkEqual(YabomishPrefs.modeIndicatorStyle, "both", "indicator both style round-trip")
     YabomishPrefs.modeIndicatorStyle = "bogus"
     checkEqual(YabomishPrefs.modeIndicatorStyle, "off", "invalid indicator style falls back off")
     YabomishPrefs.modeIndicatorOrigin = CGPoint(x: 321, y: 654)

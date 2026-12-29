@@ -77,7 +77,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "拇指提示",       page: "候選窗", keywords: "拇指 thumb 色點 左右手 space"),
     // 模式提示
     .init(title: "模式提示",       page: "模式提示", keywords: "提示 toast hud 中 A abc ABC caps lock 大小寫 切入"),
-    .init(title: "常駐模式指示器", page: "模式提示", keywords: "常駐 指示器 menubar 選單列 狀態列 右下 狀態窗 floating indicator 中 英 外觀 字級 字型 字色 描邊 透明度"),
+    .init(title: "常駐模式指示器", page: "模式提示", keywords: "常駐 指示器 menubar 選單列 狀態列 右下 狀態窗 floating both 複選 同時 中 英 外觀 字級 字型 字色 描邊 透明度"),
     .init(title: "重設狀態窗位置", page: "模式提示", keywords: "右下 狀態窗 位置 重設 reset floating"),
     .init(title: "提示字級",       page: "模式提示", keywords: "字級 大小 font size 提示"),
     .init(title: "提示透明度",     page: "模式提示", keywords: "透明度 opacity"),

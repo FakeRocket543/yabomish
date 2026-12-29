@@ -92,6 +92,7 @@ final class ModeIndicatorPanel: NSPanel {
 
         label.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
         label.alignment = .center
+        label.lineBreakMode = .byClipping
         label.isBordered = false
         label.isEditable = false
         label.isSelectable = false
@@ -130,9 +131,14 @@ final class ModeIndicatorPanel: NSPanel {
         let textColor = Self.customTextColor() ?? NSColor.labelColor
         label.font = font
         label.textColor = textColor
+        // attributedStringValue 會依段落樣式排版；不顯式指定置中會退回靠左。
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineBreakMode = .byClipping
         var attrs: [NSAttributedString.Key: Any] = [
             .font: font,
-            .foregroundColor: textColor
+            .foregroundColor: textColor,
+            .paragraphStyle: paragraph
         ]
         if YabomishPrefs.toastStroke {
             attrs[.strokeColor] = TextStyle.color(YabomishPrefs.toastStrokeColor, fallback: .black)
@@ -140,6 +146,7 @@ final class ModeIndicatorPanel: NSPanel {
                                                           fontSize: fontSize)
         }
         label.attributedStringValue = NSAttributedString(string: text, attributes: attrs)
+        label.alignment = .center
     }
 
     /// 使用者明確設過 toastTextColor 才用自訂色；否則跟隨 .labelColor 深淺自適應。
@@ -249,7 +256,7 @@ final class ModeIndicatorController: NSObject {
 
     /// Called for every key event so an idle floating pill wakes up.
     func noteActivity() {
-        guard started, ModeIndicatorPolicy.normalizedStyle(YabomishPrefs.modeIndicatorStyle) == ModeIndicatorPolicy.floating,
+        guard started, ModeIndicatorPolicy.showsFloating(style: YabomishPrefs.modeIndicatorStyle),
               let panel, panel.isVisible else { return }
         cancelIdleWork()
         if abs(panel.alphaValue - ModeIndicatorPolicy.activeAlpha) > 0.001 {
@@ -272,8 +279,8 @@ final class ModeIndicatorController: NSObject {
         let style = ModeIndicatorPolicy.normalizedStyle(YabomishPrefs.modeIndicatorStyle)
         let selected = sourceSelected ?? Self.isYabomishInputSourceSelected()
         let visible = ModeIndicatorPolicy.shouldShow(style: style, yabomishSelected: selected)
-        updateMenubar(visible: visible && style == ModeIndicatorPolicy.menubar)
-        updateFloating(visible: visible && style == ModeIndicatorPolicy.floating)
+        updateMenubar(visible: visible && ModeIndicatorPolicy.showsMenubar(style: style))
+        updateFloating(visible: visible && ModeIndicatorPolicy.showsFloating(style: style))
     }
 
     // MARK: - Menubar status item
@@ -415,7 +422,11 @@ final class ModeIndicatorController: NSObject {
     }
 
     @objc private func contextTurnOff() {
-        YabomishPrefs.modeIndicatorStyle = ModeIndicatorPolicy.off
+        let current = YabomishPrefs.modeIndicatorStyle
+        YabomishPrefs.modeIndicatorStyle = ModeIndicatorPolicy.combinedStyle(
+            menubar: ModeIndicatorPolicy.showsMenubar(style: current),
+            floating: false
+        )
         YabomishPrefs.postPrefsChanged()
         refresh()
     }

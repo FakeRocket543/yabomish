@@ -13,7 +13,8 @@ enum ModeIndicatorPolicy {
     static let off = "off"
     static let menubar = "menubar"
     static let floating = "floating"
-    static let allStyles = [off, menubar, floating]
+    static let both = "both"
+    static let allStyles = [off, menubar, floating, both]
 
     static let floatingMargin: CGFloat = 16
     static let floatingMinWidth: CGFloat = 68
@@ -40,6 +41,26 @@ enum ModeIndicatorPolicy {
     static func normalizedStyle(_ raw: String?) -> String {
         guard let raw, allStyles.contains(raw) else { return off }
         return raw
+    }
+
+    /// Combine the two independent switches into the persisted style value.
+    static func combinedStyle(menubar: Bool, floating: Bool) -> String {
+        switch (menubar, floating) {
+        case (true, true): return ModeIndicatorPolicy.both
+        case (true, false): return ModeIndicatorPolicy.menubar
+        case (false, true): return ModeIndicatorPolicy.floating
+        case (false, false): return ModeIndicatorPolicy.off
+        }
+    }
+
+    static func showsMenubar(style: String) -> Bool {
+        let s = normalizedStyle(style)
+        return s == menubar || s == both
+    }
+
+    static func showsFloating(style: String) -> Bool {
+        let s = normalizedStyle(style)
+        return s == floating || s == both
     }
 
     static func shouldShow(style: String, yabomishSelected: Bool) -> Bool {
