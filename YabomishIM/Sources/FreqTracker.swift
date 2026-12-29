@@ -1,5 +1,4 @@
 import Foundation
-import SQLite3
 
 /// 查字歷史：一筆「用反查模式選字送出」的記錄
 ///（注音 ,,ZH／同音 ,,TO／拼音 ,,PYS、,,PYT）
@@ -11,19 +10,16 @@ struct LookupEntry: Codable, Equatable {
     let ts: Double
 }
 
+/// 字頻學習 façade：背景佇列與排程、記憶體讀取快取、排序與學習邏輯。
+/// SQLite 持久化委派 FreqStore；JSON 遷移與 syncFolder／iCloud 同步委派 FreqSync。
 final class FreqTracker {
-    private var db: OpaquePointer?
-    private let path: String
+    private let store: FreqStore
+    private let sync: FreqSync
     private var recordCount = 0
     private let bgQueue = DispatchQueue(label: "com.yabomish.freq.bg")
-    private var pendingFreq: [(code: String, char: String)] = []
-    private var pendingBigram: [(prev: String, char: String)] = []
+    private var pendingFreq: [(String, String)] = []
+    private var pendingBigram: [(String, String)] = []
     private let batchSize = 50
-    /// Cap for lookup_history rows（查字是低頻事件，1000 筆≈多年用量）
-    private static let lookupCap = 1000
-
-    private var stmtUpsertFreq: OpaquePointer?
-    private var stmtUpsertBigram: OpaquePointer?
 
     /// In-memory read caches — keystroke queries never touch SQLite or bgQueue.
     /// Mutated on bgQueue only; all access guarded by cacheLock.
@@ -45,14 +41,15 @@ final class FreqTracker {
         // WAL mode is incompatible with cloud sync). `dir` override for tests.
         let dir = dir ?? AppConstants.sharedDir
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        self.path = dir + "/freq.db"
-        openDB()
-        migrateFromJSON(dir: dir)
+        let store = FreqStore(path: dir + "/freq.db")
+        self.store = store
+        self.sync = FreqSync(store: store)
+        self.sync.migrateFromJSON(dir: dir, reloadCaches: { self.loadAllCaches() })
         // Also check syncFolder for legacy freq.json to migrate
-        if let sync = YabomishPrefs.syncFolder,
-           sync != dir,
-           FileManager.default.fileExists(atPath: sync + "/freq.json") {
-            migrateFromJSON(dir: sync)
+        if let syncFolder = YabomishPrefs.syncFolder,
+           syncFolder != dir,
+           FileManager.default.fileExists(atPath: syncFolder + "/freq.json") {
+            self.sync.migrateFromJSON(dir: syncFolder, reloadCaches: { self.loadAllCaches() })
         }
         #if os(macOS)
         prefsObserver = DistributedNotificationCenter.default().addObserver(
@@ -77,73 +74,15 @@ final class FreqTracker {
             DistributedNotificationCenter.default().removeObserver(prefsObserver)
         }
         #endif
-        sqlite3_finalize(stmtUpsertFreq)
-        sqlite3_finalize(stmtUpsertBigram)
-        sqlite3_finalize(stmtQueryPinned)
-        sqlite3_finalize(stmtUpsertPinned)
-        sqlite3_finalize(stmtDeletePinned)
-        sqlite3_close(db)
-    }
-
-    // MARK: - DB Setup
-
-    private var stmtQueryPinned: OpaquePointer?
-    private var stmtUpsertPinned: OpaquePointer?
-    private var stmtDeletePinned: OpaquePointer?
-
-    private func openDB() {
-        guard sqlite3_open(path, &db) == SQLITE_OK else {
-            DebugLog.log("FreqTracker sqlite3_open failed: \(path)")
-            return
-        }
-        // Prefs 端也會寫 freq.db：鎖住時等 3 秒再回 SQLITE_BUSY，避免靜默丟學習資料
-        sqlite3_busy_timeout(db, 3000)
-        exec("PRAGMA journal_mode=WAL")
-        exec("PRAGMA synchronous=NORMAL")
-        exec("CREATE TABLE IF NOT EXISTS freq(code TEXT, char TEXT, n INTEGER, PRIMARY KEY(code,char))")
-        exec("CREATE TABLE IF NOT EXISTS bigram(prev TEXT, char TEXT, n INTEGER, PRIMARY KEY(prev,char))")
-        exec("CREATE TABLE IF NOT EXISTS pinned(code TEXT PRIMARY KEY, chars TEXT NOT NULL)")
-        exec("CREATE TABLE IF NOT EXISTS lookup_history(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, mode TEXT NOT NULL, query TEXT NOT NULL, char TEXT NOT NULL, code TEXT NOT NULL)")
-        // （查字歷史：反查選字記錄，,,LH 檢視、,,RH 清除；不參與候選排序）
-        prepare("INSERT INTO freq(code,char,n) VALUES(?1,?2,1) ON CONFLICT(code,char) DO UPDATE SET n=n+1", &stmtUpsertFreq)
-        prepare("INSERT INTO bigram(prev,char,n) VALUES(?1,?2,1) ON CONFLICT(prev,char) DO UPDATE SET n=n+1", &stmtUpsertBigram)
-        prepare("SELECT chars FROM pinned WHERE code=?1", &stmtQueryPinned)
-        prepare("INSERT OR REPLACE INTO pinned(code,chars) VALUES(?1,?2)", &stmtUpsertPinned)
-        prepare("DELETE FROM pinned WHERE code=?1", &stmtDeletePinned)
     }
 
     /// Load freq/bigram/pinned into memory caches. Must run on bgQueue (or during init before concurrent access).
     private func loadAllCaches() {
-        var freq: [String: [String: Int]] = [:]
-        var bigram: [String: [String: Int]] = [:]
-        var pinned: [String: [String]] = [:]
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT code, char, n FROM freq", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let code = String(cString: sqlite3_column_text(stmt, 0))
-                freq[code, default: [:]][String(cString: sqlite3_column_text(stmt, 1))] = Int(sqlite3_column_int(stmt, 2))
-            }
-        }
-        sqlite3_finalize(stmt); stmt = nil
-        if sqlite3_prepare_v2(db, "SELECT prev, char, n FROM bigram", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let prev = String(cString: sqlite3_column_text(stmt, 0))
-                bigram[prev, default: [:]][String(cString: sqlite3_column_text(stmt, 1))] = Int(sqlite3_column_int(stmt, 2))
-            }
-        }
-        sqlite3_finalize(stmt); stmt = nil
-        if sqlite3_prepare_v2(db, "SELECT code, chars FROM pinned", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let code = String(cString: sqlite3_column_text(stmt, 0))
-                let chars = String(cString: sqlite3_column_text(stmt, 1))
-                pinned[code] = Array(chars).map(String.init)
-            }
-        }
-        sqlite3_finalize(stmt)
+        let snapshot = store.loadCacheSnapshot()
         cacheLock.lock()
-        freqCache = freq
-        bigramCache = bigram
-        pinnedCache = pinned
+        freqCache = snapshot.freq
+        bigramCache = snapshot.bigram
+        pinnedCache = snapshot.pinned
         cacheLock.unlock()
     }
 
@@ -211,18 +150,14 @@ final class FreqTracker {
     /// Must be called on bgQueue
     private func flushFreq() {
         guard !pendingFreq.isEmpty else { return }
-        exec("BEGIN")
-        for (code, char) in pendingFreq { bindAndStep(stmtUpsertFreq, code, char) }
-        exec("COMMIT")
+        store.persistFreq(pendingFreq)
         pendingFreq.removeAll(keepingCapacity: true)
     }
 
     /// Must be called on bgQueue
     private func flushBigram() {
         guard !pendingBigram.isEmpty else { return }
-        exec("BEGIN")
-        for (prev, char) in pendingBigram { bindAndStep(stmtUpsertBigram, prev, char) }
-        exec("COMMIT")
+        store.persistBigram(pendingBigram)
         pendingBigram.removeAll(keepingCapacity: true)
     }
 
@@ -348,13 +283,8 @@ final class FreqTracker {
     /// Set pinned order for a code. chars is the ordered list of characters.
     func pin(code: String, chars: [String]) {
         guard !suppressRecording else { return }
-        let joined = chars.joined()
         bgQueue.sync {
-            guard let stmt = stmtUpsertPinned else { return }
-            sqlite3_reset(stmt)
-            sqlite3_bind_text(stmt, 1, code, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 2, joined, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
+            guard store.setPinned(code: code, chars: chars) else { return }
             cacheLock.lock()
             pinnedCache[code] = chars
             cacheLock.unlock()
@@ -364,10 +294,7 @@ final class FreqTracker {
     /// Remove pinned order for a code.
     func unpin(code: String) {
         bgQueue.sync {
-            guard let stmt = stmtDeletePinned else { return }
-            sqlite3_reset(stmt)
-            sqlite3_bind_text(stmt, 1, code, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
+            guard store.removePinned(code: code) else { return }
             cacheLock.lock()
             pinnedCache.removeValue(forKey: code)
             cacheLock.unlock()
@@ -388,67 +315,18 @@ final class FreqTracker {
         let entry = LookupEntry(mode: mode, query: query, char: char, code: code,
                                 ts: Date().timeIntervalSince1970)
         bgQueue.async { [weak self] in
-            self?.insertLookupOnQueue(entry)
+            self?.store.insertLookup(entry)
         }
     }
 
     /// Most recent lookups, newest first.
     func recentLookups(limit: Int = 20) -> [LookupEntry] {
-        bgQueue.sync {
-            var out: [LookupEntry] = []
-            var stmt: OpaquePointer?
-            let sql = "SELECT mode, query, char, code, ts FROM lookup_history ORDER BY id DESC LIMIT \(max(0, limit))"
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-                while sqlite3_step(stmt) == SQLITE_ROW {
-                    out.append(LookupEntry(
-                        mode: String(cString: sqlite3_column_text(stmt, 0)),
-                        query: String(cString: sqlite3_column_text(stmt, 1)),
-                        char: String(cString: sqlite3_column_text(stmt, 2)),
-                        code: String(cString: sqlite3_column_text(stmt, 3)),
-                        ts: sqlite3_column_double(stmt, 4)))
-                }
-            }
-            sqlite3_finalize(stmt)
-            return out
-        }
+        bgQueue.sync { store.recentLookups(limit: limit) }
     }
 
     /// Clear all lookup history (`,,RH`). Independent from `reset()` (`,,RS` 只清字頻).
     func clearLookups() {
-        bgQueue.sync { exec("DELETE FROM lookup_history") }
-    }
-
-    /// Must run on bgQueue.
-    private func insertLookupOnQueue(_ e: LookupEntry) {
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "INSERT INTO lookup_history(ts,mode,query,char,code) VALUES(?1,?2,?3,?4,?5)", -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_double(stmt, 1, e.ts)
-            sqlite3_bind_text(stmt, 2, e.mode, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 3, e.query, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 4, e.char, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 5, e.code, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
-        }
-        sqlite3_finalize(stmt)
-        exec("DELETE FROM lookup_history WHERE id <= (SELECT MAX(id) FROM lookup_history) - \(Self.lookupCap)")
-    }
-
-    /// Must run on bgQueue (importJSON merge). Returns all rows oldest-first.
-    private func allLookupsOnQueue() -> [LookupEntry] {
-        var out: [LookupEntry] = []
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT mode, query, char, code, ts FROM lookup_history ORDER BY id", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                out.append(LookupEntry(
-                    mode: String(cString: sqlite3_column_text(stmt, 0)),
-                    query: String(cString: sqlite3_column_text(stmt, 1)),
-                    char: String(cString: sqlite3_column_text(stmt, 2)),
-                    code: String(cString: sqlite3_column_text(stmt, 3)),
-                    ts: sqlite3_column_double(stmt, 4)))
-            }
-        }
-        sqlite3_finalize(stmt)
-        return out
+        bgQueue.sync { store.clearLookups() }
     }
 
     // MARK: - Maintenance (all run on bgQueue; flush first so cache reload sees final DB state)
@@ -462,22 +340,7 @@ final class FreqTracker {
     /// avoiding the queue.sync deadlock of calling decay() from inside the queue).
     private func decayOnQueue(factor: Double) {
         flushFreq(); flushBigram()
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "UPDATE freq SET n=MAX(1,CAST(n*?1 AS INTEGER))", -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_double(stmt, 1, factor)
-            sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
-        }
-        exec("DELETE FROM freq WHERE n<1")
-        // Prune entries that have decayed to minimum (n=1) to prevent unbounded growth
-        exec("DELETE FROM freq WHERE n<=1 AND rowid NOT IN (SELECT rowid FROM freq ORDER BY n DESC LIMIT 5000)")
-        if sqlite3_prepare_v2(db, "UPDATE bigram SET n=MAX(1,CAST(n*?1 AS INTEGER))", -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_double(stmt, 1, factor)
-            sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
-        }
-        exec("DELETE FROM bigram WHERE n<1")
-        exec("DELETE FROM bigram WHERE n<=1 AND rowid NOT IN (SELECT rowid FROM bigram ORDER BY n DESC LIMIT 5000)")
+        store.decay(factor: factor)
         loadAllCaches()
     }
 
@@ -486,8 +349,7 @@ final class FreqTracker {
         bgQueue.sync {
             pendingFreq.removeAll(keepingCapacity: true)
             pendingBigram.removeAll(keepingCapacity: true)
-            exec("DELETE FROM freq")
-            exec("DELETE FROM bigram")
+            store.resetLearning()
             recordCount = 0
             cacheLock.lock()
             freqCache.removeAll(keepingCapacity: true)
@@ -506,163 +368,10 @@ final class FreqTracker {
             self.flushFreq(); self.flushBigram() // persist pending before export/import
             #if os(iOS)
             guard MemoryBudget.canAfford(5) else { return }
-            self.mergeFromiCloud()
+            self.sync.mergeFromiCloud(reloadCaches: { self.loadAllCaches() })
             #else
-            self.syncViaSyncFolder()
+            self.sync.syncViaSyncFolder(reloadCaches: { self.loadAllCaches() })
             #endif
         }
     }
-
-    // MARK: - Migration from JSON
-
-    private struct JSONStorage: Codable {
-        let freq: [String: [String: Int]]
-        let bigram: [String: [String: Int]]?
-        let lookups: [LookupEntry]?  // optional → 舊檔（無查字歷史）可解碼
-    }
-
-    private func migrateFromJSON(dir: String) {
-        let jsonPath = dir + "/freq.json"
-        guard FileManager.default.fileExists(atPath: jsonPath) else { return }
-        let data: Data
-        do { data = try Data(contentsOf: URL(fileURLWithPath: jsonPath)) }
-        catch { DebugLog.log("FreqTracker migrateFromJSON read: \(error.localizedDescription)"); return }
-        // Backup first
-        let backup = dir + "/freq.json.bak"
-        if !FileManager.default.fileExists(atPath: backup) {
-            // 保險副本失敗不中止遷移（解碼失敗時原檔照樣保留,雙重保險），但必須留痕。
-            do { try FileManager.default.copyItem(atPath: jsonPath, toPath: backup) }
-            catch { DebugLog.log("FreqTracker migrateFromJSON backup: \(error.localizedDescription)") }
-        }
-        do {
-            let s = try JSONDecoder().decode(JSONStorage.self, from: data)
-            importJSON(s)
-            try? FileManager.default.removeItem(atPath: jsonPath)
-        } catch {
-            do {
-                let legacyFreq = try JSONDecoder().decode([String: [String: Int]].self, from: data)
-                importJSON(JSONStorage(freq: legacyFreq, bigram: nil, lookups: nil))
-                try? FileManager.default.removeItem(atPath: jsonPath)
-            } catch { DebugLog.log("FreqTracker migrateFromJSON decode: \(error.localizedDescription)") }
-        }
-    }
-
-    /// Runs on bgQueue (deferredMerge) or during init; reload caches so imports are visible.
-    private func importJSON(_ s: JSONStorage) {
-        exec("BEGIN")
-        for (code, counts) in s.freq {
-            for (char, n) in counts { upsertMax("freq", code, char, n) }
-        }
-        if let bg = s.bigram {
-            for (prev, counts) in bg {
-                for (char, n) in counts { upsertMax("bigram", prev, char, n) }
-            }
-        }
-        if let lookups = s.lookups, !lookups.isEmpty {
-            // 單調合併：五元組去重後 append（同事件跨裝置不重複、不互刪）
-            let local = Set(allLookupsOnQueue().map { "\($0.ts)|\($0.mode)|\($0.query)|\($0.char)|\($0.code)" })
-            for e in lookups where !local.contains("\(e.ts)|\(e.mode)|\(e.query)|\(e.char)|\(e.code)") {
-                insertLookupOnQueue(e)
-            }
-        }
-        exec("COMMIT")
-        loadAllCaches()
-    }
-
-    private func upsertMax(_ table: String, _ key: String, _ char: String, _ n: Int) {
-        let col1 = table == "bigram" ? "prev" : "code"
-        let sql = "INSERT INTO \(table)(\(col1),char,n) VALUES(?1,?2,?3) ON CONFLICT(\(col1),char) DO UPDATE SET n=MAX(n,?3)"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 2, char, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(stmt, 3, Int32(n))
-            sqlite3_step(stmt)
-        }
-        sqlite3_finalize(stmt)
-    }
-
-    // MARK: - macOS Sync via syncFolder
-
-    #if os(macOS)
-    private func syncViaSyncFolder() {
-        guard let dir = YabomishPrefs.syncFolder,
-              FileManager.default.fileExists(atPath: dir) else { return }
-        let jsonPath = dir + "/freq.json"
-        // Import remote changes
-        if FileManager.default.fileExists(atPath: jsonPath) {
-            do {
-                let data = try Data(contentsOf: URL(fileURLWithPath: jsonPath))
-                do { let remote = try JSONDecoder().decode(JSONStorage.self, from: data); importJSON(remote) }
-                catch { DebugLog.log("FreqTracker syncViaSyncFolder decode: \(error.localizedDescription)") }
-            } catch { DebugLog.log("FreqTracker syncViaSyncFolder read: \(error.localizedDescription)") }
-        }
-        // Export local state
-        exportToJSON(path: jsonPath)
-    }
-
-    private func exportToJSON(path: String) {
-        var freq: [String: [String: Int]] = [:]
-        var bigram: [String: [String: Int]] = [:]
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT code, char, n FROM freq", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let code = String(cString: sqlite3_column_text(stmt, 0))
-                let char = String(cString: sqlite3_column_text(stmt, 1))
-                let n = Int(sqlite3_column_int(stmt, 2))
-                freq[code, default: [:]][char] = n
-            }
-        }
-        sqlite3_finalize(stmt)
-        stmt = nil
-        if sqlite3_prepare_v2(db, "SELECT prev, char, n FROM bigram", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let prev = String(cString: sqlite3_column_text(stmt, 0))
-                let char = String(cString: sqlite3_column_text(stmt, 1))
-                let n = Int(sqlite3_column_int(stmt, 2))
-                bigram[prev, default: [:]][char] = n
-            }
-        }
-        sqlite3_finalize(stmt)
-        let storage = JSONStorage(freq: freq, bigram: bigram, lookups: allLookupsOnQueue())
-        do {
-            let data = try JSONEncoder().encode(storage)
-            do { try data.write(to: URL(fileURLWithPath: path), options: .atomic) }
-            catch { DebugLog.log("FreqTracker exportToJSON write: \(error.localizedDescription)") }
-        } catch { DebugLog.log("FreqTracker exportToJSON encode: \(error.localizedDescription)") }
-    }
-    #endif
-
-    // MARK: - iCloud Sync
-
-    #if os(iOS)
-    private static var iCloudFreqURL: URL? {
-        FileManager.default.url(forUbiquityContainerIdentifier: nil)?
-            .appendingPathComponent("Documents/freq.json")
-    }
-
-    private func mergeFromiCloud() {
-        guard let url = Self.iCloudFreqURL else { return }
-        let data: Data
-        do { data = try Data(contentsOf: url) }
-        catch { DebugLog.log("FreqTracker mergeFromiCloud read: \(error.localizedDescription)"); return }
-        do { let remote = try JSONDecoder().decode(JSONStorage.self, from: data); importJSON(remote) }
-        catch { DebugLog.log("FreqTracker mergeFromiCloud decode: \(error.localizedDescription)") }
-    }
-    #endif
-
-    // MARK: - SQLite Helpers
-
-    private func exec(_ sql: String) { sqlite3_exec(db, sql, nil, nil, nil) }
-    private func prepare(_ sql: String, _ stmt: inout OpaquePointer?) { sqlite3_prepare_v2(db, sql, -1, &stmt, nil) }
-
-    private func bindAndStep(_ stmt: OpaquePointer?, _ key: String, _ char: String) {
-        guard let stmt else { return }
-        sqlite3_reset(stmt)
-        sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 2, char, -1, SQLITE_TRANSIENT)
-        sqlite3_step(stmt)
-    }
 }
-
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

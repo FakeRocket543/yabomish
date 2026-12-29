@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BIN="$(mktemp -t yabomish_panel_e2e)"
-EXCLUDE="CINImportCoordinator|PrefsWindow|DomainCardView|DomainCollectionController|DomainOrderManager|ModeToast|AppDelegate|YabomishInputController|DebugLog|CandidatePanel"
+EXCLUDE="CINImportCoordinator|PrefsWindow|DomainCardView|DomainCollectionController|DomainOrderManager|ModeToast|AppDelegate|YabomishInputController|ClipboardActionCoordinators|EnglishSuggestionCoordinator|HUDToastPresenter|DebugLog|ModeIndicatorUI|CandidatePanel"
 SOURCES=$(find Sources Sources/Shared -maxdepth 1 -name '*.swift' | grep -Ev "$EXCLUDE" | sort -u)
 echo "Compiling panel e2e..."
 swiftc \

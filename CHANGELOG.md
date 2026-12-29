@@ -10,8 +10,9 @@
 
 ### 文件與工程
 
+- **God class 重構**：`YabomishInputController` 抽出 `HUDToastPresenter`、`ClipboardTranslationCoordinator`／`ClipboardOCRCoordinator`、`EnglishSuggestionCoordinator`（controller family 2,655 → 2,043 行）；`InputEngine` 抽出 `CommaCommandDispatcher` 與 `ReverseLookupModes`（1,233 → 804 行）；`FreqTracker` 拆成 `FreqStore`（SQLite）／`FreqSync`（JSON 遷移與同步）／`FreqTracker` facade（668 → 377 行）。詳見 `docs/audits/20261230-god-class-refactor.md`。
 - 設定鍵由 84 增至 **85 鍵**（新增 `translationCustomCommands`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
-- 驗證：`./yabomish.sh test` **833 passed, 0 failed**；`tools/test_yabomishctl.py` 22 tests OK；`tools/test_skill_workflow.py` 6 tests OK；`gen_prefs_table.py --check`、`check-variant-matrix.rb` 通過。
+- 驗證：`./yabomish.sh test` **842 passed, 0 failed**；`tools/test_yabomishctl.py` 22 tests OK；`tools/test_skill_workflow.py` 6 tests OK；`gen_prefs_table.py --check`、`check-variant-matrix.rb`、full／nano build 通過。
 
 ## [0.5.9-beta] - 2026-12-29
 

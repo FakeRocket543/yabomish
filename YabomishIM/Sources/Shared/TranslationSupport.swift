@@ -3,7 +3,7 @@ import NaturalLanguage
 
 /// Shared, platform-independent rules for clipboard translation (`...,,TR`).
 /// The macOS 26 Translation.framework call lives in
-/// `YabomishInputController+Translation.swift`; keeping normalization and
+/// `ClipboardActionCoordinators.swift`; keeping normalization and
 /// validation here makes them testable by the headless test runner.
 enum TranslationSupport {
     static let defaultTarget = "zh-Hant"

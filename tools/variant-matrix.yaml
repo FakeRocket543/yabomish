@@ -81,7 +81,7 @@ features:
 
   freq-learning:
     name: 字頻學習+個人 ngram 持久化
-    compile_unit: [FreqTracker.swift]
+    compile_unit: [FreqTracker.swift, FreqStore.swift, FreqSync.swift]
     stable: in
     nano: in
     guard: none
@@ -93,7 +93,7 @@ features:
   # ── 輸入模式群 ─────────────────────────────────────
   input-modes-7:
     name: 七模式(繁中/簡中/速/慢/繁→簡/簡→繁/日)
-    compile_unit: [Shared/InputEngine.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -103,7 +103,7 @@ features:
 
   zhuyin-input:
     name: 注音輸入
-    compile_unit: [ZhuyinLookup.swift, Shared/InputEngine.swift, Resources/zhuyin_data.json]
+    compile_unit: [ZhuyinLookup.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift, Resources/zhuyin_data.json]
     stable: in
     nano: out
     guard: if-minimal
@@ -113,7 +113,7 @@ features:
 
   pinyin-input:
     name: 拼音輸入
-    compile_unit: [Shared/InputEngine.swift, Resources/pinyin_data.json]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift, Resources/pinyin_data.json]
     stable: in
     nano: out
     guard: if-minimal
@@ -121,7 +121,7 @@ features:
 
   same-sound:
     name: 同音字查詢模式
-    compile_unit: [Shared/InputEngine.swift, ZhuyinLookup.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift, ZhuyinLookup.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -183,7 +183,7 @@ features:
 
   afm:
     name: AFM 停頓補全
-    compile_unit: [Shared/InputEngine.swift, FreqTracker.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, FreqTracker.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -194,7 +194,7 @@ features:
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)
-    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, YabomishInputController.swift, YabomishInputController+LLM.swift]
+    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, YabomishInputController.swift, YabomishInputController+LLM.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -216,7 +216,7 @@ features:
 
   english-suggest:
     name: 英文單字聯想
-    compile_unit: [Shared/EnglishTrie.swift, Shared/UserEnglishDict.swift, Resources/english_10k.txt]
+    compile_unit: [Shared/EnglishTrie.swift, Shared/UserEnglishDict.swift, EnglishSuggestionCoordinator.swift, YabomishInputController+EnglishSuggest.swift, Resources/english_10k.txt]
     stable: in
     nano: in
     guard: none
@@ -304,7 +304,7 @@ features:
 
   activate-toast:
     name: 模式提示／切入提示 toast
-    compile_unit: [YabomishInputController.swift, Shared/EnglishCaseHint.swift]
+    compile_unit: [YabomishInputController.swift, HUDToastPresenter.swift, Shared/EnglishCaseHint.swift]
     stable: in
     nano: in
     guard: none
@@ -318,7 +318,7 @@ features:
   # ── 系統與自訂層 ─────────────────────────────────
   system-translation:
     name: 剪貼簿系統翻譯（,,TR）
-    compile_unit: [Shared/TranslationSupport.swift, Shared/SystemTranslationService.swift, YabomishInputController+Translation.swift, Shared/InputEngine.swift]
+    compile_unit: [Shared/TranslationSupport.swift, Shared/SystemTranslationService.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
     stable: in
     nano: in
     guard: none
@@ -333,7 +333,7 @@ features:
 
   clipboard-image-ocr:
     name: 剪貼簿圖片 OCR（,,VA fallback）
-    compile_unit: [Shared/ClipboardOCR.swift, YabomishInputController+OCR.swift, Shared/InputEngine.swift]
+    compile_unit: [Shared/ClipboardOCR.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
     stable: in
     nano: in
     guard: none
@@ -395,7 +395,7 @@ features:
 
   comma-commands:
     name: 逗碼外部指令(commands.json 三平台契約)
-    compile_unit: [Shared/CommaCommandRunner.swift, Shared/AIConfigValidation.swift, Shared/CommaCommandHelp.swift, AppDelegate.swift]
+    compile_unit: [Shared/CommaCommandRunner.swift, Shared/CommaCommandDispatcher.swift, Shared/AIConfigValidation.swift, Shared/CommaCommandHelp.swift, AppDelegate.swift]
     stable: in
     nano: in
     guard: none
