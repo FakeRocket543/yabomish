@@ -232,6 +232,7 @@ enum CommaCommandRunner {
         var codes = ["rs", "lh", "rh", "rl", "pin", "rp"]
         #if !MINIMAL
         codes.append("sg")
+        codes.append("fm")
         #endif
         codes += ["v", "vt", "vs", "c", "b", "f", "p", "zh", "h",
                   "pys", "pyt", "to", "t", "s", "sp", "sl", "ts", "st", "j"]

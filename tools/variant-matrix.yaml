@@ -188,7 +188,7 @@ features:
     nano: out
     guard: if-minimal
     prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence, afmInEnglishMode]
-    notes: 手動 ,,AFM/,,AFMR 派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
+    notes: 手動 ,,AFM/,,AFMR 與 ,,FM 快速開關派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
       POC(2026-12-16,dev):afmInEnglishMode opt-in——英數模式六閘放行+engPrefix 詞中壓制;
       英文 commit 記帳補語境(混打不再缺字)。驗收中,未入 stable 預設面
 
@@ -351,6 +351,18 @@ features:
       修復 fresh controller 洗掉選單 English 選擇的競態(D1)。
       2026-12-23 第四檔 global(#31):全域鍵最後切換者贏,寫入收斂於
       recordEnglishMode 單點同寫雙鍵,啟用解析直讀。
+
+  mode-switch-handoff:
+    name: 中英模式切換緩衝交接
+    compile_unit: [Shared/ModeSwitchHandoff.swift, Shared/InputEngine.swift, YabomishInputController+EnglishSuggest.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      Shift/Caps 與輸入選單 steady setValue 共用 transitionEnglishMode。
+      中文 CIN 字根 compose 中切英文 → 一般 ASCII 字母字根轉英文字面；
+      英文聯想 engPrefix 切中文 → 小寫回填 CIN compose（不超過字表最大碼長），
+      超長保留英文字面。`,,`/PIN/萬用碼/注音拼音同音字維持清除。
 
   comma-commands:
     name: 逗碼外部指令(commands.json 三平台契約)

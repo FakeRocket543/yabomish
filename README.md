@@ -74,7 +74,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 萬用碼 | `*`（Shift+8） |
 | 候選中插符號/數字 | Shift+數字列（預設符號 `!@#$%`，可改數字） |
 | 頓號 | `vv` + 空白鍵 |
-| 中英切換 | 快按 Shift（composing 中會先清除字根）；切換鍵可改 Caps Lock／兩者皆可／關閉（設定 → 切換） |
+| 中英切換 | 快按 Shift；切換時交接尚未送出的組字緩衝（中文一般字根→英文字面；英文聯想前綴→中文組字），`,,`／PIN／特殊模式照舊清除；切換鍵可改 Caps Lock／兩者皆可／關閉（設定 → 切換） |
 | 暫時英文 | 按住 Shift |
 | 全型空格 | Shift+Space |
 | 命令模式 | `,,` + 命令碼 + Space |
@@ -102,6 +102,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **模糊匹配** — 鄰鍵容錯，打錯一碼也能找到候選字
 - **中英切換鍵可配置** — Shift（預設）／Caps Lock／兩者皆可／關閉；選 ⇪ 時系統大寫鎖定自動壓回不殘留
 - **英文 Caps Lock 大小寫 HUD** — 英文模式且 Caps Lock 真正控制大寫（切換鍵為 Shift 或全都不用）時，Caps Lock 狀態變化中央顯示 `ABC`／`abc`；Shift 暫時大寫與 Caps Lock 當切換鍵時不顯示（設定 → 模式提示可關閉）
+- **中英切換緩衝交接** — 快按 Shift／Caps Lock 或從輸入法選單切換時，不直接丟棄未送出的字：中文一般 CIN 字根切英文會成為英文字面；英文聯想 marked 前綴切中文會回填 CIN 組字（不超過字表最大碼長，超長保留英文字面）。`,,` 指令、`PIN:`、萬用碼與特殊模式維持照舊清除
 - **中央模式提示（HUD）** — 快按 Shift／Caps Lock 切換中英時螢幕中央顯示「Yabo」／「A」；menu bar 圖示代表系統輸入方式（整個 Yabomish），不會隨輸入法內部中英模式切換。要讓 menu bar 顯示 A，請切換到系統的 ABC 英數輸入（Fn／Globe 或 Control+Space）；詳見 [docs/usage.md](docs/usage.md)〈常見問題〉
 - **英文聯想輸入** — 英文模式下依英文字典即時補全候選（設定 → 英數 可關閉，自訂詞可管理），個人詞庫隨使用學習；AFM 英文續寫（需手動開啟，預設關，見聯想輸入）與英文候選中英分色（設定 → 候選窗「英文候選」）
 
@@ -145,6 +146,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,F` | 切回下一個 app |
 | `,,P` | 打開設定程式 |
 | `,,SG` | 聯想開關 |
+| `,,FM` | AFM 補句快速開關（切換 AFM 停頓補全，不需進設定） |
 | `,,Xxx` | 語境切換（預設：df/tw/ch/tc） |
 | `,,XS` | 儲存當前語境 |
 | `,,XI` | 顯示當前語境 |
@@ -170,7 +172,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - 晶晶體（台式中英夾雜）為獨立聯想池
 - Emoji 聯想（依前一字自動建議；卡片可調排序或關閉）
 - 虛詞結尾自動停止聯想
-- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依你最近打的這幾句話（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取（設計受 pi／omp agent 的 next prompt 模組啟發）。**AFM 英文續寫**（預設關）：英數模式預設不觸發，開啟後停頓且組字已空時改以英文續寫（40 字內詞界截斷），詞中不搶英文聯想候選窗；英文送字補記帳使混打語境完整。語言跟隨輸入模式：英文模式一律英文（不因前文中文回落），中文模式依語境尾端判定；切換模式會清掉舊語言 ghost 並重新排程。密碼/安全欄位永不觸發、顯示或快取。需 macOS 26 以上；MINIMAL 變體（極簡安裝與 nano）不含。未開啟時零行為變化
+- **AFM 停頓補全（自動成句，預設關）** — 設定 → 聯想 開啟「AFM 停頓補全」後，停頓 0.6／1.2／2.0 秒（預設 1.2）且組字已空時，系統小模型（Apple Foundation Models，本機運行）依你最近打的這幾句話（最多 64 字）續寫或建議下一句開頭（12 字內），候選以聯想列顯示、數字鍵選用；也可輸入 `,,FM` 快速關閉／開啟 AFM 補句（不需進設定）；候選數 1–3 條（預設 2），「AFM 下一句建議」開啟時改建議下一句開頭；退格刪至空字時 30 秒內重顯快取（設計受 pi／omp agent 的 next prompt 模組啟發）。**AFM 英文續寫**（預設關）：英數模式預設不觸發，開啟後停頓且組字已空時改以英文續寫（40 字內詞界截斷），詞中不搶英文聯想候選窗；英文送字補記帳使混打語境完整。語言跟隨輸入模式：英文模式一律英文（不因前文中文回落），中文模式依語境尾端判定；切換模式會清掉舊語言 ghost 並重新排程。密碼/安全欄位永不觸發、顯示或快取。需 macOS 26 以上；MINIMAL 變體（極簡安裝與 nano）不含。未開啟時零行為變化
 
 ### 智慧排序
 - **Unigram** — 字頻學習（SQLite，每 500 次自動 decay）
@@ -213,7 +215,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 獨立 GUI 設定 App，採 macOS 系統設定式側邊欄（支援搜尋設定項目）：
 
-**運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
+**運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／`,,FM`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
 
 - **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、啟用時輸入模式四檔（記住各 app／全域共用／一律重置中文／一律重置英文；全域＝全機單一中英模式，最後切換者贏；記住各 app 時 per-app 記憶跨重開機有效）、密碼欄位放行選項

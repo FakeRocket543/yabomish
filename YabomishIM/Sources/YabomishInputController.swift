@@ -570,15 +570,12 @@ class YabomishInputController: IMKInputController {
                         engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
                     }
                 } else {
-                    let wasEnglish = engine.isEnglishMode
-                    resetEnglishSuggest(client: sender as? (NSObjectProtocol & IMKTextInput))
-                    engine.setEnglishMode(modeID == Self.inputModeIDEnglish)
-                    if engine.isEnglishMode != wasEnglish {
-                        handleInputModeChangedForAFM()
-                    }
+                    let targetEnglish = modeID == Self.inputModeIDEnglish
+                    transitionEnglishMode(to: targetEnglish,
+                                          client: sender as? (NSObjectProtocol & IMKTextInput))
                     if let client = sender as? (NSObjectProtocol & IMKTextInput),
                        let bid = client.bundleIdentifier() {
-                        YabomishPrefs.recordEnglishMode(bundleID: bid, english: modeID == Self.inputModeIDEnglish)
+                        YabomishPrefs.recordEnglishMode(bundleID: bid, english: targetEnglish)
                     }
                 }
             }

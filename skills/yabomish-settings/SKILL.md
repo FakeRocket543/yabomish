@@ -79,6 +79,7 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「關掉全部聯想」 | `suggestEnabled` | `false` |
 | 「中文詞級聯想沒出現」 | `wordCorpus` | `wiki`（預設）/ `news` / `moedict` |
 | 「AFM 建議停留太久」 | `afmDisplayTimeout` | `6.0`（0 = 不清除） |
+| 「快速關閉／開啟 AFM 補句」 | `afmSuggest`（或輸入法中打 `,,FM` + Space） | `false`／`true` |
 | 「切英文的鍵改 caps lock」 | `englishToggleKey` | `capslock` / `both` / `none` |
 | 「中文組字字碼想顯示大寫」 | `composingCodeCase` | `upper` / `lower`（預設；僅顯示，不改查表） |
 | 「關掉模式切換／Caps 大小寫提示」 | `showActivateToast` | `false`（統一模式 HUD 閘門；指令回饋／錯誤／拆碼／密碼欄位／首次提示／語料下載／LLM 結果不受影響） |

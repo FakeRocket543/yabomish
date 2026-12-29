@@ -55,7 +55,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "聯想語料",       page: "聯想", keywords: "語料 基本款 全量 暫不用 corpus lite full none 下載"),
     .init(title: "方向鍵瀏覽聯想候選", page: "聯想", keywords: "方向鍵 瀏覽 候選 arrows"),
     .init(title: "聯想預先反白",   page: "聯想", keywords: "反白 preselect"),
-    .init(title: "AFM 停頓補全",   page: "聯想", keywords: "afm 停頓 補全 續寫 下一句 候選 秒數"),
+    .init(title: "AFM 停頓補全",   page: "聯想", keywords: "afm fm 停頓 補全 續寫 下一句 候選 秒數 快速開關"),
     .init(title: "語境切換",       page: "聯想", keywords: "語境 context"),
     .init(title: "聯想層順序",     page: "聯想", keywords: "層 順序 emoji 詞庫 字級"),
     .init(title: "詞級語料來源",   page: "聯想", keywords: "萌典 維基 新聞 corpus"),

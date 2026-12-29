@@ -210,6 +210,30 @@ func testRealCommaCommand() {
     check(engine.composing.isEmpty, "escape exits comma command")
 }
 
+func testAFMQuickToggleCommand() {
+    let prev = YabomishPrefs.afmSuggest
+    defer {
+        YabomishPrefs.afmSuggest = prev
+        YabomishPrefs.postPrefsChanged()
+    }
+    YabomishPrefs.afmSuggest = false
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+
+    for c in [",", ",", "f", "m"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(YabomishPrefs.afmSuggest, true, ",,FM enables AFM 補句")
+    checkEqual(mock.toasts.last, "AFM 補句 ON", ",,FM ON toast")
+    check(engine.composing.isEmpty, ",,FM clears composing")
+    check(mock.commits.isEmpty, ",,FM does not commit text")
+
+    for c in [",", ",", "f", "m"] { engine.handleLetter(c) }
+    engine.handleSpace()
+    checkEqual(YabomishPrefs.afmSuggest, false, ",,FM disables AFM 補句")
+    checkEqual(mock.toasts.last, "AFM 補句 OFF", ",,FM OFF toast")
+}
+
 func testCommaCommandTextExpand() {
     // commands.json v2 契約：type:text 跨平台展開
     let tmp = NSTemporaryDirectory() + "/cmd-test-\(UUID().uuidString).json"
@@ -953,7 +977,7 @@ func testReservedWordsCoverBuiltinsAndModes() {
     for mode in CommaCommandHelp.modeMap.keys {
         check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
     }
-    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
     for code in builtins {
         check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
     }
@@ -1429,6 +1453,7 @@ testRealBackspace()
 testRealEscape()
 testRealModeSwitch()
 testRealCommaCommand()
+testAFMQuickToggleCommand()
 testCommaCommandTextExpand()
 testHermesEndpointLoopbackOnly()
 testHermesReplyParsing()
@@ -1501,6 +1526,7 @@ testComposingCodeDisplay()
 testComposingCodeCasePref()
 testEnglishCaseHint()
 testModeHintChannel()
+testModeSwitchHandoff()
 testWikiWordNgramLiveBin()
 testEnglishTrieBundledWordList()
 
@@ -1568,6 +1594,59 @@ func testModeHintChannel() {
     engine.handleLetter("t"); engine.handleLetter("o"); engine.handleSpace()
     checkEqual(mock.modeHints, ["同音字模式：打碼送字後列同音字"],
                ",,TO entry routes to mode-hint channel")
+}
+
+func testModeSwitchHandoff() {
+    // — 純規則：
+    checkEqual(ModeSwitchHandoff.literalForEnglish(composing: "ab", isSpecialMode: false), "ab",
+               "中文一般字根切英文→保留為英文字面")
+    checkEqual(ModeSwitchHandoff.literalForEnglish(composing: "Ab", isSpecialMode: false), "Ab",
+               "literalForEnglish 保留輸入大小寫")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "ab", isSpecialMode: true) == nil,
+          "特殊模式不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: ",,afm", isSpecialMode: false) == nil,
+          ",, 指令不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "PIN:ab", isSpecialMode: false) == nil,
+          "PIN 標籤不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "a*b", isSpecialMode: false) == nil,
+          "萬用碼 * 不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "ab[ㄅ]", isSpecialMode: false) == nil,
+          "同音字括號不交接")
+    check(ModeSwitchHandoff.literalForEnglish(composing: "", isSpecialMode: false) == nil,
+          "空組字不交接")
+
+    checkEqual(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "AbC", maxLength: 5), "abc",
+               "英文 prefix 回填 CIN 碼轉小寫")
+    checkEqual(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "hello", maxLength: 5), "hello",
+               "長度等於 maxCodeLength 可回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "hello", maxLength: 4) == nil,
+          "超過 maxCodeLength 不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "ab1", maxLength: 5) == nil,
+          "非字母不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "a*b", maxLength: 5) == nil,
+          "萬用碼字元不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "", maxLength: 5) == nil,
+          "空 prefix 不回填")
+    check(ModeSwitchHandoff.chineseCode(fromEnglishPrefix: "ab", maxLength: 0) == nil,
+          "maxLength 0 不回填")
+
+    // — Engine API：
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    check(engine.adoptComposingCode("AB"), "engine 接受合法英文 prefix")
+    checkEqual(engine.composing, "ab", "回填後 engine.composing 為小寫 CIN 碼")
+    checkEqual(mock.composingUpdates.last, "ab", "回填會通知 composing")
+    engine.handleEscape()
+    mock.reset()
+
+    engine.setEnglishMode(true)
+    check(!engine.adoptComposingCode("ab"), "英文模式不接受回填")
+    check(mock.composingUpdates.isEmpty, "拒絕時不通知 composing")
+    engine.setEnglishMode(false)
+    check(!engine.adoptComposingCode(String(repeating: "a", count: 100)),
+          "超長碼不投入 engine composing")
+    check(!engine.adoptComposingCode("a*b"), "非字母碼不投入 engine composing")
 }
 
 func testAFMLanguage() {

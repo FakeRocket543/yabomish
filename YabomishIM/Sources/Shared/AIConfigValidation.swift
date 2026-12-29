@@ -6,11 +6,12 @@ enum AIConfigValidation {
 
     /// 與 CommaCommandRunner.reservedCodes 相同。Prefs 不編譯 CommaCommandRunner.swift，
     /// 所以這裡保留一份副本；testAIConfigReservedCopyMatchesRunner 會比對兩份是否一致。
-    /// MINIMAL 版沒有 sg 內建，與 CommaCommandRunner 一樣不保留 sg。
+    /// MINIMAL 版沒有 sg／fm 內建，與 CommaCommandRunner 一樣不保留兩者。
     static let reservedCodes: [String] = {
         var codes = ["rs", "lh", "rh", "rl", "pin", "rp"]
         #if !MINIMAL
         codes.append("sg")
+        codes.append("fm")
         #endif
         codes += ["v", "vt", "vs", "c", "b", "f", "p", "zh", "h",
                   "pys", "pyt", "to", "t", "s", "sp", "sl", "ts", "st", "j"]
