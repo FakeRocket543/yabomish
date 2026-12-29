@@ -202,6 +202,7 @@ build_prefs() {
         "$ROOT/YabomishIM/Sources/Shared/AIKeychain.swift" \
         "$ROOT/YabomishIM/Sources/Shared/AIConfigValidation.swift" \
         "$ROOT/YabomishIM/Sources/Shared/SuggestionLayerOrder.swift" \
+        "$ROOT/YabomishIM/Sources/Shared/StatusIndicatorPolicy.swift" \
         "$ROOT/YabomishIM/Sources/Shared/OutlinedLabel.swift"
     # Shared/ 下的 UserEnglishDict、AIKeychain、AIConfigValidation、OutlinedLabel 與 IM 共用，
     # 須與 yabomish.sh build_prefs 同步（單獨編 Prefs/Sources 會缺型別）

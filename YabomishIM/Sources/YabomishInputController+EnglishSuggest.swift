@@ -346,6 +346,7 @@ extension YabomishInputController {
             }
         }
         handleInputModeChangedForAFM()
+        ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode)
         return true
     }
 }

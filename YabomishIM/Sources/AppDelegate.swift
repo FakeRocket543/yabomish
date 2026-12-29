@@ -29,6 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 不在此觸碰 WikiCorpus.shared——其 init 會同步載入全部語料，避免拉慢啟動
         DebugLog.log("YabomishIM: build=\(ver)")
         YabomishPrefs.migrateLegacyPrefs()
+        ModeIndicatorController.shared.start()
         YabomishInputController.startBackgroundTasks()
         // ,,B/,,F 的 app 切換歷史：越早開始記錄越完整
         AppSwitchTracker.warmUp()

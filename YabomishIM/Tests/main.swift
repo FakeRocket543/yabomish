@@ -1527,6 +1527,7 @@ testComposingCodeCasePref()
 testEnglishCaseHint()
 testModeHintChannel()
 testModeSwitchHandoff()
+testModeIndicatorPolicy()
 testWikiWordNgramLiveBin()
 testEnglishTrieBundledWordList()
 
@@ -1594,6 +1595,76 @@ func testModeHintChannel() {
     engine.handleLetter("t"); engine.handleLetter("o"); engine.handleSpace()
     checkEqual(mock.modeHints, ["同音字模式：打碼送字後列同音字"],
                ",,TO entry routes to mode-hint channel")
+}
+
+func testModeIndicatorPolicy() {
+    // 純規則：正規化／顯示／可見性（off/menubar/floating 三選一互斥）
+    checkEqual(ModeIndicatorPolicy.normalizedStyle(nil), "off", "indicator default off")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("menubar"), "menubar", "indicator menubar preserved")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("floating"), "floating", "indicator floating preserved")
+    checkEqual(ModeIndicatorPolicy.normalizedStyle("hidden"), "off", "indicator unknown falls back off")
+    check(!ModeIndicatorPolicy.shouldShow(style: "off", yabomishSelected: true), "off never shows")
+    check(ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: true), "menubar shows when Yabomish selected")
+    check(!ModeIndicatorPolicy.shouldShow(style: "menubar", yabomishSelected: false), "menubar hidden when ABC selected")
+    check(ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: true), "floating shows when Yabomish selected")
+    check(!ModeIndicatorPolicy.shouldShow(style: "floating", yabomishSelected: false), "floating hidden when ABC selected")
+    checkEqual(ModeIndicatorPolicy.menubarTitle(english: false), "中", "menubar Chinese title")
+    checkEqual(ModeIndicatorPolicy.menubarTitle(english: true), "英", "menubar English title")
+    checkEqual(ModeIndicatorPolicy.floatingTitle(english: false), "蝦 中", "floating Chinese title")
+    checkEqual(ModeIndicatorPolicy.floatingTitle(english: true), "蝦 英", "floating English title")
+    check(ModeIndicatorPolicy.menubarTooltip(english: true).contains("點擊切換"), "menubar tooltip explains click toggle")
+    check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIM",
+                                                       bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "exact bundle id matches")
+    check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIM.English",
+                                                       bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "English mode id matches bundle prefix")
+    check(ModeIndicatorPolicy.isYabomishInputSourceID("com.yabomishim.inputmethod.YabomishIMNano",
+                                                       bundleID: "com.yabomishim.inputmethod.YabomishIMNano"),
+          "nano bundle id matches")
+    check(!ModeIndicatorPolicy.isYabomishInputSourceID("com.apple.keylayout.ABC",
+                                                        bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "ABC input source is not Yabomish")
+    check(!ModeIndicatorPolicy.isYabomishInputSourceID(nil,
+                                                        bundleID: "com.yabomishim.inputmethod.YabomishIM"),
+          "nil input source id is not Yabomish")
+
+    // 幾何：預設右下角、拖曳位置夾回 visibleFrame（保留 margin）
+    let visible = CGRect(x: 100, y: 50, width: 1200, height: 700)
+    let size = CGSize(width: 80, height: 28)
+    let home = ModeIndicatorPolicy.defaultFloatingOrigin(size: size, visibleFrame: visible)
+    checkEqual(home.x, 1204, "floating default x = visibleFrame.maxX - width - 16")
+    checkEqual(home.y, 66, "floating default y = visibleFrame.minY + 16")
+    let clampedLow = ModeIndicatorPolicy.clampFloatingOrigin(CGPoint(x: -500, y: -500),
+                                                             size: size, visibleFrame: visible)
+    checkEqual(clampedLow.x, 116, "floating clamps left margin")
+    checkEqual(clampedLow.y, 66, "floating clamps bottom margin")
+    let clampedHigh = ModeIndicatorPolicy.clampFloatingOrigin(CGPoint(x: 99999, y: 99999),
+                                                              size: size, visibleFrame: visible)
+    checkEqual(clampedHigh.x, 1204, "floating clamps right margin")
+    checkEqual(clampedHigh.y, 706, "floating clamps top margin")
+
+    // 偏好 setter 正規化與位置儲存 round-trip（沿用 stable suite，測試後還原）
+    let ud = YabomishPrefs.defaults
+    let prevStyle = ud.object(forKey: "modeIndicatorStyle")
+    let prevX = ud.object(forKey: "modeIndicatorX")
+    let prevY = ud.object(forKey: "modeIndicatorY")
+    defer {
+        if let prevStyle { ud.set(prevStyle, forKey: "modeIndicatorStyle") }
+        else { ud.removeObject(forKey: "modeIndicatorStyle") }
+        if let prevX, let prevY { ud.set(prevX, forKey: "modeIndicatorX"); ud.set(prevY, forKey: "modeIndicatorY") }
+        else { ud.removeObject(forKey: "modeIndicatorX"); ud.removeObject(forKey: "modeIndicatorY") }
+        YabomishPrefs.modeIndicatorStyle = "off"
+    }
+    YabomishPrefs.modeIndicatorStyle = "floating"
+    checkEqual(YabomishPrefs.modeIndicatorStyle, "floating", "indicator style round-trip")
+    YabomishPrefs.modeIndicatorStyle = "bogus"
+    checkEqual(YabomishPrefs.modeIndicatorStyle, "off", "invalid indicator style falls back off")
+    YabomishPrefs.modeIndicatorOrigin = CGPoint(x: 321, y: 654)
+    checkEqual(YabomishPrefs.modeIndicatorOrigin?.x, 321, "indicator origin x round-trip")
+    checkEqual(YabomishPrefs.modeIndicatorOrigin?.y, 654, "indicator origin y round-trip")
+    YabomishPrefs.modeIndicatorOrigin = nil
+    check(YabomishPrefs.modeIndicatorOrigin == nil, "indicator origin clear restores default")
 }
 
 func testModeSwitchHandoff() {

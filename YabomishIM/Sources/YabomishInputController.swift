@@ -516,6 +516,7 @@ class YabomishInputController: IMKInputController {
             engine.switchToMode(mode)
         }
         #endif
+        ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode, sourceSelected: true)
         if fromOtherIM {
             showModeHint(engine.currentModeLabel)
         }
@@ -580,6 +581,7 @@ class YabomishInputController: IMKInputController {
                 }
             }
             syncCapsLockCaseState()
+            ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode)
         }
         super.setValue(value, forTag: tag, client: sender)
     }
@@ -639,6 +641,7 @@ class YabomishInputController: IMKInputController {
         panel.hide()
         Self.freqTracker.flushAll()
         Self.activeSession = nil
+        ModeIndicatorController.shared.sessionEnded()
         super.deactivateServer(sender)
     }
 
@@ -701,6 +704,7 @@ extension YabomishInputController {
 
     func handleWithNewEngine(_ event: NSEvent, client: NSObjectProtocol & IMKTextInput) -> Bool {
         engineClient = client
+        ModeIndicatorController.shared.noteActivity()
 
         // AFM ghost 跳掉（使用者決策 0.5.3）：任何按鍵活動——字母、shift、數字皆然——
         // 先消滅 ghost 再走正常流程。數字鍵因此回歸內容本義（候選已清、無可選），

@@ -397,6 +397,18 @@ features:
     guard: none
     notes: 對齊/透明度/字體大小/固定⇄跟隨——nano 面板管理主要通道,首版直接繼承
 
+  mode-indicator:
+    name: 可選常駐中英模式指示器（選單列獨立圖示／右下狀態窗）
+    compile_unit: [ModeIndicatorUI.swift, Shared/StatusIndicatorPolicy.swift]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [modeIndicatorStyle]
+    notes: >
+      三選一互斥（off 預設／menubar 獨立 NSStatusItem／floating 非激活浮動窗，
+      右下位置記憶、閒置淡出、hover/打字喚醒、右鍵重設）；只顯示 Yabomish 內部模式，
+      不改系統 Input Source menu bar 圖示，切到 ABC／其他輸入法自動隱藏；兩變體共用。
+
   prefs-app:
     name: 管理程式
     compile_unit: [YabomishPrefs/**]

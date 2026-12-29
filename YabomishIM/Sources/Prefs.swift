@@ -60,6 +60,7 @@ struct YabomishPrefs {
         var toastStrokeColor = "#000000"
         var toastStrokeWidth = 1.0
         var showActivateToast = true
+        var modeIndicatorStyle = "off"   // off/menubar/floating（#50/#51 常駐模式指示器）
         var appearanceMode = "auto"
         var homophoneMultiReading = false
         var homophoneAutoExit = false
@@ -156,6 +157,7 @@ struct YabomishPrefs {
         s.toastStrokeColor = defaults.string(forKey: "toastStrokeColor") ?? "#000000"
         s.toastStrokeWidth = defaults.object(forKey: "toastStrokeWidth") as? Double ?? 1.0
         s.showActivateToast = defaults.object(forKey: "showActivateToast") as? Bool ?? true
+        s.modeIndicatorStyle = ModeIndicatorPolicy.normalizedStyle(defaults.string(forKey: "modeIndicatorStyle") ?? "off")
         s.appearanceMode = defaults.string(forKey: "appearanceMode") ?? "auto"
         s.homophoneMultiReading = defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false
         s.homophoneAutoExit = defaults.object(forKey: "homophoneAutoExit") as? Bool ?? false
@@ -613,6 +615,41 @@ struct YabomishPrefs {
         }
     }
 
+    /// 可選的常駐中英模式指示器："off"（預設）／"menubar"（獨立狀態列圖示）／"floating"（右下可拖曳狀態窗）。
+    /// 只顯示 Yabomish 內部模式，不改系統 menu bar 的 Input Source 圖示；不影響 showActivateToast 的中央 HUD。
+    static var modeIndicatorStyle: String {
+        get {
+            snapshotLock.lock(); defer { snapshotLock.unlock() }
+            return _snapshot.modeIndicatorStyle
+        }
+        set {
+            defaults.set(ModeIndicatorPolicy.normalizedStyle(newValue), forKey: "modeIndicatorStyle")
+            refreshSnapshot()
+        }
+    }
+
+    private static let modeIndicatorXKey = "modeIndicatorX"
+    private static let modeIndicatorYKey = "modeIndicatorY"
+
+    /// 右下狀態窗最後儲存的螢幕座標（nil = 尚未拖曳過，使用右下角預設位置）。
+    static var modeIndicatorOrigin: NSPoint? {
+        get {
+            guard defaults.object(forKey: modeIndicatorXKey) != nil,
+                  defaults.object(forKey: modeIndicatorYKey) != nil else { return nil }
+            return NSPoint(x: defaults.double(forKey: modeIndicatorXKey),
+                           y: defaults.double(forKey: modeIndicatorYKey))
+        }
+        set {
+            if let p = newValue {
+                defaults.set(Double(p.x), forKey: modeIndicatorXKey)
+                defaults.set(Double(p.y), forKey: modeIndicatorYKey)
+            } else {
+                defaults.removeObject(forKey: modeIndicatorXKey)
+                defaults.removeObject(forKey: modeIndicatorYKey)
+            }
+        }
+    }
+
     /// 英文候選窗定位模式:cursor(預設,跟隨游標)/fixed(固定,同中文固定窗含迴避)/inherit(同中文設定)
     static var englishPanelMode: String {
         get { snapshotLock.lock(); defer { snapshotLock.unlock() }; return _snapshot.englishPanelMode }
@@ -692,7 +729,8 @@ struct YabomishPrefs {
                 "emojiSuggest", "emojiFirst", "suggestPreselect", "corpusVariant", "shiftDigitOutput",
                 "englishToggleKey", "inputModePolicy", "allowSecureInput", "englishSuggest", "englishNextWord", "englishPanelMode", "visualEffects",
                 "punctuationPairing", "debugMode", "highContrast", "syncFolder", "currentContext",
-                "domainOrder", "suggestLayerOrder", "outputSimplified", "composingCodeCase"
+                "domainOrder", "suggestLayerOrder", "outputSimplified", "composingCodeCase",
+                "modeIndicatorStyle", "modeIndicatorX", "modeIndicatorY"
             ]
             for key in knownKeys {
                 if defaults.object(forKey: key) == nil, let value = _standard.object(forKey: key) {

@@ -270,6 +270,7 @@ build_prefs() {
         "${AI_SRCS[@]}" \
         "$IM_SRC/Shared/AIConfigValidation.swift" \
         "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
+        "$IM_SRC/Shared/StatusIndicatorPolicy.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     sign_app "$PREFS_APP" "com.yabomish.prefs"
