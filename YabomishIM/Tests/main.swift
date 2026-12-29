@@ -1050,6 +1050,143 @@ func testClipboardAutoConvert() {
     checkEqual(ClipboardProcessor.autoConvert("這個 API response 很慢").text, "這個 API response 很慢", "mixed stays")
 }
 
+func testTaiwanTermsConversion() {
+    // 詞表有載入（vendored resource；缺檔時 count=0，測試必須 FAIL）
+    check(TaiwanTerms.shared.forwardCount > 500, "tw_terms forward table loaded (got \(TaiwanTerms.shared.forwardCount))")
+    check(TaiwanTerms.shared.reverseCount > 500, "tw_terms reverse table loaded (got \(TaiwanTerms.shared.reverseCount))")
+
+    // 正向（,,VA / toTraditionalWithTaiwanTerms）：ICU 字形 + 台灣用語詞彙
+    let forwardCases: [(input: String, expected: String, name: String)] = [
+        ("软件", "軟體", "forward 软件→軟體"),
+        ("鼠标", "滑鼠", "forward 鼠标→滑鼠"),
+        ("网络", "網路", "forward 网络→網路"),
+        ("内存", "記憶體", "forward 内存→記憶體"),
+        ("出租车", "計程車", "forward 出租车→計程車"),
+        ("美国的士兵", "美國的士兵", "的士兵 not 計程車兵 (美國)"),
+        ("xxx国的士兵", "xxx國的士兵", "的士兵 not 計程車兵 (xxx國)"),
+        ("的士兵", "的士兵", "的士兵 unchanged"),
+        ("計程車兵", "的士兵", "repair 計程車兵→的士兵 (forward)"),
+        ("SQL注入攻擊", "SQL隱碼攻擊", "longest match SQL注入攻擊"),
+        ("使用SQL注入攻擊和软件", "使用SQL隱碼攻擊和軟體", "mixed sentence"),
+    ]
+    for c in forwardCases {
+        checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms(c.input), c.expected, c.name)
+    }
+    check(!ClipboardProcessor.toTraditionalWithTaiwanTerms("美国的士兵").contains("計程車兵"),
+          "converted 的士兵 must not contain 計程車兵")
+
+    // 反向（,,VS / toSimplifiedWithTaiwanTerms）：台灣用語還原 + 計程車兵→的士兵 + ICU 簡化
+    let reverseCases: [(input: String, expected: String, name: String)] = [
+        ("軟體", "软件", "reverse 軟體→软件"),
+        ("滑鼠", "鼠标", "reverse 滑鼠→鼠标"),
+        ("網路", "网络", "reverse 網路→网络"),
+        ("記憶體", "内存", "reverse 記憶體→内存"),
+        ("計程車", "出租车", "reverse 計程車→出租车"),
+        ("計程車兵", "的士兵", "reverse restore 計程車兵→的士兵"),
+        ("的士兵", "的士兵", "reverse 的士兵 unchanged"),
+    ]
+    for c in reverseCases {
+        checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms(c.input), c.expected, c.name)
+    }
+
+    // 正／反表往返一致（必備詞彙）
+    let roundTrip = [
+        ("软件", "軟體"), ("鼠标", "滑鼠"), ("网络", "網路"),
+        ("内存", "記憶體"), ("出租车", "計程車"),
+    ]
+    for (simp, tw) in roundTrip {
+        checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms(simp), tw, "roundtrip forward \(simp)")
+        checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms(tw), simp, "roundtrip reverse \(tw)")
+    }
+
+    // ,,VT 保持純字形轉換（不套詞彙、不修復）
+    checkEqual(ClipboardProcessor.toTraditional("软件"), "軟件", ",,VT stays glyph-only 软件→軟件")
+    checkEqual(ClipboardProcessor.toTraditional("鼠标"), "鼠標", ",,VT stays glyph-only 鼠标→鼠標")
+    checkEqual(ClipboardProcessor.toTraditional("美国的士兵"), "美國的士兵", ",,VT 美国的士兵 unchanged")
+    // ,,VS 的純字形 helper 仍存在（詞彙在 WithTaiwanTerms）
+    checkEqual(ClipboardProcessor.toSimplified("軟體"), "软体", "glyph-only toSimplified stays 軟體→软体")
+
+    // 全管線：NaturalLanguage 判簡體 → ICU → 台灣用語詞表 → 修復（issue #62）
+    let full = ClipboardProcessor.autoConvert("软件和鼠标连接网络，内存足够。")
+    checkEqual(full.text, "軟體和滑鼠連線網路，記憶體足夠。", "autoConvert full pipeline (連接→連線)")
+    checkEqual(full.action, .simplifiedToTraditional, "autoConvert full pipeline action")
+    let soldierUS = ClipboardProcessor.autoConvert("美国的士兵")
+    checkEqual(soldierUS.text, "美國的士兵", "autoConvert 美国的士兵 not 計程車兵")
+    check(!soldierUS.text.contains("計程車兵"), "autoConvert 美国的士兵 no 計程車兵")
+    let soldierXXX = ClipboardProcessor.autoConvert("xxx国的士兵")
+    checkEqual(soldierXXX.text, "xxx國的士兵", "autoConvert xxx国的士兵 not 計程車兵")
+    checkEqual(soldierXXX.text, "xxx國的士兵", "autoConvert xxx国的士兵 keeps ASCII")
+    check(!soldierXXX.text.contains("計程車兵"), "autoConvert xxx国的士兵 no 計程車兵")
+    let unpushed = ClipboardProcessor.autoConvert("请问这个软件怎么用")
+    checkEqual(unpushed.text, "請問這個軟體怎麼用", "autoConvert 簡體 question with 软件")
+
+    // 反向邊界：計程車士兵不是被誤切的「的士兵」；句尾／標點前的計程車要轉換
+    checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms("計程車士兵"), "出租车士兵",
+               "reverse 計程車士兵 → 出租车士兵")
+    checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms("他搭計程車。"), "他搭出租车。",
+               "reverse 計程車 before punctuation")
+    checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms("計程車兵和計程車兵"), "的士兵和的士兵",
+               "reverse multiple 計程車兵 repaired")
+    checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms("使用軟體、滑鼠與網路及記憶體"),
+               "使用软件、鼠标与网络及内存", "reverse full phrase set")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("搭的士。"), "搭計程車。",
+               "forward 的士 before punctuation converts")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("的士司機"), "計程車司機",
+               "forward 的士司機 converts")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("的士兵。"), "的士兵。",
+               "forward 的士兵 before punctuation stays")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("計程車兵與計程車兵"), "的士兵與的士兵",
+               "forward multiple 計程車兵 repaired")
+    checkEqual(ClipboardProcessor.autoConvert("這個 API response 很慢").text, "這個 API response 很慢",
+               "autoConvert mixed sentence stays unchanged (NL low confidence)")
+
+    // 獨立 review 回歸（#58 全管線／ICU canonical key／的士邊界／計程車兵合法組合）
+    let aliasCases: [(String, String)] = [
+        ("大众汽车", "福斯汽車"),
+        ("汇编语言", "組合語言"),
+        ("方便面", "泡麵"),
+        ("僵尸进程", "殭屍行程"),
+        ("痴呆症", "失智症"),
+        ("伪代码", "虛擬碼"),
+        ("分布式", "分散式"),
+        ("集群", "叢集"),
+        ("调制解调器", "數據機"),
+        ("复印", "影印"),
+        ("后台进程", "背景處理程序"),
+    ]
+    for (input, expected) in aliasCases {
+        checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms(input), expected,
+                   "ICU canonical alias \(input)→\(expected)")
+    }
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("他的士气很低"), "他的士氣很低",
+               "的士 guard: 士氣 not 計程車氣")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("他的士官很严格"), "他的士官很嚴格",
+               "的士 guard: 士官 not 計程車官")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("著名的士林夜市"), "著名的士林夜市",
+               "的士 guard: 士林 not 計程車林")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("搭的士。"), "搭計程車。",
+               "的士 guard allows punctuation boundary")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("的士司機"), "計程車司機",
+               "的士 guard allows 司機")
+    checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms("計程車兵分兩路"), "出租车兵分两路",
+               "repair guard: 計程車兵分兩路 stays 出租车兵分两路")
+    checkEqual(ClipboardProcessor.toSimplifiedWithTaiwanTerms("計程車兵力"), "出租车兵力",
+               "repair guard: 計程車兵力 stays 出租车兵力")
+    checkEqual(ClipboardProcessor.toTraditionalWithTaiwanTerms("出租车兵分两路"), "計程車兵分兩路",
+               "repair guard forward: 出租车兵分两路 → 計程車兵分兩路")
+
+    // 長剪貼簿效能 sanity（10k 字級；無明顯卡頓）
+    let longSimplified = String(repeating: "使用软件和鼠标连接网络，内存足够。", count: 500)
+    let longExpected = String(repeating: "使用軟體和滑鼠連線網路，記憶體足夠。", count: 500)
+    let t0 = Date()
+    let longForward = ClipboardProcessor.toTraditionalWithTaiwanTerms(longSimplified)
+    let longBack = ClipboardProcessor.toSimplifiedWithTaiwanTerms(longForward)
+    let elapsed = Date().timeIntervalSince(t0)
+    checkEqual(longForward, longExpected, "long clipboard forward conversion")
+    checkEqual(longBack, longSimplified, "long clipboard round-trip")
+    check(elapsed < 2.0, "long clipboard conversion under 2s (got \(String(format: "%.3f", elapsed))s)")
+}
+
 func testEndpointExtraMergesPerKey() {
     // 端點 extra 與 preset extra 逐鍵合併，同鍵以 preset 為準
     let fx = makeCommandFixture(commands: """
@@ -1531,6 +1668,7 @@ testReservedWordsCoverBuiltinsAndModes()
 testBuildCLIArgvSubstitution()
 testCapForPromptLimit()
 testClipboardAutoConvert()
+testTaiwanTermsConversion()
 testEndpointExtraMergesPerKey()
 testPresetKeyProblemRules()
 testEndpointProblemRules()
@@ -1554,6 +1692,7 @@ testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
 testAFMLanguage()
+testAFMLanguagePOC()
 testComposingCodeDisplay()
 testComposingCodeCasePref()
 testEnglishCaseHint()
@@ -1805,6 +1944,107 @@ func testAFMLanguage() {
     check(!AFMLanguage.responseMatchesLanguage("Hello 世界", english: true), "英文模式擋中英混雜")
     check(AFMLanguage.responseMatchesLanguage("考慮替代方案", english: false), "中文模式允許中文回覆")
     check(!AFMLanguage.responseMatchesLanguage("123", english: true), "英文模式回覆需有字母")
+}
+
+func testAFMLanguagePOC() {
+    // issue #56 評估：NL 主語言＋信心 POC；混排／低信心／未知一律 fallback 現行 heuristic。
+    struct Case {
+        let label: String
+        let englishMode: Bool
+        let context: String
+        let dominant: String?
+        let confidence: Double
+        let second: String?
+        let secondConfidence: Double
+        let expected: Bool
+    }
+    // 除「合成」外，NL 數值為 macOS 27 SDK NLLanguageRecognizer 實測輸出。
+    let cases: [Case] = [
+        .init(label: "英文模式+中文語境→英文", englishMode: true, context: "你好", dominant: "zh-Hant", confidence: 0.804, second: "zh-Hans", secondConfidence: 0.196, expected: true),
+        .init(label: "英文模式+低信心 NL→英文", englishMode: true, context: "hello", dominant: "en", confidence: 0.133, second: "nl", secondConfidence: 0.107, expected: true),
+        .init(label: "hello 你好", englishMode: false, context: "hello 你好", dominant: "en", confidence: 0.133, second: "nl", secondConfidence: 0.107, expected: false),
+        .init(label: "你好 hello", englishMode: false, context: "你好 hello", dominant: "en", confidence: 0.133, second: "nl", secondConfidence: 0.107, expected: true),
+        .init(label: "純中文（簡繁合併信心）", englishMode: false, context: "你好", dominant: "zh-Hant", confidence: 0.804, second: "zh-Hans", secondConfidence: 0.196, expected: false),
+        .init(label: "純中文長句", englishMode: false, context: "我們今天要討論的主題是如何在保持效能的同時，改善輸入法的語言判斷邏輯，並且確保不確定時退回原本的行為。", dominant: "zh-Hant", confidence: 0.997, second: "ja", secondConfidence: 0.003, expected: false),
+        .init(label: "純英文短句低信心 fallback", englishMode: false, context: "Hello world", dominant: "en", confidence: 0.308, second: "id", secondConfidence: 0.105, expected: true),
+        .init(label: "純英文長句高信心", englishMode: false, context: "NaturalLanguage may add latency and subtle language drift.", dominant: "en", confidence: 0.990, second: "nl", secondConfidence: 0.006, expected: true),
+        .init(label: "晶晶體 API response（id/en 混淆）", englishMode: false, context: "這個 API response 很慢", dominant: "id", confidence: 0.394, second: "en", secondConfidence: 0.357, expected: false),
+        .init(label: "晶晶體長句（NL 誤判 id）", englishMode: false, context: "請幫我 review 這個 PR，重點看 API response 的處理邏輯是否正確。", dominant: "id", confidence: 0.506, second: "en", secondConfidence: 0.400, expected: false),
+        .init(label: "中英混排 zh 高信心仍 fallback", englishMode: false, context: "我們今天用 Swift 寫了一個 NaturalLanguage 的評估腳本，結果還算穩定。", dominant: "zh-Hant", confidence: 1.000, second: "ja", secondConfidence: 0.000, expected: false),
+        .init(label: "中英混排 en 高信心仍 fallback", englishMode: false, context: "這是一個測試，包含 English words 和中文 mixed 在一起，最後以英文 ending.", dominant: "en", confidence: 0.949, second: "nb", secondConfidence: 0.015, expected: true),
+        .init(label: "數字結尾", englishMode: false, context: "hello 123", dominant: "en", confidence: 0.133, second: "nl", secondConfidence: 0.107, expected: true),
+        .init(label: "emoji 結尾", englishMode: false, context: "hello 😀", dominant: "en", confidence: 0.133, second: "nl", secondConfidence: 0.107, expected: true),
+        .init(label: "標點結尾", englishMode: false, context: "hello？！", dominant: "en", confidence: 0.133, second: "nl", secondConfidence: 0.107, expected: true),
+        .init(label: "中文+數字", englishMode: false, context: "你好 123", dominant: "zh-Hant", confidence: 0.804, second: "zh-Hans", secondConfidence: 0.196, expected: false),
+        .init(label: "純數字句號（NL 誤判 ja）", englishMode: false, context: "123。", dominant: "ja", confidence: 0.735, second: "zh-Hans", secondConfidence: 0.140, expected: false),
+        .init(label: "純 emoji（無 dominant）", englishMode: false, context: "😀🎉", dominant: nil, confidence: 0, second: nil, secondConfidence: 0, expected: false),
+        .init(label: "全形括號縮寫", englishMode: false, context: "（API）", dominant: "id", confidence: 0.267, second: "en", secondConfidence: 0.164, expected: true),
+        .init(label: "中文+全形括號縮寫（混排 fallback）", englishMode: false, context: "請參考（API）", dominant: "zh-Hant", confidence: 1.000, second: "ja", secondConfidence: 0.000, expected: true),
+        .init(label: "中文+英文括號縮寫（混排 fallback）", englishMode: false, context: "請參考 API（e.g.）", dominant: "en", confidence: 0.611, second: "it", secondConfidence: 0.140, expected: true),
+        .init(label: "英文括號縮寫高信心", englishMode: false, context: "call the function (e.g.)", dominant: "en", confidence: 0.934, second: "pt", secondConfidence: 0.016, expected: true),
+        .init(label: "純 URL", englishMode: false, context: "https://example.com/api/v1/users?id=42", dominant: "en", confidence: 0.671, second: "pt", secondConfidence: 0.077, expected: true),
+        .init(label: "中文+URL（混排 fallback）", englishMode: false, context: "打開 https://example.com/foo", dominant: "en", confidence: 0.744, second: "nl", secondConfidence: 0.076, expected: true),
+        .init(label: "程式碼 identifier", englishMode: false, context: "func fetchUser(id: Int) -> User", dominant: "es", confidence: 0.496, second: "pt", secondConfidence: 0.149, expected: true),
+        .init(label: "程式碼賦值", englishMode: false, context: "let x = 123", dominant: "cs", confidence: 0.210, second: "tr", secondConfidence: 0.163, expected: true),
+        .init(label: "snake_case identifier", englishMode: false, context: "user_id=123", dominant: "id", confidence: 0.721, second: "pl", secondConfidence: 0.069, expected: true),
+        .init(label: "中文+404（簡繁合併信心）", englishMode: false, context: "404 找不到", dominant: "zh-Hant", confidence: 0.639, second: "zh-Hans", secondConfidence: 0.361, expected: false),
+        .init(label: "法文結尾 fallback 維持 heuristic", englishMode: false, context: "hello résumé", dominant: "fr", confidence: 0.853, second: "hu", secondConfidence: 0.037, expected: false),
+        // 合成訊號（非實測）：驗證各分支護欄。
+        .init(label: "合成：en 高信心但末尾非 ASCII 字母", englishMode: false, context: "hello café", dominant: "en", confidence: 0.900, second: nil, secondConfidence: 0, expected: true),
+        .init(label: "合成：en 高信心但語境有 CJK 不覆寫", englishMode: false, context: "你好", dominant: "en", confidence: 0.950, second: nil, secondConfidence: 0, expected: false),
+        .init(label: "合成：zh 高信心但語境無 CJK 不覆寫", englishMode: false, context: "hello", dominant: "zh-Hant", confidence: 0.950, second: nil, secondConfidence: 0, expected: true),
+        .init(label: "合成：中文合併第二順位達門檻", englishMode: false, context: "你好", dominant: "zh-Hant", confidence: 0.500, second: "zh-Hans", secondConfidence: 0.400, expected: false),
+    ]
+    for c in cases {
+        let got = AFMLanguage.targetEnglishPOC(
+            inputModeEnglish: c.englishMode,
+            context: c.context,
+            dominantLanguage: c.dominant,
+            confidence: c.confidence,
+            secondLanguage: c.second,
+            secondConfidence: c.secondConfidence
+        )
+        checkEqual(got, c.expected, "POC \(c.label)")
+    }
+
+    // fallback 等價：低信心／無訊號／未知語言／混排時，POC 必與現行 heuristic 一致。
+    let fallbackContexts = [
+        "你好 hello", "hello 你好", "你好", "hello", "這個 API response 很慢",
+        "123。", "😀🎉", "（API）", "請參考（API）",
+        "https://example.com/api/v1/users?id=42", "hello résumé", "404 找不到",
+    ]
+    let signals: [(String?, Double, String?, Double)] = [
+        (nil, 0, nil, 0),
+        ("en", 0.133, "nl", 0.107),
+        ("id", 0.394, "en", 0.357),
+        ("zh-Hant", 0.3, "zh-Hans", 0.2),
+        ("ja", 0.735, "zh-Hans", 0.140),
+    ]
+    for ctx in fallbackContexts {
+        let expected = AFMLanguage.targetEnglish(inputModeEnglish: false, context: ctx)
+        for sig in signals {
+            let got = AFMLanguage.targetEnglishPOC(
+                inputModeEnglish: false,
+                context: ctx,
+                dominantLanguage: sig.0,
+                confidence: sig.1,
+                secondLanguage: sig.2,
+                secondConfidence: sig.3
+            )
+            checkEqual(got, expected, "POC fallback 等價: \(ctx) / \(String(describing: sig.0)) \(sig.1)")
+        }
+        check(
+            AFMLanguage.targetEnglishPOC(
+                inputModeEnglish: true,
+                context: ctx,
+                dominantLanguage: "zh-Hant",
+                confidence: 1.0,
+                secondLanguage: "zh-Hans",
+                secondConfidence: 0
+            ),
+            "POC 英文模式一律英文: \(ctx)"
+        )
+    }
 }
 
 func testGlobalEnglishModeRecordsAndReads() {

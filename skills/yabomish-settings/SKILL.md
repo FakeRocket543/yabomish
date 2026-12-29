@@ -5,65 +5,88 @@ description: Help configure or troubleshoot the Yabomish macOS input method (嘸
 
 # Yabomish 設定協助
 
-適用版本：**≥ 0.5.5-beta.3**。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）這些鍵——先確認使用者版本再套表。
+適用版本：**≥ 0.5.7-beta.2**（`tools/yabomishctl.py`／`docs/settings-schema.json` 隨此版加入）。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）這些鍵——先確認使用者版本再套表。
 
-## 三件事先搞清楚，否則改了一定沒效
+載入方式：此 skill 位於 repo `skills/yabomish-settings/SKILL.md`；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把此目錄複製／連結到 agent 的 skills 目錄。
 
-### 1. 三個 variant 是三個獨立的 UserDefaults suite
+## 先讀 schema，再用 `tools/yabomishctl.py`
 
-| variant | bundle id | suite (defaults domain) | 資料目錄 |
-|---|---|---|---|
-| stable | `com.yabomishim.inputmethod.YabomishIM` | 同名 | `~/Library/Application Support/Yabomish/` |
-| dev | `com.yabomishim.inputmethod.YabomishIMDev` | 同名 | `~/Library/Application Support/YabomishDev/` |
-| nano | `com.yabomishim.inputmethod.YabomishIMNano` | 同名 | `~/Library/Application Support/YabomishNano/` |
+**正常操作一律走 CLI，不要手拼 `defaults write`**（從 repo 根目錄執行）：
 
-**改錯 domain 是最常見的錯**：使用者說「我在用 dev 版」，就要寫
-`com.yabomishim.inputmethod.YabomishIMDev`，不是 stable 的那個。
-
-讀現值：
 ```bash
-defaults read <domain> <key>
+python3 tools/yabomishctl.py schema --json                 # 全部鍵：型別／預設／允許值／範圍／依賴／敏感風險
+python3 tools/yabomishctl.py get --suite dev --json        # 讀有效值（預設合併；aiAPIKey 顯示 [REDACTED]）
+python3 tools/yabomishctl.py validate panelPosition=fixed # 只驗證，不寫
+python3 tools/yabomishctl.py set panelPosition fixed --dry-run
+python3 tools/yabomishctl.py set panelPosition fixed --suite dev
+python3 tools/yabomishctl.py apply --from settings.json --dry-run
+python3 tools/yabomishctl.py profile list                  # 6 組情境模版
+python3 tools/yabomishctl.py profile show speed-typing
+python3 tools/yabomishctl.py profile apply speed-typing --suite dev --dry-run
+python3 tools/yabomishctl.py backup --out before.json      # 不含敏感鍵
+python3 tools/yabomishctl.py restore before.json --dry-run
 ```
 
-### 2. 改了要廣播，IM 才會即時生效
+安全規則：
 
-IM 在記憶體裡有一份 snapshot（`YabomishPrefs._snapshot`），只在
-`refreshSnapshot()` 時重讀。設定程式（`YabomishPrefs.app`）的每個 setter 都會
-自動 `postChange()`，所以 **GUI 改的即時生效**；但 `defaults write` 不會通知 IM。
+- 只接受 schema 已知、可寫入的鍵；型別／enum／範圍／#RRGGBB／JSON 物件格式全部先驗證，批次 `apply` 全好才寫。
+- 寫入為整 domain 更新（`defaults import` + 精確刪除非目標鍵），失敗會 rollback；成功後自動發 `com.yabomish.prefsChanged`（`--dry-run` 不寫不發）。
+- **`aiAPIKey` 是敏感鍵（唯讀）**：由設定程式管理 Keychain；`get` 只顯示 `[REDACTED]` 與 presence、`backup` 不匯出、模版不含、CLI 不寫入（要改 key 請用設定程式的 AI 分頁）。
+- **風險鍵**（`aiCommand`、`aiBaseURL`、`syncFolder`、`currentContext`、`allowSecureInput`）寫入／刪除需加 `--allow-risky`；CLI 只寫設定，**不會**執行 `aiCommand` 或 `commands.json` 的 shell 條目。`backup` 會包含已設定的風險鍵與已知動態鍵（`domain_*`、`appModeMemory`、`globalEnglishMode`、`downloadedCorpusVariant`；永不包含 `aiAPIKey`）；若備份中的風險鍵需要還原／刪除，`restore` 也要加 `--allow-risky`。
+- `restore` 會沿用備份記錄的 suite/domain；跨 suite 還原需加 `--force-suite`（避免 dev 備份誤蓋 stable）。
+- 預設 suite 是 `stable`；使用者說是 dev／nano 時務必加 `--suite dev`／`--suite nano`。`--domain` 僅供測試／進階覆寫。
+- `--json` 給機器讀；`--dry-run` 先看 diff（`+` 新增、`~` 改值、`-` unset）。
+- 鍵值 `null` 代表刪除以回預設（例：`set modeIndicatorStyle null`）。
 
-兩個選項（任一）：
+### 三件事沒搞對，改了一定沒效
+
+| variant | bundle id = suite (defaults domain) | 資料目錄 |
+|---|---|---|
+| stable | `com.yabomishim.inputmethod.YabomishIM` | `~/Library/Application Support/Yabomish/` |
+| dev | `com.yabomishim.inputmethod.YabomishIMDev` | `~/Library/Application Support/YabomishDev/` |
+| nano | `com.yabomishim.inputmethod.YabomishIMNano` | `~/Library/Application Support/YabomishNano/` |
+
+**改錯 domain 是最常見的錯**：使用者說「我在用 dev 版」就要 `--suite dev`，不是 stable。
+
+IM 的快照（`YabomishPrefs._snapshot`）只在 `refreshSnapshot()` 時重讀；GUI 與 `yabomishctl` 會自動通知，**手動 `defaults write` 不會**。若不得已手動改，請補發真正的分散式通知（以下 JXA 寫法可用；舊版 AppleScript 範例會 syntax error）：
+
 ```bash
-# A. 廣播（推薦，不重啟）
-osascript -e 'tell application "System Events" to do shell script "echo"'
-# 真正的廣播（DistributedNotificationCenter 名稱）:
-# com.yabomish.prefsChanged
-python3 - <<'PY'
-import subprocess
-subprocess.run(["osascript", "-e",
-  'use framework "Foundation"\n'
-  'NSDistributedNotificationCenter.defaultCenter().postNotificationName("com.yabomish.prefsChanged", object:nil)'])
-PY
-
-# B. 重啟 IM（重登入或切換輸入法讓它重新載入）
-killall YabomishIM  # 系統會在下一次切換輸入法時重新啟動
+osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfo("com.yabomish.prefsChanged", $(), $());'
+# 或重啟 IM（系統在下次切換輸入法時重啟）
+killall YabomishIM
 ```
 
 > 驗證：改完讀 `~/Library/Application Support/<資料目錄>/debug.log`
 > （需 `debugMode=1`）看有沒有 `refreshSnapshot` 之後的行為變化。
 
-### 3. 鍵表別手寫，查生成的參考
+### 鍵表別手寫，查生成的 schema／參考
 
-`docs/settings-reference.md` 是從 `Prefs.swift` 的 `loadSnapshot()` 與
-`PrefsStore.swift` 的 `forKey:` 字面值生成的（81 鍵，含型別與預設值）。
-改了 prefs 就重跑：
+`tools/gen_prefs_table.py` 從 `Prefs.swift` 的 `loadSnapshot()` 與
+`PrefsStore.swift` 的 `forKey:` 字面值同時產生：
+
+- `docs/settings-schema.json`：機器可讀 schema（83 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
+- `docs/settings-reference.md`：人類表格（含型別、預設、允許值／範圍與說明）
 
 ```bash
-python3 tools/gen_prefs_table.py           # 重生 docs/settings-reference.md
+python3 tools/gen_prefs_table.py           # 重生兩份
 python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 ```
 
 **不要憑記憶猜鍵名**——`forKey` 字面值與 Swift 屬性名不一定同名
-（例如 `pendingInputMode` 沒有同名屬性）。
+（例如 `pendingInputMode` 沒有同名屬性）。`domain_*`（專業詞庫開關）是動態鍵，不在固定 schema 清單；用設定程式或 ContextProfile 管理。`modeIndicatorX`／`modeIndicatorY` 是選配座標鍵，已列入 schema。
+
+### 情境模版（`profile`）
+
+| 名稱 | 用途 | 主要鍵 |
+|---|---|---|
+| `writing` | 文書／編輯：方向鍵不搶游標、關 AFM | `arrowNavigateSuggest=false`、`suggestPreselect=false`、`afmSuggest=false` |
+| `speed-typing` | 極速打字：游標橫向候選、聯想反白 | `panelPosition=cursor`、`cursorHorizontal=true`、`suggestPreselect=true`、`charSuggest=true`、`afmSuggest=false` |
+| `local-ai` | 本機 AI 補句（macOS 26+） | `suggestEnabled=true`、`afmSuggest=true`、`afmPauseSeconds=1.2`、`afmCandidateCount=2`、`afmDisplayTimeout=6.0` |
+| `low-distraction` | 低干擾 | `showActivateToast=false`、`modeIndicatorStyle=off`、`suggestEnabled=false`、`showCodeHint=false` |
+| `english-bilingual` | 英文雙語 | `englishSuggest=true`、`englishNextWord=true`、`englishPanelMode=cursor`、`englishToggleKey=shift` |
+| `debug` | 除錯／開發（建議 `--suite dev`） | `debugMode=true`、`showCodeHint=true`、`composingCodeCase=lower` |
+
+套用流程：先 `backup --out before.json` → `profile show <name>` → `profile apply <name> --dry-run` 看 diff → 去掉 `--dry-run` 套用 → 需要時 `restore before.json`。模版不碰 `commands.json`、API key，也不含風險鍵。
 
 ## 常見需求 → 怎麼改
 
@@ -86,7 +109,7 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「一直顯示目前中／英模式（不改系統 menu bar 圖示）」 | `modeIndicatorStyle` | `off`（預設）/ `menubar`（獨立選單列指示器）/ `floating`（右下可拖曳狀態窗）/ `both`（兩者同時顯示）；可複選，只在 Yabomish 是目前 Input Source 時顯示 |
 | 「右下狀態窗想更小／更大或更透明」 | `modeIndicatorFontSize`／`modeIndicatorBgOpacity` | 字級 10–24（預設 13）；背景透明度 0.3–1.0（預設 0.85，只套底色）；字型／字色／描邊沿用 `toastFontStyle`／`toastTextColor`／`toastStroke` 等共用鍵 |
 
-完整 81 鍵見 `docs/settings-reference.md`。
+完整 83 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
 
 ## 排障速查
 
@@ -125,5 +148,6 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 ### 除錯開關
 
 ```bash
-defaults write <domain> debugMode -bool true   # 寫 ~/Library/Application Support/<資料目錄>/debug.log
+python3 tools/yabomishctl.py set debugMode true --suite dev   # 寫 ~/Library/Application Support/YabomishDev/debug.log
+# CLI 在 repo tools/；先讀 schema 再操作，不要手動 defaults write
 ```

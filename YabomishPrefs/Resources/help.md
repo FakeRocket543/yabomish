@@ -93,7 +93,7 @@
 ### 設定程式的修改為什麼沒有即時生效
 
 - 在設定程式 GUI 修改會自動廣播 `com.yabomish.prefsChanged`，IM 立即重讀偏好快照，不需重啟
-- 直接用 `defaults write` 不會通知 IM：請重新啟動輸入法，或補發 `com.yabomish.prefsChanged` 通知；同時確認改的是對應 variant 的 suite（stable／dev／nano 不同）
+- 建議用 `python3 tools/yabomishctl.py` 改設定（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；自動驗證＋廣播＋寫入失敗 rollback）；直接用 `defaults write` 不會通知 IM：請重新啟動輸入法，或補發 `com.yabomish.prefsChanged` 通知；同時確認改的是對應 variant 的 suite（stable／dev／nano 不同）
 
 ### 固定候選窗擋住底部輸入區（終端機、聊天室輸入列）
 
@@ -116,4 +116,4 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
-- 完整設定鍵參考（81 鍵，給進階使用者/AI 助手）：docs/settings-reference.md；設定程式與 IM 共用 UserDefaults suite，GUI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+- 完整設定鍵參考（83 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`

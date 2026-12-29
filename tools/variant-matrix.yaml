@@ -317,14 +317,17 @@ features:
 
   # ── 系統與自訂層 ─────────────────────────────────
   text-replace:
-    name: 剪貼簿貼上家族(,,V/,,VT/,,VS)
-    compile_unit: [Shared/InputEngine.swift, Shared/ClipboardProcessor.swift]
+    name: 剪貼簿貼上家族(,,V/,,VT/,,VS/,,VA)
+    compile_unit: [Shared/InputEngine.swift, Shared/ClipboardProcessor.swift, Shared/TaiwanTerms.swift, Resources/tw_terms.json]
     stable: in
     nano: in
     guard: none
     notes: >
       v3 修正(OQ-4 實證):派送無守衛本就活——屬 comma-commands 工具家族,
       純本機無網路,合 nano 哲學。契約改判 in 符實。
+      issue #58: ,,VA 在 ICU 後套 vendored OpenCC 台灣用語表(最長匹配;,
+      的士+兵 不快取;計程車兵→的士兵); ,,VS 反向還原台灣用語後 ICU 簡化;
+      ,,VT 維持純字形。詞表 tw_terms.json 由 build_tw_terms.py 產生(Apache-2.0)。
 
   shortcut-custom:
     name: 鍵位行為自訂

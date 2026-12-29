@@ -157,9 +157,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,INSG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,INSG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
-| `,,VT` | 貼上簡→繁（同樣自動還原） |
-| `,,VS` | 貼上繁→簡（同樣自動還原） |
-| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體，其他／混排原樣（同樣自動還原） |
+| `,,VT` | 貼上簡→繁（純字形，同樣自動還原） |
+| `,,VS` | 貼上繁→簡（台灣用語→大陸用語，`計程車兵`→`的士兵`；同樣自動還原） |
+| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原） |
 
 ### 聯想輸入
 
@@ -217,7 +217,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 獨立 GUI 設定 App，採 macOS 系統設定式側邊欄（支援搜尋設定項目）：
 
-**運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／`,,FM`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
+**運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／`,,FM`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 與 `tools/yabomishctl.py` 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
 
 - **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、啟用時輸入模式四檔（記住各 app／全域共用／一律重置中文／一律重置英文；全域＝全機單一中英模式，最後切換者贏；記住各 app 時 per-app 記憶跨重開機有效）、密碼欄位放行選項
@@ -457,8 +457,9 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 想自己調設定或請 AI 助手幫忙改？
 
-- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)——全部 78 個設定鍵、型別、預設值（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）。手動 `defaults write` 需補發 `com.yabomish.prefsChanged` 或重啟 IM；GUI 設定程式已自動處理
-- **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——告訴 agent 三個 variant 的 domain 差異、改完要廣播才生效、常見排障
+- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 83 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
+- **本機設定 CLI**：`python3 tools/yabomishctl.py schema --json`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`——寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`；手動 `defaults write` 仍需補發通知或重啟 IM
+- **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——說明 CLI／schema 用法、三個 variant 的 domain 差異、6 組情境模版與常見排障；repo skill 不會自動被 omp 掃描，需以 `omp --skill=skills/yabomish-settings` 載入（或安裝到 agent skills 目錄）
 
 **一般使用者不需要看這些**——設定程式（13 頁 GUI；nano 9 頁）、啟動精靈、說明頁的情境 FAQ 已覆蓋日常需求。
 

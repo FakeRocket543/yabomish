@@ -13,6 +13,51 @@ enum AFMLanguage {
         return lastLetter.isASCII
     }
 
+    /// 評估用（issue #56，尚未接入 runtime）：以 NLLanguageRecognizer 的主語言／信心
+    /// 決定是否要求英文；低信心、未知語言或中英混排一律落回現行 heuristic。
+    ///
+    /// 規則：
+    /// 1. 英文模式 → 英文（不變）。
+    /// 2. 中英混排（CJK＋ASCII 字母）→ fallback（短語境與晶晶體 NL 不穩）。
+    /// 3. dominant 為 zh-Hant／zh-Hans 且語境含 CJK：可合併第二順位另一中文變體
+    ///    的信心，達門檻 → 中文；否則 fallback。
+    /// 4. dominant 為 en、信心達門檻、語境無 CJK 且含 ASCII 字母 → 英文。
+    /// 5. 其他情況 → fallback `targetEnglish(inputModeEnglish:context:)`。
+    static let nlConfidenceThreshold: Double = 0.8
+
+    static func targetEnglishPOC(
+        inputModeEnglish: Bool,
+        context: String,
+        dominantLanguage: String?,
+        confidence: Double,
+        secondLanguage: String? = nil,
+        secondConfidence: Double = 0
+    ) -> Bool {
+        if inputModeEnglish { return true }
+        let fallback = targetEnglish(inputModeEnglish: false, context: context)
+        guard let dominant = dominantLanguage, confidence.isFinite, confidence >= 0 else { return fallback }
+        let hasCJK = containsCJK(context)
+        let hasASCIILetter = context.contains { $0.isASCII && $0.isLetter }
+        if hasCJK && hasASCIILetter { return fallback }
+        if isChinese(dominant) {
+            var effective = confidence
+            if let second = secondLanguage, isChinese(second), secondConfidence.isFinite, secondConfidence > 0 {
+                effective = min(1.0, confidence + secondConfidence)
+            }
+            guard hasCJK, effective >= nlConfidenceThreshold else { return fallback }
+            return false
+        }
+        if dominant == "en" {
+            guard confidence >= nlConfidenceThreshold, hasASCIILetter, !hasCJK else { return fallback }
+            return true
+        }
+        return fallback
+    }
+
+    private static func isChinese(_ tag: String) -> Bool {
+        tag == "zh-Hant" || tag == "zh-Hans"
+    }
+
     /// 英文目標把語境包進明確英文提示（實驗：純中文語境下可穩定回英文）；
     /// 中文模式維持原文直接送模型。
     static func modelInput(_ context: String, english: Bool, nextSentence: Bool) -> String {

@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Generate the Yabomish settings reference table from source (single source of truth).
+"""Generate Yabomish settings reference + machine-readable schema from source.
 
-Why generated: Prefs.swift has ~75 static keys and keeps growing (englishPanelMode,
-englishNextWord, inputModePolicy were added within one session). A hand-written
-key table drifts and then an AI agent confidently writes the wrong key/domain.
+Single source of truth for agent tooling (`tools/yabomishctl.py`):
+
+  docs/settings-reference.md  human table (keys, types, defaults, constraints, notes)
+  docs/settings-schema.json   machine schema: types, defaults, allowed values,
+                              ranges, dependencies, variant availability,
+                              sensitive/risky flags, suite domains
 
 Key set = union of `forKey:` literals in the IM (`YabomishIM/Sources/Prefs.swift`)
-and the settings app (`YabomishPrefs/Sources/PrefsStore.swift`). Defaults come
-from the IM's `loadSnapshot()` (authority) or, for keys only the store reads,
-from the store's getter.
+and the settings app (`YabomishPrefs/Sources/PrefsStore.swift`), plus the
+known optional coordinate keys (`modeIndicatorX/Y`). Defaults come from the IM's
+`loadSnapshot()` (authority) or, for store-only keys, from the store getter.
+Variant availability (`nano` vs `stable/dev`) is derived from `#if !MINIMAL`
+blocks in those two files.
 
 Usage:
-    python3 tools/gen_prefs_table.py                 # write docs/settings-reference.md
-    python3 tools/gen_prefs_table.py --check         # exit 1 if the doc is stale
+    python3 tools/gen_prefs_table.py                 # write docs + schema
+    python3 tools/gen_prefs_table.py --check         # exit 1 if either is stale
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -23,6 +29,24 @@ ROOT = Path(__file__).resolve().parent.parent
 PREFS = ROOT / "YabomishIM/Sources/Prefs.swift"
 STORE = ROOT / "YabomishPrefs/Sources/PrefsStore.swift"
 OUT = ROOT / "docs/settings-reference.md"
+SCHEMA_OUT = ROOT / "docs/settings-schema.json"
+SCHEMA_VERSION = 1
+
+SUITES = {
+    "stable": {
+        "domain": "com.yabomishim.inputmethod.YabomishIM",
+        "data_dir": "~/Library/Application Support/Yabomish",
+    },
+    "dev": {
+        "domain": "com.yabomishim.inputmethod.YabomishIMDev",
+        "data_dir": "~/Library/Application Support/YabomishDev",
+    },
+    "nano": {
+        "domain": "com.yabomishim.inputmethod.YabomishIMNano",
+        "data_dir": "~/Library/Application Support/YabomishNano",
+    },
+}
+BROADCAST = "com.yabomish.prefsChanged"
 
 PLUMBING = {
     "pendingInputMode": "內部：跨進程 pending 模式，讀後即移除",
@@ -41,24 +65,164 @@ PLUMBING = {
     "modeIndicatorBgOpacity": "右下狀態窗背景透明度（0.3–1.0，預設 0.85；只套底色，文字保持不透明）",
 }
 
+# Curated constraints / metadata keyed by UserDefaults key. Keep descriptions
+# short; the reference table shows them plus allowed values / ranges.
+KEY_META = {
+    "aiAPIKey": {"writable": False, "description": "AI API key（敏感；由設定程式管理 Keychain；CLI 只讀遮蔽、不寫入、不匯出、不進模版）", "sensitive": True},
+    "aiAPIMode": {"allowed": ["chat_completions"], "description": "API 請求格式（目前僅 chat_completions）"},
+    "aiBaseURL": {"pattern": r"^https?://", "risky": True, "description": "HTTP API base URL（需 http:// 或 https://；aiMode=http 時使用）"},
+    "aiCommand": {"risky": True, "description": "本機指令樣板（argv 以空白切；{prompt}/{clip} 佔位符；CLI 只寫設定不執行）"},
+    "aiExtra": {"validate": "json_object", "description": "進階 JSON body 參數（空字串或 JSON 物件字串）"},
+    "aiMode": {"allowed": ["cli", "http"], "description": "AI 後端：cli=本機指令／http=API 端點"},
+    "aiModel": {"description": "API 模型名稱（aiMode=http 時使用）"},
+    "aiSetupDone": {"variants": ["stable", "dev"], "description": "AI 精靈是否完成過（設定程式本地）"},
+    "allowSecureInput": {"risky": True, "description": "密碼／安全欄位放行（安全期間 debug 與學習靜音）"},
+    "appearanceMode": {"allowed": ["auto", "light", "dark"], "description": "介面外觀"},
+    "arrowNavigateSuggest": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想態方向鍵瀏覽候選（關閉＝穿透給 app）"},
+    "bigramSuggest": {"deprecated": True, "writable": False, "type": "bool", "default": False, "description": "已遷移（舊版聯想總開關）"},
+    "charSuggest": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "字級聯想"},
+    "composingCodeCase": {"allowed": ["lower", "upper"]},
+    "corpusVariant": {"allowed": ["lite", "full", "none"], "description": "語料下載等級（none=不下載，已裝語料照用）"},
+    "currentContext": {"risky": True, "optional": True, "pattern": r"^([a-z]{2})?$", "description": "目前語境碼（兩個小寫字母或空）"},
+    "cursorHorizontal": {"depends_on": [{"key": "panelPosition", "equals": "cursor"}], "description": "游標模式候選橫向排列"},
+    "debugMode": {"description": "寫 debug.log"},
+    "domainOrder": {"type": "string_array", "default": [], "description": "專業詞庫排序（字串陣列）"},
+    "emojiFirst": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "Emoji 聯想優先"},
+    "emojiSuggest": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "Emoji 聯想"},
+    "engFontName": {"optional_empty": True, "depends_on": [{"key": "englishStyleLinked", "equals": False}], "description": "英文候選字體（空＝沿用中文）"},
+    "engPanelAlpha": {"min": 0.0, "max": 1.0, "depends_on": [{"key": "englishStyleLinked", "equals": False}], "description": "英文固定窗透明度（0=沿用 fixedAlpha；0.3–1.0 覆寫）"},
+    "engTextColor": {"optional_empty": True, "format": "hex_color", "depends_on": [{"key": "englishStyleLinked", "equals": False}], "description": "英文候選字色（空＝沿用中文；#RRGGBB）"},
+    "englishNextWord": {"depends_on": [{"key": "englishSuggest", "equals": True}], "description": "英文 next-word 預測"},
+    "englishPanelMode": {"allowed": ["cursor", "fixed", "inherit"], "description": "英文候選窗定位"},
+    "englishStyleLinked": {"description": "英文候選樣式跟隨中文（true）；false 時 eng* 三鍵生效"},
+    "englishSuggest": {"description": "英文字典補全聯想"},
+    "englishToggleKey": {"allowed": ["shift", "capslock", "both", "none"], "description": "中英切換鍵"},
+    "fixedAlignment": {"allowed": ["left", "center", "right"], "depends_on": [{"key": "panelPosition", "equals": "fixed"}], "description": "固定窗水平對齊"},
+    "fixedAlpha": {"min": 0.3, "max": 1.0, "depends_on": [{"key": "panelPosition", "equals": "fixed"}], "description": "固定窗透明度"},
+    "fixedAvoidance": {"allowed": ["off", "raise", "followCursor"], "depends_on": [{"key": "panelPosition", "equals": "fixed"}], "description": "固定窗碰撞迴避"},
+    "fixedAvoidanceGap": {"min": 0.0, "max": 40.0, "depends_on": [{"key": "panelPosition", "equals": "fixed"}, {"key": "fixedAvoidance", "equals": "raise"}], "description": "自動抬升間隙（px）"},
+    "fixedFontSize": {"min": 10.0, "max": 30.0, "depends_on": [{"key": "panelPosition", "equals": "fixed"}], "description": "固定窗字級"},
+    "fixedYOffset": {"min": 0.0, "max": 64.0, "depends_on": [{"key": "panelPosition", "equals": "fixed"}], "description": "固定窗 Y 位移（pt）"},
+    "fontSize": {"min": 10.0, "max": 30.0, "depends_on": [{"key": "panelPosition", "equals": "cursor"}], "description": "游標模式候選字級"},
+    "fuzzyMatch": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "模糊比對"},
+    "highContrast": {"description": "高對比模式"},
+    "homophoneAutoExit": {"description": "同音字選字後自動退出"},
+    "homophoneMultiReading": {"description": "同音字多音字讀音"},
+    "inputModePolicy": {"allowed": ["remember", "resetChinese", "resetEnglish", "global"], "description": "輸入模式策略"},
+    "modeIndicatorBgOpacity": {"min": 0.3, "max": 1.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗背景透明度（只套底色）"},
+    "modeIndicatorFontSize": {"min": 10.0, "max": 24.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗字級（pt）"},
+    "modeIndicatorStyle": {"allowed": ["off", "menubar", "floating", "both"], "description": "常駐模式指示器（off 預設；選單列與右下狀態窗可複選）"},
+    "modeIndicatorX": {"optional": True, "min": 0.0, "max": 20000.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗 X 座標（unset=預設位置）"},
+    "modeIndicatorY": {"optional": True, "min": 0.0, "max": 20000.0, "depends_on": [{"key": "modeIndicatorStyle", "in": ["floating", "both"]}], "description": "右下狀態窗 Y 座標（unset=預設位置）"},
+    "outputSimplified": {"description": "繁體送出前轉簡體"},
+    "panelPosition": {"allowed": ["cursor", "fixed"], "description": "候選窗位置：cursor=跟隨游標／fixed=固定底部"},
+    "pendingInputMode": {"internal": True, "writable": False, "type": "string", "description": "內部：跨進程 pending 模式，讀後即移除"},
+    "prefsSuite": {"internal": True, "writable": False, "type": "string", "description": "內部：dev/nano 啟動參數指定 suite"},
+    "punctuationPairing": {"description": "標點配對"},
+    "regionVariant": {"allowed": ["tw", "cn"], "description": "地區用詞（tw 臺灣／cn 中式）"},
+    "shiftDigitOutput": {"allowed": ["symbol", "digit"], "description": "Shift+數字輸出符號或數字"},
+    "showActivateToast": {"description": "模式提示統一總開關（HUD；指令回饋與錯誤不受影響）"},
+    "spaceThumbHintLeftColor": {"format": "hex_color", "description": "左手拇指提示色（#RRGGBB）"},
+    "spaceThumbHintMode": {"allowed": ["cursor", "always"], "description": "拇指提示顯示時機"},
+    "spaceThumbHintOpacity": {"min": 0.1, "max": 1.0, "description": "拇指提示透明度"},
+    "spaceThumbHintRightColor": {"format": "hex_color", "description": "右手拇指提示色（#RRGGBB）"},
+    "spaceThumbHintSize": {"min": 4.0, "max": 16.0, "description": "拇指提示大小（pt）"},
+    "suggestEnabled": {"description": "聯想輸入總開關"},
+    "suggestPreselect": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想列預先反選第一個候選"},
+    "suggestStrategy": {"allowed": ["general", "domain", "char"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想策略：general 一般／domain 專業／char 舊字級策略（SuggestionLayerOrder 舊鍵相容）"},
+    "suggestLayerOrder": {"type": "string_array", "default": [], "description": "聯想層完整順序（字串陣列；空＝依策略推導）"},
+    "syncFolder": {"risky": True, "optional": True, "description": "同步資料夾路徑（空＝本機 Application Support）"},
+    "toastFontSize": {"min": 20.0, "max": 72.0, "description": "模式提示字級（pt）"},
+    "toastFontStyle": {"allowed": ["system", "rounded", "serif", "heiti", "kaiti"], "description": "候選／提示字型"},
+    "toastOpacity": {"min": 0.3, "max": 1.0, "description": "模式提示透明度"},
+    "toastStrokeColor": {"format": "hex_color", "depends_on": [{"key": "toastStroke", "equals": True}], "description": "描邊色（#RRGGBB）"},
+    "toastStrokeWidth": {"min": 0.5, "max": 4.0, "depends_on": [{"key": "toastStroke", "equals": True}], "description": "描邊粗細（px）"},
+    "toastTextColor": {"format": "hex_color", "description": "候選／提示文字色（#RRGGBB）"},
+    "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
+    "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
+    "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
+    "afmDisplayTimeout": {"min": 0.0, "max": 30.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除）"},
+    "afmInEnglishMode": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},
+    "afmNextSentence": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 下一句建議模式"},
+    "afmPauseSeconds": {"min": 0.6, "max": 2.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.6–2.0）"},
+    "afmSuggest": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "Apple Foundation Models 停頓補全（macOS 26+）"},
+}
+
+
+def strip_inline_comment(expr: str) -> str:
+    """Drop a trailing `// ...` comment without touching `http://` inside quotes."""
+    out = []
+    quote = None
+    i = 0
+    while i < len(expr):
+        ch = expr[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < len(expr):
+                out.append(expr[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        else:
+            if ch in ('"', "'"):
+                quote = ch
+                out.append(ch)
+            elif ch == "/" and i + 1 < len(expr) and expr[i + 1] == "/":
+                break
+            else:
+                out.append(ch)
+        i += 1
+    return "".join(out).strip()
+
 
 def parse_default(expr: str) -> str:
-    """Pull the `?? <default>` tail off an expression, dropping casts and comments."""
-    e = expr.strip()
-    # drop trailing // comments (loadSnapshot clamps with inline comments)
-    e = re.sub(r"\s*//.*$", "", e).strip()
+    """Pull the `?? <default>` tail off an expression, dropping casts/comments."""
+    e = strip_inline_comment(expr.strip())
     m = re.search(r"\?\?\s*(.+)$", e)
     if not m:
         return "（無預設）"
     d = m.group(1).strip()
-    # drop trailing ')' that belongs to an enclosing cast: "0.35)" / "6.0))"
     while d.endswith(")") and d.count("(") < d.count(")"):
         d = d[:-1].strip()
     return d
 
 
+def typed_default(raw: str, typ: str, meta: dict):
+    """Convert extracted default expression into a JSON value (best effort)."""
+    if "default" in meta:
+        return meta["default"]
+    if raw in ("（無預設）", "（見程式碼）"):
+        return None
+    s = raw.strip()
+    if typ == "Bool":
+        return True if s == "true" else False if s == "false" else None
+    if typ == "Int":
+        try:
+            return int(float(s))
+        except ValueError:
+            return None
+    if typ in ("Double", "CGFloat"):
+        try:
+            return float(s)
+        except ValueError:
+            return None
+    if typ == "[String]":
+        return [] if s == "[]" else None
+    if typ == "String":
+        if s == "nil":
+            return None
+        if s.startswith('"') and s.endswith('"'):
+            try:
+                return json.loads(s)
+            except json.JSONDecodeError:
+                return s[1:-1]
+        return s
+    return s if s else None
+
+
 def extract_im_snapshot(src: str) -> dict:
-    """key -> {type, default} from loadSnapshot()."""
+    """key -> {type, default, raw_default} from loadSnapshot()."""
     i = src.index("private static func loadSnapshot() -> Snapshot {")
     j = src.index("\n    }", i)
     block = src[i:j]
@@ -70,27 +234,130 @@ def extract_im_snapshot(src: str) -> dict:
             continue
         tm = re.search(r"as\?\s*(\w+)", expr)
         typ = tm.group(1) if tm else ("String" if "string(forKey" in expr else "?")
-        out[km.group(1)] = {"type": typ, "default": parse_default(expr)}
+        raw = parse_default(expr)
+        out[km.group(1)] = {"type": typ, "default": raw, "raw_default": raw}
     return out
 
 
 def extract_store(src: str) -> dict:
-    """key -> {type, default} from PrefsStore getters."""
+    """key -> {type, default, raw_default} from PrefsStore getters."""
     out = {}
     for m in re.finditer(r"var\s+(\w+)\s*:\s*([^\{]+)\{", src):
         typ = m.group(2).strip()
-        seg = src[m.end():m.end() + 400]
+        seg = src[m.end():m.end() + 500]
         km = re.search(r'forKey:\s*"([^"]+)"', seg)
         if not km:
             continue
         key = km.group(1)
         if key in out:
             continue
-        # default from `?? X` within the getter segment
         dm = re.search(r"\?\?\s*([^;\n}]+)", seg)
-        default = dm.group(1).strip() if dm else "（無預設）"
-        out[key] = {"type": typ, "default": default}
+        raw = parse_default("?? " + dm.group(1).strip()) if dm else "（無預設）"
+        out[key] = {"type": typ, "default": raw, "raw_default": raw}
     return out
+
+
+def minimal_excluded_keys(src: str) -> set:
+    """Keys appearing inside #if !MINIMAL blocks (not available in nano)."""
+    keys = set()
+    depth = 0
+    for line in src.splitlines():
+        stripped = line.strip()
+        if stripped == "#if !MINIMAL":
+            depth += 1
+            continue
+        if stripped.startswith("#if ") and depth > 0:
+            depth += 1
+            continue
+        if stripped == "#endif":
+            if depth > 0:
+                depth -= 1
+            continue
+        if depth > 0:
+            keys.update(re.findall(r'forKey:\s*"([^"]+)"', line))
+    return keys
+
+
+# Scenario templates (issue #52): safe, versioned groups of writable keys.
+# Every key/value is validated against the generated schema before writing.
+PROFILES = {
+    "writing": {
+        "name": "文書／編輯",
+        "description": "方向鍵不搶游標、關閉 AFM 干擾；適合長文與一般編輯。",
+        "keys": {
+            "arrowNavigateSuggest": False,
+            "suggestPreselect": False,
+            "afmSuggest": False,
+        },
+        "expected": "方向鍵回到 app；停頓時不彈 AFM 建議；聯想列不預先反白。",
+    },
+    "speed-typing": {
+        "name": "極速打字",
+        "description": "游標模式、橫向候選、聯想預先反白，保留字級聯想並關閉 AFM。",
+        "keys": {
+            "suggestEnabled": True,
+            "panelPosition": "cursor",
+            "cursorHorizontal": True,
+            "suggestPreselect": True,
+            "charSuggest": True,
+            "afmSuggest": False,
+        },
+        "expected": "候選窗跟隨游標橫向顯示；聯想第一個候選反白，數字鍵可直接選。",
+    },
+    "local-ai": {
+        "name": "本機 AI 補句",
+        "description": "開啟 AFM 停頓補全（macOS 26+ Apple Intelligence；需系統已啟用）。",
+        "keys": {
+            "suggestEnabled": True,
+            "afmSuggest": True,
+            "afmCandidateCount": 2,
+            "afmPauseSeconds": 1.2,
+            "afmDisplayTimeout": 6.0,
+            "afmNextSentence": False,
+            "afmInEnglishMode": False,
+        },
+        "expected": "停頓約 1.2 秒出現 2 條 AFM 建議，6 秒後自動消失（停在非中文模式時不補英文）。",
+        "notes": ["需 macOS 26 以上與已啟用的 Apple Intelligence；AFM 預設關閉。"],
+    },
+    "low-distraction": {
+        "name": "低干擾",
+        "description": "關閉模式提示 HUD 與常駐指示器、聯想與拆碼提示，畫面最小化。",
+        "keys": {
+            "showActivateToast": False,
+            "modeIndicatorStyle": "off",
+            "suggestEnabled": False,
+            "afmSuggest": False,
+            "showCodeHint": False,
+            "suggestPreselect": False,
+        },
+        "expected": "切換中英不再顯示中央 HUD；無常駐指示器；聯想列不主動出現。",
+    },
+    "english-bilingual": {
+        "name": "英文雙語",
+        "description": "英文聯想與 next-word 開啟、英文候選跟隨游標、Shift 快按切換。",
+        "keys": {
+            "englishSuggest": True,
+            "englishNextWord": True,
+            "englishPanelMode": "cursor",
+            "englishToggleKey": "shift",
+            "englishStyleLinked": True,
+            "afmInEnglishMode": False,
+        },
+        "expected": "英文模式打前綴有單字補全，空格落詞後有 next-word 候選。",
+    },
+    "debug": {
+        "name": "除錯／開發",
+        "description": "開啟 debug.log 與拆碼提示；建議只在 dev suite 使用。",
+        "recommended_suite": "dev",
+        "keys": {
+            "debugMode": True,
+            "showCodeHint": True,
+            "composingCodeCase": "lower",
+        },
+        "expected": "IM 開始寫 debug.log；送字後顯示拆碼提示。",
+        "notes": ["不建議直接套在 stable；可用 --suite dev。恢復：備份或將 debugMode=false。"],
+    },
+}
 
 
 def group_of(key: str) -> str:
@@ -109,57 +376,194 @@ def group_of(key: str) -> str:
     return "其他"
 
 
-def build_markdown(keys: dict) -> str:
+def type_name(swift_type: str, meta: dict) -> str:
+    if "type" in meta:
+        return meta["type"]
+    t = swift_type.strip()
+    if t in ("Bool",):
+        return "bool"
+    if t in ("Int",):
+        return "int"
+    if t in ("Double", "CGFloat"):
+        return "double"
+    if t in ("[String]",):
+        return "string_array"
+    if t in ("String", "String?"):
+        return "string"
+    if t == "?":
+        return "string"
+    return "string"
+
+
+def constraint_summary(entry: dict) -> str:
+    parts = []
+    if entry.get("allowed"):
+        parts.append("允許：" + "／".join(str(v) for v in entry["allowed"]))
+    if entry.get("min") is not None or entry.get("max") is not None:
+        lo = entry.get("min", "")
+        hi = entry.get("max", "")
+        parts.append(f"範圍：{lo}–{hi}")
+    if entry.get("pattern"):
+        parts.append(f"格式：{entry['pattern']}")
+    if entry.get("format") == "hex_color":
+        parts.append("格式：#RRGGBB" + ("（可空）" if entry.get("optional_empty") else ""))
+    if entry.get("validate") == "json_object":
+        parts.append("格式：JSON 物件或空字串")
+    if entry.get("depends_on"):
+        deps = []
+        for d in entry["depends_on"]:
+            if "equals" in d:
+                deps.append(f"{d['key']}={d['equals']}")
+            elif "in" in d:
+                deps.append(f"{d['key']}∈{{{'／'.join(map(str, d['in']))}}}")
+        parts.append("依賴：" + "、".join(deps))
+    if entry.get("sensitive"):
+        parts.append("敏感")
+    if entry.get("risky"):
+        parts.append("風險鍵")
+    if entry.get("deprecated"):
+        parts.append("已淘汰")
+    if entry.get("internal"):
+        parts.append("內部")
+    if entry.get("variants") and "nano" not in entry["variants"]:
+        parts.append("不含 nano")
+    return "；".join(parts)
+
+
+def build_entries(im_src: str, store_src: str) -> dict:
+    im = extract_im_snapshot(im_src)
+    st = extract_store(store_src)
+    raw = {}
+    for k, v in st.items():
+        raw[k] = v
+    for k, v in im.items():
+        raw[k] = v  # IM 權威優先
+    for k in re.findall(r'forKey:\s*"([^"]+)"', im_src):
+        if k not in raw:
+            raw[k] = {"type": "?", "default": "（見程式碼）", "raw_default": "（見程式碼）"}
+    # optional coordinate keys (Prefs.swift uses constants, not a forKey literal)
+    raw.setdefault("modeIndicatorX", {"type": "Double", "default": "（無預設）", "raw_default": "（無預設）"})
+    raw.setdefault("modeIndicatorY", {"type": "Double", "default": "（無預設）", "raw_default": "（無預設）"})
+
+    minimal_excluded = minimal_excluded_keys(im_src) | minimal_excluded_keys(store_src)
+    entries = {}
+    for key in sorted(raw):
+        info = raw[key]
+        meta = dict(KEY_META.get(key, {}))
+        typ = type_name(info["type"], meta)
+        default = typed_default(info["raw_default"], info["type"], meta)
+        entry = {
+            "type": typ,
+            "default": default,
+            "group": group_of(key),
+            "description": meta.pop("description", PLUMBING.get(key, "")),
+            "variants": meta.pop("variants", ["stable", "dev"] if key in minimal_excluded else ["stable", "dev", "nano"]),
+            "sensitive": bool(meta.pop("sensitive", False)),
+            "risky": bool(meta.pop("risky", False)),
+            "writable": bool(meta.pop("writable", True)),
+            "internal": bool(meta.pop("internal", False)),
+            "deprecated": bool(meta.pop("deprecated", False)),
+        }
+        entry.update(meta)
+        if key in ("syncFolder", "currentContext") and typ == "string" and raw[key]["raw_default"] == "（無預設）":
+            entry["optional"] = True
+        entries[key] = entry
+    return entries
+
+
+def build_markdown(entries: dict) -> str:
     lines = [
         "# Yabomish 設定參考（自動生成）",
         "",
         "> **勿手改本檔** — 由 `tools/gen_prefs_table.py` 從 `YabomishIM/Sources/Prefs.swift`",
         "> 與 `YabomishPrefs/Sources/PrefsStore.swift` 的 `forKey:` 字面值生成（鍵名／預設值以",
         "> IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`",
+        "> 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。",
         "",
-        f"共 {len(keys)} 個鍵。**改完設定要讓 IM 收到廣播才即時生效**（見 SKILL.md）：",
+        f"共 {len(entries)} 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；",
         "`defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發",
         "`com.yabomish.prefsChanged` 分散式通知。",
         "",
+        "動態鍵：`domain_*`（專業詞庫開關，bool）不在固定清單；由設定程式或 ContextProfile 管理。",
+        "",
     ]
     groups = {}
-    for k, v in keys.items():
-        groups.setdefault(group_of(k), []).append((k, v))
+    for k, v in entries.items():
+        groups.setdefault(v["group"], []).append((k, v))
     for g in sorted(groups, key=lambda x: (x == "其他", x)):
-        lines += [f"## {g}", "", "| 鍵 | 型別 | 預設 | 備註 |", "|---|---|---|---|"]
+        lines += [f"## {g}", "", "| 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |", "|---|---|---|---|---|"]
         for k, v in sorted(groups[g]):
-            lines.append(f"| `{k}` | {v['type']} | `{v['default']}` | {PLUMBING.get(k, '')} |")
+            default = "" if v["default"] is None else f"`{json.dumps(v['default'], ensure_ascii=False)}`"
+            if v.get("optional") and v["default"] is None:
+                default = "（未設定）"
+            lines.append(
+                f"| `{k}` | {v['type']} | {default or '`null`'} | {constraint_summary(v)} | {v['description']} |"
+            )
         lines.append("")
     return "\n".join(lines) + "\n"
 
 
-def main() -> int:
-    im_src = PREFS.read_text(encoding="utf-8")
-    im = extract_im_snapshot(im_src)
-    st = extract_store(STORE.read_text(encoding="utf-8"))
-    keys = {}
-    for k, v in st.items():
-        keys[k] = v
-    for k, v in im.items():
-        keys[k] = v  # IM 權威優先
-    # Fallback: keys read/written directly in the IM (not via loadSnapshot,
-    # e.g. pendingInputMode / deprecated bigramSuggest) — keep them visible
-    # so the table never silently drops a real key.
-    for k in re.findall(r'forKey:\s*"([^"]+)"', im_src):
-        if k not in keys:
-            keys[k] = {"type": "?", "default": "（見程式碼）"}
-    md = build_markdown(keys)
+def build_schema(entries: dict) -> dict:
+    # profile sanity: keys must exist, be writable and never sensitive/risky
+    for name, profile in PROFILES.items():
+        for key, value in profile["keys"].items():
+            entry = entries.get(key)
+            if entry is None:
+                raise SystemExit(f"profile {name}: unknown key {key}")
+            if not entry.get("writable") or entry.get("internal") or entry.get("deprecated"):
+                raise SystemExit(f"profile {name}: key {key} is not writable")
+            if entry.get("sensitive") or entry.get("risky"):
+                raise SystemExit(f"profile {name}: key {key} is sensitive/risky")
+    return {
+        "version": SCHEMA_VERSION,
+        "generated_by": "tools/gen_prefs_table.py",
+        "broadcast": BROADCAST,
+        "suites": SUITES,
+        "dynamic_prefixes": {
+            "domain_": "專業詞庫開關（bool，動態鍵；非固定鍵清單）",
+        },
+        "dynamic_keys": [
+            "appModeMemory",
+            "downloadedCorpusVariant",
+            "globalEnglishMode",
+        ],
+        "keys": entries,
+        "profiles": PROFILES,
+    }
 
-    if "--check" in sys.argv:
+
+def main() -> int:
+    args = sys.argv[1:]
+    if any(a in ("-h", "--help") for a in args):
+        print(__doc__)
+        return 0
+    unknown = [a for a in args if a != "--check"]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)} (use --check)", file=sys.stderr)
+        return 2
+    check = "--check" in args
+    im_src = PREFS.read_text(encoding="utf-8")
+    store_src = STORE.read_text(encoding="utf-8")
+    entries = build_entries(im_src, store_src)
+    md = build_markdown(entries)
+    schema_text = json.dumps(build_schema(entries), ensure_ascii=False, indent=2, sort_keys=False) + "\n"
+
+    if check:
+        stale = []
         if not OUT.exists() or OUT.read_text(encoding="utf-8") != md:
-            print(f"FAIL: {OUT} 已過期—重跑 python3 tools/gen_prefs_table.py", file=sys.stderr)
+            stale.append(str(OUT))
+        if not SCHEMA_OUT.exists() or SCHEMA_OUT.read_text(encoding="utf-8") != schema_text:
+            stale.append(str(SCHEMA_OUT))
+        if stale:
+            print(f"FAIL: 已過期—重跑 python3 tools/gen_prefs_table.py（{', '.join(stale)}）", file=sys.stderr)
             return 1
-        print(f"OK: {OUT} 與原始碼同步（{len(keys)} 鍵）")
+        print(f"OK: {OUT} 與 {SCHEMA_OUT} 與原始碼同步（{len(entries)} 鍵）")
         return 0
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(md, encoding="utf-8")
-    print(f"寫入 {OUT}（{len(keys)} 鍵）")
+    SCHEMA_OUT.write_text(schema_text, encoding="utf-8")
+    print(f"寫入 {OUT} 與 {SCHEMA_OUT}（{len(entries)} 鍵）")
     return 0
 
 

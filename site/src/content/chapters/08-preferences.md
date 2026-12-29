@@ -10,7 +10,7 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 - **單一來源**：設定程式直接讀寫與輸入法共用的 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立），不另存副本。三種 variant 的 suite 不同，調錯版本會看起來「沒生效」。
 - **即時套用**：設定程式每個 setter 寫入後呼叫 `postChange()`，透過 `DistributedNotificationCenter` 廣播 `com.yabomish.prefsChanged`；IM 收到立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令。匯入字表／快捷碼則廣播 `com.yabomish.reloadTables`。
 - **反向同步**：IM 端 `,,SG`、`,,FM`、語境等修改也會廣播 `com.yabomish.prefsChanged`，開著的設定視窗收到後重讀並重繪。
-- **手動改 defaults**：直接 `defaults write` 不會發通知；需重啟 IM 或自行補發 `com.yabomish.prefsChanged`。
+- **手動改設定**：優先用 repo 的 `python3 tools/yabomishctl.py`（schema／get／set／apply／profile／backup／restore，驗證＋自動廣播＋rollback）；直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」是執行期 HUD 總開關，關閉後不影響指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果。
 
 ---

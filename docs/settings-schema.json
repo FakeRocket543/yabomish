@@ -1,0 +1,1778 @@
+{
+  "version": 1,
+  "generated_by": "tools/gen_prefs_table.py",
+  "broadcast": "com.yabomish.prefsChanged",
+  "suites": {
+    "stable": {
+      "domain": "com.yabomishim.inputmethod.YabomishIM",
+      "data_dir": "~/Library/Application Support/Yabomish"
+    },
+    "dev": {
+      "domain": "com.yabomishim.inputmethod.YabomishIMDev",
+      "data_dir": "~/Library/Application Support/YabomishDev"
+    },
+    "nano": {
+      "domain": "com.yabomishim.inputmethod.YabomishIMNano",
+      "data_dir": "~/Library/Application Support/YabomishNano"
+    }
+  },
+  "dynamic_prefixes": {
+    "domain_": "專業詞庫開關（bool，動態鍵；非固定鍵清單）"
+  },
+  "dynamic_keys": [
+    "appModeMemory",
+    "downloadedCorpusVariant",
+    "globalEnglishMode"
+  ],
+  "keys": {
+    "afmCandidateCount": {
+      "type": "int",
+      "default": 2,
+      "group": "其他",
+      "description": "AFM 候選數（1–3）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 1,
+      "max": 3,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        },
+        {
+          "key": "afmSuggest",
+          "equals": true
+        }
+      ]
+    },
+    "afmDisplayTimeout": {
+      "type": "double",
+      "default": 6.0,
+      "group": "其他",
+      "description": "AFM 建議顯示秒數（0=不清除）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 30.0,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        },
+        {
+          "key": "afmSuggest",
+          "equals": true
+        }
+      ]
+    },
+    "afmInEnglishMode": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "英數模式 AFM 續寫 opt-in",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        },
+        {
+          "key": "afmSuggest",
+          "equals": true
+        }
+      ]
+    },
+    "afmNextSentence": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "AFM 下一句建議模式",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        },
+        {
+          "key": "afmSuggest",
+          "equals": true
+        }
+      ]
+    },
+    "afmPauseSeconds": {
+      "type": "double",
+      "default": 1.2,
+      "group": "其他",
+      "description": "AFM 停頓觸發秒數（0.6–2.0）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.6,
+      "max": 2.0,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        },
+        {
+          "key": "afmSuggest",
+          "equals": true
+        }
+      ]
+    },
+    "afmSuggest": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "Apple Foundation Models 停頓補全（macOS 26+）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "aiAPIKey": {
+      "type": "string",
+      "default": "",
+      "group": "AI",
+      "description": "AI API key（敏感；由設定程式管理 Keychain；CLI 只讀遮蔽、不寫入、不匯出、不進模版）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": true,
+      "risky": false,
+      "writable": false,
+      "internal": false,
+      "deprecated": false
+    },
+    "aiAPIMode": {
+      "type": "string",
+      "default": "chat_completions",
+      "group": "AI",
+      "description": "API 請求格式（目前僅 chat_completions）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "chat_completions"
+      ]
+    },
+    "aiBaseURL": {
+      "type": "string",
+      "default": "http://127.0.0.1:11434/v1",
+      "group": "AI",
+      "description": "HTTP API base URL（需 http:// 或 https://；aiMode=http 時使用）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": true,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "pattern": "^https?://"
+    },
+    "aiCommand": {
+      "type": "string",
+      "default": "/usr/bin/fm respond {prompt}",
+      "group": "AI",
+      "description": "本機指令樣板（argv 以空白切；{prompt}/{clip} 佔位符；CLI 只寫設定不執行）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": true,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "aiExtra": {
+      "type": "string",
+      "default": "",
+      "group": "AI",
+      "description": "進階 JSON body 參數（空字串或 JSON 物件字串）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "validate": "json_object"
+    },
+    "aiMode": {
+      "type": "string",
+      "default": "cli",
+      "group": "AI",
+      "description": "AI 後端：cli=本機指令／http=API 端點",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "cli",
+        "http"
+      ]
+    },
+    "aiModel": {
+      "type": "string",
+      "default": "",
+      "group": "AI",
+      "description": "API 模型名稱（aiMode=http 時使用）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "aiSetupDone": {
+      "type": "bool",
+      "default": false,
+      "group": "AI",
+      "description": "AI 精靈是否完成過（設定程式本地）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "allowSecureInput": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "密碼／安全欄位放行（安全期間 debug 與學習靜音）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": true,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "appearanceMode": {
+      "type": "string",
+      "default": "auto",
+      "group": "其他",
+      "description": "介面外觀",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "auto",
+        "light",
+        "dark"
+      ]
+    },
+    "arrowNavigateSuggest": {
+      "type": "bool",
+      "default": true,
+      "group": "聯想",
+      "description": "聯想態方向鍵瀏覽候選（關閉＝穿透給 app）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "autoCommit": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "bigramSuggest": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "已遷移（舊版聯想總開關）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": false,
+      "internal": false,
+      "deprecated": true
+    },
+    "charSuggest": {
+      "type": "bool",
+      "default": true,
+      "group": "聯想",
+      "description": "字級聯想",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "composingCodeCase": {
+      "type": "string",
+      "default": "lower",
+      "group": "候選窗",
+      "description": "中文組字字碼顯示大小寫（lower=abc／upper=ABC；僅顯示，不影響查表）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "lower",
+        "upper"
+      ]
+    },
+    "corpusVariant": {
+      "type": "string",
+      "default": "lite",
+      "group": "其他",
+      "description": "語料下載等級（none=不下載，已裝語料照用）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "lite",
+        "full",
+        "none"
+      ]
+    },
+    "currentContext": {
+      "type": "string",
+      "default": null,
+      "group": "其他",
+      "description": "目前語境碼（兩個小寫字母或空）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": true,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "optional": true,
+      "pattern": "^([a-z]{2})?$"
+    },
+    "cursorHorizontal": {
+      "type": "bool",
+      "default": false,
+      "group": "候選窗",
+      "description": "游標模式候選橫向排列",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "cursor"
+        }
+      ]
+    },
+    "debugMode": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "寫 debug.log",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "domainOrder": {
+      "type": "string_array",
+      "default": [],
+      "group": "詞庫",
+      "description": "專業詞庫排序（字串陣列）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "emojiFirst": {
+      "type": "bool",
+      "default": true,
+      "group": "聯想",
+      "description": "Emoji 聯想優先",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "emojiSuggest": {
+      "type": "bool",
+      "default": true,
+      "group": "其他",
+      "description": "Emoji 聯想",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "engFontName": {
+      "type": "string",
+      "default": "",
+      "group": "英文",
+      "description": "英文候選字體（空＝沿用中文）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "optional_empty": true,
+      "depends_on": [
+        {
+          "key": "englishStyleLinked",
+          "equals": false
+        }
+      ]
+    },
+    "engPanelAlpha": {
+      "type": "double",
+      "default": 0.0,
+      "group": "英文",
+      "description": "英文固定窗透明度（0=沿用 fixedAlpha；0.3–1.0 覆寫）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 1.0,
+      "depends_on": [
+        {
+          "key": "englishStyleLinked",
+          "equals": false
+        }
+      ]
+    },
+    "engTextColor": {
+      "type": "string",
+      "default": "",
+      "group": "英文",
+      "description": "英文候選字色（空＝沿用中文；#RRGGBB）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "optional_empty": true,
+      "format": "hex_color",
+      "depends_on": [
+        {
+          "key": "englishStyleLinked",
+          "equals": false
+        }
+      ]
+    },
+    "englishNextWord": {
+      "type": "bool",
+      "default": true,
+      "group": "英文",
+      "description": "英文 next-word 預測",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "englishSuggest",
+          "equals": true
+        }
+      ]
+    },
+    "englishPanelMode": {
+      "type": "string",
+      "default": "cursor",
+      "group": "英文",
+      "description": "英文候選窗定位",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "cursor",
+        "fixed",
+        "inherit"
+      ]
+    },
+    "englishStyleLinked": {
+      "type": "bool",
+      "default": true,
+      "group": "英文",
+      "description": "英文候選樣式跟隨中文（true）；false 時 eng* 三鍵生效",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "englishSuggest": {
+      "type": "bool",
+      "default": true,
+      "group": "英文",
+      "description": "英文字典補全聯想",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "englishToggleKey": {
+      "type": "string",
+      "default": "shift",
+      "group": "英文",
+      "description": "中英切換鍵",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "shift",
+        "capslock",
+        "both",
+        "none"
+      ]
+    },
+    "fixedAlignment": {
+      "type": "string",
+      "default": "center",
+      "group": "候選窗",
+      "description": "固定窗水平對齊",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "left",
+        "center",
+        "right"
+      ],
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "fixed"
+        }
+      ]
+    },
+    "fixedAlpha": {
+      "type": "double",
+      "default": 0.85,
+      "group": "候選窗",
+      "description": "固定窗透明度",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.3,
+      "max": 1.0,
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "fixed"
+        }
+      ]
+    },
+    "fixedAvoidance": {
+      "type": "string",
+      "default": "raise",
+      "group": "候選窗",
+      "description": "固定窗碰撞迴避",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "off",
+        "raise",
+        "followCursor"
+      ],
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "fixed"
+        }
+      ]
+    },
+    "fixedAvoidanceGap": {
+      "type": "double",
+      "default": 8.0,
+      "group": "候選窗",
+      "description": "自動抬升間隙（px）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 40.0,
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "fixed"
+        },
+        {
+          "key": "fixedAvoidance",
+          "equals": "raise"
+        }
+      ]
+    },
+    "fixedFontSize": {
+      "type": "double",
+      "default": 18.0,
+      "group": "候選窗",
+      "description": "固定窗字級",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 10.0,
+      "max": 30.0,
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "fixed"
+        }
+      ]
+    },
+    "fixedYOffset": {
+      "type": "double",
+      "default": 8.0,
+      "group": "候選窗",
+      "description": "固定窗 Y 位移（pt）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 64.0,
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "fixed"
+        }
+      ]
+    },
+    "fontSize": {
+      "type": "double",
+      "default": 16.0,
+      "group": "字級",
+      "description": "游標模式候選字級",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 10.0,
+      "max": 30.0,
+      "depends_on": [
+        {
+          "key": "panelPosition",
+          "equals": "cursor"
+        }
+      ]
+    },
+    "fuzzyMatch": {
+      "type": "bool",
+      "default": true,
+      "group": "聯想",
+      "description": "模糊比對",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "hasSeenWelcome": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "精靈是否已看過（設定程式本地）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "highContrast": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "高對比模式",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "homophoneAutoExit": {
+      "type": "bool",
+      "default": false,
+      "group": "同音字",
+      "description": "同音字選字後自動退出",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "homophoneMultiReading": {
+      "type": "bool",
+      "default": false,
+      "group": "同音字",
+      "description": "同音字多音字讀音",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "inputModePolicy": {
+      "type": "string",
+      "default": "remember",
+      "group": "模式",
+      "description": "輸入模式策略",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "remember",
+        "resetChinese",
+        "resetEnglish",
+        "global"
+      ]
+    },
+    "modeIndicatorBgOpacity": {
+      "type": "double",
+      "default": 0.85,
+      "group": "提示",
+      "description": "右下狀態窗背景透明度（只套底色）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.3,
+      "max": 1.0,
+      "depends_on": [
+        {
+          "key": "modeIndicatorStyle",
+          "in": [
+            "floating",
+            "both"
+          ]
+        }
+      ]
+    },
+    "modeIndicatorFontSize": {
+      "type": "double",
+      "default": 13.0,
+      "group": "提示",
+      "description": "右下狀態窗字級（pt）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 10.0,
+      "max": 24.0,
+      "depends_on": [
+        {
+          "key": "modeIndicatorStyle",
+          "in": [
+            "floating",
+            "both"
+          ]
+        }
+      ]
+    },
+    "modeIndicatorStyle": {
+      "type": "string",
+      "default": "off",
+      "group": "提示",
+      "description": "常駐模式指示器（off 預設；選單列與右下狀態窗可複選）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "off",
+        "menubar",
+        "floating",
+        "both"
+      ]
+    },
+    "modeIndicatorX": {
+      "type": "double",
+      "default": null,
+      "group": "提示",
+      "description": "右下狀態窗 X 座標（unset=預設位置）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "optional": true,
+      "min": 0.0,
+      "max": 20000.0,
+      "depends_on": [
+        {
+          "key": "modeIndicatorStyle",
+          "in": [
+            "floating",
+            "both"
+          ]
+        }
+      ]
+    },
+    "modeIndicatorY": {
+      "type": "double",
+      "default": null,
+      "group": "提示",
+      "description": "右下狀態窗 Y 座標（unset=預設位置）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "optional": true,
+      "min": 0.0,
+      "max": 20000.0,
+      "depends_on": [
+        {
+          "key": "modeIndicatorStyle",
+          "in": [
+            "floating",
+            "both"
+          ]
+        }
+      ]
+    },
+    "outputSimplified": {
+      "type": "bool",
+      "default": false,
+      "group": "繁簡",
+      "description": "繁體送出前轉簡體",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "panelPosition": {
+      "type": "string",
+      "default": "cursor",
+      "group": "候選窗",
+      "description": "候選窗位置：cursor=跟隨游標／fixed=固定底部",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "cursor",
+        "fixed"
+      ]
+    },
+    "pendingInputMode": {
+      "type": "string",
+      "default": null,
+      "group": "其他",
+      "description": "內部：跨進程 pending 模式，讀後即移除",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": false,
+      "internal": true,
+      "deprecated": false
+    },
+    "prefsSuite": {
+      "type": "string",
+      "default": "",
+      "group": "其他",
+      "description": "內部：dev/nano 啟動參數指定 suite",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": false,
+      "internal": true,
+      "deprecated": false
+    },
+    "punctuationPairing": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "標點配對",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "regionVariant": {
+      "type": "string",
+      "default": "tw",
+      "group": "繁簡",
+      "description": "地區用詞（tw 臺灣／cn 中式）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "tw",
+        "cn"
+      ]
+    },
+    "shiftDigitOutput": {
+      "type": "string",
+      "default": "symbol",
+      "group": "其他",
+      "description": "Shift+數字輸出符號或數字",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "symbol",
+        "digit"
+      ]
+    },
+    "showActivateToast": {
+      "type": "bool",
+      "default": true,
+      "group": "提示",
+      "description": "模式提示統一總開關（HUD；指令回饋與錯誤不受影響）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "showCodeHint": {
+      "type": "bool",
+      "default": false,
+      "group": "提示",
+      "description": "",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "spaceThumbHint": {
+      "type": "bool",
+      "default": false,
+      "group": "Space 拇指提示",
+      "description": "",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "spaceThumbHintLeftColor": {
+      "type": "string",
+      "default": "#FF9500",
+      "group": "Space 拇指提示",
+      "description": "左手拇指提示色（#RRGGBB）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "format": "hex_color"
+    },
+    "spaceThumbHintMode": {
+      "type": "string",
+      "default": "cursor",
+      "group": "Space 拇指提示",
+      "description": "拇指提示顯示時機",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "cursor",
+        "always"
+      ]
+    },
+    "spaceThumbHintOpacity": {
+      "type": "double",
+      "default": 0.35,
+      "group": "Space 拇指提示",
+      "description": "拇指提示透明度",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.1,
+      "max": 1.0
+    },
+    "spaceThumbHintRightColor": {
+      "type": "string",
+      "default": "#32ADE6",
+      "group": "Space 拇指提示",
+      "description": "右手拇指提示色（#RRGGBB）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "format": "hex_color"
+    },
+    "spaceThumbHintSize": {
+      "type": "double",
+      "default": 8.0,
+      "group": "Space 拇指提示",
+      "description": "拇指提示大小（pt）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 4.0,
+      "max": 16.0
+    },
+    "suggestEnabled": {
+      "type": "bool",
+      "default": true,
+      "group": "聯想",
+      "description": "聯想輸入總開關",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "suggestLayerOrder": {
+      "type": "string_array",
+      "default": [],
+      "group": "聯想",
+      "description": "聯想層完整順序（字串陣列；空＝依策略推導）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "suggestPreselect": {
+      "type": "bool",
+      "default": false,
+      "group": "聯想",
+      "description": "聯想列預先反選第一個候選",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "suggestStrategy": {
+      "type": "string",
+      "default": "general",
+      "group": "聯想",
+      "description": "聯想策略：general 一般／domain 專業／char 舊字級策略（SuggestionLayerOrder 舊鍵相容）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "general",
+        "domain",
+        "char"
+      ],
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    },
+    "syncFolder": {
+      "type": "string",
+      "default": null,
+      "group": "其他",
+      "description": "同步資料夾路徑（空＝本機 Application Support）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": true,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "optional": true
+    },
+    "toastFontSize": {
+      "type": "double",
+      "default": 36.0,
+      "group": "提示",
+      "description": "模式提示字級（pt）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 20.0,
+      "max": 72.0
+    },
+    "toastFontStyle": {
+      "type": "string",
+      "default": "system",
+      "group": "提示",
+      "description": "候選／提示字型",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "system",
+        "rounded",
+        "serif",
+        "heiti",
+        "kaiti"
+      ]
+    },
+    "toastOpacity": {
+      "type": "double",
+      "default": 1.0,
+      "group": "提示",
+      "description": "模式提示透明度",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.3,
+      "max": 1.0
+    },
+    "toastStroke": {
+      "type": "bool",
+      "default": false,
+      "group": "提示",
+      "description": "",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "toastStrokeColor": {
+      "type": "string",
+      "default": "#000000",
+      "group": "提示",
+      "description": "描邊色（#RRGGBB）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "format": "hex_color",
+      "depends_on": [
+        {
+          "key": "toastStroke",
+          "equals": true
+        }
+      ]
+    },
+    "toastStrokeWidth": {
+      "type": "double",
+      "default": 1.0,
+      "group": "提示",
+      "description": "描邊粗細（px）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.5,
+      "max": 4.0,
+      "depends_on": [
+        {
+          "key": "toastStroke",
+          "equals": true
+        }
+      ]
+    },
+    "toastTextColor": {
+      "type": "string",
+      "default": "#FFFFFF",
+      "group": "提示",
+      "description": "候選／提示文字色（#RRGGBB）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "format": "hex_color"
+    },
+    "visualEffects": {
+      "type": "string",
+      "default": "full",
+      "group": "其他",
+      "description": "Liquid Glass 效果等級",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "full",
+        "none"
+      ]
+    },
+    "wordCorpus": {
+      "type": "string",
+      "default": "wiki",
+      "group": "聯想",
+      "description": "中文詞級聯想語料",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        "wiki",
+        "news",
+        "moedict"
+      ],
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
+    }
+  },
+  "profiles": {
+    "writing": {
+      "name": "文書／編輯",
+      "description": "方向鍵不搶游標、關閉 AFM 干擾；適合長文與一般編輯。",
+      "keys": {
+        "arrowNavigateSuggest": false,
+        "suggestPreselect": false,
+        "afmSuggest": false
+      },
+      "expected": "方向鍵回到 app；停頓時不彈 AFM 建議；聯想列不預先反白。"
+    },
+    "speed-typing": {
+      "name": "極速打字",
+      "description": "游標模式、橫向候選、聯想預先反白，保留字級聯想並關閉 AFM。",
+      "keys": {
+        "suggestEnabled": true,
+        "panelPosition": "cursor",
+        "cursorHorizontal": true,
+        "suggestPreselect": true,
+        "charSuggest": true,
+        "afmSuggest": false
+      },
+      "expected": "候選窗跟隨游標橫向顯示；聯想第一個候選反白，數字鍵可直接選。"
+    },
+    "local-ai": {
+      "name": "本機 AI 補句",
+      "description": "開啟 AFM 停頓補全（macOS 26+ Apple Intelligence；需系統已啟用）。",
+      "keys": {
+        "suggestEnabled": true,
+        "afmSuggest": true,
+        "afmCandidateCount": 2,
+        "afmPauseSeconds": 1.2,
+        "afmDisplayTimeout": 6.0,
+        "afmNextSentence": false,
+        "afmInEnglishMode": false
+      },
+      "expected": "停頓約 1.2 秒出現 2 條 AFM 建議，6 秒後自動消失（停在非中文模式時不補英文）。",
+      "notes": [
+        "需 macOS 26 以上與已啟用的 Apple Intelligence；AFM 預設關閉。"
+      ]
+    },
+    "low-distraction": {
+      "name": "低干擾",
+      "description": "關閉模式提示 HUD 與常駐指示器、聯想與拆碼提示，畫面最小化。",
+      "keys": {
+        "showActivateToast": false,
+        "modeIndicatorStyle": "off",
+        "suggestEnabled": false,
+        "afmSuggest": false,
+        "showCodeHint": false,
+        "suggestPreselect": false
+      },
+      "expected": "切換中英不再顯示中央 HUD；無常駐指示器；聯想列不主動出現。"
+    },
+    "english-bilingual": {
+      "name": "英文雙語",
+      "description": "英文聯想與 next-word 開啟、英文候選跟隨游標、Shift 快按切換。",
+      "keys": {
+        "englishSuggest": true,
+        "englishNextWord": true,
+        "englishPanelMode": "cursor",
+        "englishToggleKey": "shift",
+        "englishStyleLinked": true,
+        "afmInEnglishMode": false
+      },
+      "expected": "英文模式打前綴有單字補全，空格落詞後有 next-word 候選。"
+    },
+    "debug": {
+      "name": "除錯／開發",
+      "description": "開啟 debug.log 與拆碼提示；建議只在 dev suite 使用。",
+      "recommended_suite": "dev",
+      "keys": {
+        "debugMode": true,
+        "showCodeHint": true,
+        "composingCodeCase": "lower"
+      },
+      "expected": "IM 開始寫 debug.log；送字後顯示拆碼提示。",
+      "notes": [
+        "不建議直接套在 stable；可用 --suite dev。恢復：備份或將 debugMode=false。"
+      ]
+    }
+  }
+}

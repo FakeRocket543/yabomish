@@ -100,7 +100,13 @@ xstr	⭐
 
 ## 7.3 多台 Mac 共用資料（進階）
 
-設定程式「關於」頁底部有同步資料夾選擇器；如需在多台 Mac 之間共用資料，也可直接以 `defaults write` 設定 `syncFolder` 偏好（指向 iCloud Drive 等同步目錄），同步範圍為：
+設定程式「關於」頁底部有同步資料夾選擇器；如需在多台 Mac 之間共用資料，也可用 CLI 設定 `syncFolder`（指向 iCloud Drive 等同步目錄）：
+
+```bash
+python3 tools/yabomishctl.py set syncFolder <路徑> --allow-risky
+```
+
+`syncFolder` 為風險鍵，需加 `--allow-risky`；CLI 寫入前驗證、失敗 rollback，成功自動廣播 `com.yabomish.prefsChanged`。同步範圍為：
 
 | 項目 | 說明 |
 |------|------|
@@ -108,6 +114,8 @@ xstr	⭐
 | `tables/` 擴充表 | 包含快捷碼在內的所有擴充表檔案 |
 
 > 一般使用者可忽略本節——單機使用不需要任何設定。字表檔案（`liu.cin` / `liu.bin`）不在同步範圍內，每台電腦需各自匯入。
+
+> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM——需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 83 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
 
 ---
 

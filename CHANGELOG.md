@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.7-beta.2] - 2026-12-29
+
+### 新增
+
+- **台灣用語詞彙轉換（`,,VA`／`,,VS`，issue #58）**：`,,VA` 簡→繁在 ICU `Hans-Hant` 後套用 vendored OpenCC `TWPhrases`／`TWVariants` 詞表（`軟件`→`軟體`、`鼠標`→`滑鼠`、`網絡`→`網路`、`內存`→`記憶體`、`出租車`→`計程車`），最長匹配；`的士` 只在句尾／標點／ASCII 或常見計程車搭配字（司機／站／費…）時轉換，避免 `的士兵`／`他的士氣`／`他的士官`／`著名的士林夜市` 被誤切；輸出 `計程車兵` 還原為 `的士兵`（`計程車兵分兩路`／`兵力` 等合法序列不修復）。`,,VS` 先修復 `計程車兵`→`的士兵`，再以 `TWPhrasesRev` 還原台灣→大陸用語（`軟體`→`软件`、`計程車`→`出租车`）後 ICU 簡化；`,,VT` 維持純字形不變。詞表 `YabomishIM/Resources/tw_terms.json`（44 KB，`tools/build_tw_terms.py` 由 pinned OpenCC commit `85cd9bb7` + SHA-256 驗證產生，ICU canonical key 對齊；零第三方 runtime 依賴，Apache-2.0 全文 `docs/licenses/OpenCC-Apache-2.0.txt`）
+- **本機 agent 設定 schema／CLI 與情境模版（issue #52）**：`tools/gen_prefs_table.py` 同步產生 `docs/settings-schema.json`（83 鍵：型別、預設、allowed／min-max／pattern／depends_on、variants、sensitive／risky、動態鍵清單、6 組 profiles）與含約束欄的 `docs/settings-reference.md`；新增 `tools/yabomishctl.py`（schema／get／validate／set／apply／profile／backup／restore，`--dry-run`、`--json`、`--suite stable|dev|nano`）。寫入前全鍵驗證（含 suite variants）、整 domain `defaults import` + 精確刪鍵、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`（JXA `$(), $()` 實測送達）；`aiAPIKey` 唯讀（Keychain/GUI 管理；get 遮蔽、backup 不匯出、不進模版），風險鍵需 `--allow-risky`；backup/restore 含動態鍵（`domain_*`、`appModeMemory`、`globalEnglishMode`、`downloadedCorpusVariant`）、備份 suite/domain 不符需 `--force-suite`、備份檔原子替換並強制 0600；`set suggestStrategy` 同步清除失效的 `suggestLayerOrder`；6 組 profile（writing、speed-typing、local-ai、low-distraction、english-bilingual、debug）。`skills/yabomish-settings/SKILL.md` 改以 CLI 為操作路徑並補載入／備份注意事項；測試 `tools/test_yabomishctl.py`（22 項）＋`tools/test_skill_workflow.py`（6 項），已接入 `./yabomish.sh test`
+- **#56 AFM 續寫語言判定 POC（評估結論：wontfix）**：新增 `AFMLanguage.targetEnglishPOC` 純函式與 105 筆 table-driven 測試（不改 runtime heuristic）；36 筆實測語境 POC 與現行 heuristic 36/36 一致（0 改善、0 惡化），混排／短英文／晶晶體 NL 誤判明顯，僅保留 POC 與報告 `docs/audits/20261229-afm-language-poc.md` 作為基準
+- **文件與驗證對齊**：README／`docs/usage.md`／App 說明／site 第 4、7、8、10 章補 CLI、schema、83 鍵與廣播注意事項；`.gitignore` 允許追蹤 `docs/settings-schema.json` 與 `docs/licenses/`；schema 漂移測試（`--check`、allowed／bounds 對原始碼）納入 `./yabomish.sh test`
+
 ## [0.5.7-beta.1] - 2026-12-29
 
 ### 修正

@@ -790,7 +790,7 @@ final class InputEngine {
             let result: String
             switch cmd {
             case "vt":  result = ClipboardProcessor.toTraditional(text)
-            case "vs":  result = ClipboardProcessor.toSimplified(text)
+            case "vs":  result = ClipboardProcessor.toSimplifiedWithTaiwanTerms(text)
             case "va":
                 let auto = ClipboardProcessor.autoConvert(text)
                 result = auto.text

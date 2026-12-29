@@ -160,9 +160,9 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 | 命令 | 功能 |
 |------|------|
 | `,,V` | 貼上純文字（去除所有格式） |
-| `,,VT` | 貼上並簡→繁轉換 |
-| `,,VS` | 貼上並繁→簡轉換 |
-| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體，繁體／英語／日語／混排／低信心原樣（toast 顯示「簡體 → 繁體」或「未轉換」） |
+| `,,VT` | 貼上並簡→繁轉換（純字形，不套用台灣用語詞彙） |
+| `,,VS` | 貼上並繁→簡轉換（含台灣→大陸用語還原，例：`軟體`→`软件`、`計程車兵`→`的士兵`） |
+| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（ICU 字形＋台灣用語詞彙，例：`软件`→`軟體`、`出租车`→`計程車`；`的士兵` 不誤轉為 `計程車兵`），繁體／英語／日語／混排／低信心原樣（toast 顯示「簡體 → 繁體」或「未轉換」） |
 
 透過替換剪貼簿內容後模擬 Cmd+V 實現，換行正確保留，適用於所有 app。
 
@@ -232,7 +232,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **單一來源**：設定程式直接讀寫與輸入法共用的 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立），不另存設定副本。三種 variant 的 suite 不同，調錯版本會看起來「沒生效」。
 - **即時套用**：設定程式每個 setter 寫入後呼叫 `postChange()`，透過 `DistributedNotificationCenter` 廣播 `com.yabomish.prefsChanged`；IM 收到立刻重讀偏好快照（`refreshSnapshot()`），AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令。匯入字表／快捷碼則廣播 `com.yabomish.reloadTables`。
 - **反向同步**：IM 端 `,,SG`、`,,FM`、語境等修改也會廣播 `com.yabomish.prefsChanged`，開著的設定視窗收到後重讀並重繪。
-- **手動改 defaults**：直接 `defaults write` 不會發通知；需重啟 IM，或自行補發 `com.yabomish.prefsChanged`（`docs/settings-reference.md` 與 `skills/yabomish-settings` 有指令）。
+- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 83 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」不是灰階依賴，而是執行期 HUD 總開關（見〈模式提示〉）。候選窗「組字顯示」只影響中文組字顯示，不影響查表或英文大小寫。
 
 ### 輸入
@@ -395,7 +395,7 @@ Layer 3: 詞庫（12 一般 + 28 專業）+ 兩岸標記 + 晶晶體
 └── debug.log         # Debug 日誌（開啟時）
 ```
 
-（`freq.json` 字頻快照只在 syncFolder 同步目錄讀寫——見上同步節，不在上述 Application Support 樹內。）
+（`freq.json` 字頻快照只在 syncFolder 同步目錄讀寫——以設定程式「關於」頁或 `python3 tools/yabomishctl.py set syncFolder <路徑> --allow-risky` 設定，不在上述 Application Support 樹內。）
 
 ## YabomishDev 實驗變體
 

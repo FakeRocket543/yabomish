@@ -37,6 +37,51 @@ enum ClipboardProcessor {
         text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text
     }
 
+    // MARK: - 台灣用語詞彙轉換（#58）
+
+    /// 修復詞彙轉換的已知誤轉：`計程車兵`（由 `的士`→`計程車` 誤切「的士兵」而來）
+    /// 還原為 `的士兵`；但 `計程車兵分兩路`／`兵力`／`兵團` 等「計程車＋兵…」
+    /// 合法序列不修復。
+    static func repairMisconvertedTerms(_ text: String) -> String {
+        let target = Array("計程車兵")
+        let blockedFollowers: Set<Character> = [
+            "分", "力", "團", "器", "役", "源", "變", "卒", "種", "營", "站", "法", "家", "書", "工", "不",
+        ]
+        let chars = Array(text)
+        var out = String()
+        out.reserveCapacity(text.count)
+        var i = 0
+        while i < chars.count {
+            if i + target.count <= chars.count,
+               Array(chars[i..<(i + target.count)]) == target {
+                let following = i + target.count < chars.count ? chars[i + target.count] : nil
+                if let following, blockedFollowers.contains(following) {
+                    out.append(chars[i])
+                    i += 1
+                    continue
+                }
+                out.append("的士兵")
+                i += target.count
+                continue
+            }
+            out.append(chars[i])
+            i += 1
+        }
+        return out
+    }
+
+    /// `,,VA` 用：簡→繁（ICU 字形）＋台灣用語詞彙轉換；`的士兵` 不誤轉，既有的
+    /// `計程車兵` 還原為 `的士兵`。
+    static func toTraditionalWithTaiwanTerms(_ text: String) -> String {
+        repairMisconvertedTerms(TaiwanTerms.shared.forwardConvert(toTraditional(text)))
+    }
+
+    /// `,,VS` 用：先修復 `計程車兵`→`的士兵`，再做台灣用語→大陸用語詞彙還原，
+    /// 最後 ICU 繁→簡。`的士兵` 不變。
+    static func toSimplifiedWithTaiwanTerms(_ text: String) -> String {
+        toSimplified(TaiwanTerms.shared.reverseConvert(repairMisconvertedTerms(text)))
+    }
+
     // MARK: - ,,VA 自動簡繁判斷
 
     /// `,,VA` 的判定結果。
@@ -83,6 +128,6 @@ enum ClipboardProcessor {
             .max() ?? 0
         let action = autoConvertAction(dominant: dominant, confidence: confidence, secondConfidence: second)
         guard action == .simplifiedToTraditional else { return (text, action) }
-        return (toTraditional(text), action)
+        return (toTraditionalWithTaiwanTerms(text), action)
     }
 }

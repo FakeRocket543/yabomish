@@ -25,3 +25,9 @@ swiftc \
 
 echo "Running tests..."
 "$TEST_BIN"
+
+echo "Running settings CLI tests..."
+python3 ../tools/test_yabomishctl.py
+
+echo "Running skill workflow tests..."
+python3 ../tools/test_skill_workflow.py
