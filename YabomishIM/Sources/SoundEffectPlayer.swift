@@ -43,24 +43,38 @@ final class SoundEffectPlayer {
     private let resourceDirectory: URL?
     private let secureInputEnabled: () -> Bool
     private let now: () -> TimeInterval
+    private let typewriterEnabled: () -> Bool
+    private let typewriterVolume: () -> Double
+    private let errorEnabled: () -> Bool
+    private let errorVolume: () -> Double
     private var graph: AudioGraph?
     private var preparing = false
     private var errorDebounce = ErrorSoundDebounce()
 
     init(resourceDirectory: URL? = nil,
          secureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
-         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         typewriterEnabled: @escaping () -> Bool = { YabomishPrefs.typewriterSoundEnabled },
+         typewriterVolume: @escaping () -> Double = { YabomishPrefs.typewriterSoundVolume },
+         errorEnabled: @escaping () -> Bool = { YabomishPrefs.errorSoundEnabled },
+         errorVolume: @escaping () -> Double = { YabomishPrefs.errorSoundVolume }) {
         self.resourceDirectory = resourceDirectory
             ?? Bundle.main.resourceURL?.appendingPathComponent("Sounds")
         self.secureInputEnabled = secureInputEnabled
         self.now = now
+        self.typewriterEnabled = typewriterEnabled
+        self.typewriterVolume = typewriterVolume
+        self.errorEnabled = errorEnabled
+        self.errorVolume = errorVolume
     }
+
+    private var anySoundEnabled: Bool { typewriterEnabled() || errorEnabled() }
 
     // MARK: - Preparation
 
     /// 依偏好開關控制引擎：啟用時背景預載、停用時關閉引擎釋放 CPU／電源。
     func refreshEnabledState() {
-        if YabomishPrefs.typewriterSoundEnabled || YabomishPrefs.errorSoundEnabled {
+        if anySoundEnabled {
             prepareIfEnabled()
         } else {
             shutdown()
@@ -71,7 +85,7 @@ final class SoundEffectPlayer {
     /// 這一步可能耗數十毫秒，刻意不放在 keyDown 熱路徑；尚未完成時按鍵不播放。
     func prepareIfEnabled() {
         guard graph == nil, !preparing else { return }
-        guard YabomishPrefs.typewriterSoundEnabled || YabomishPrefs.errorSoundEnabled else { return }
+        guard anySoundEnabled else { return }
         preparing = true
         let directory = resourceDirectory
         let voices = Self.voiceCount
@@ -81,7 +95,7 @@ final class SoundEffectPlayer {
                 guard let self else { return }
                 self.preparing = false
                 guard let built = result.graph else { return }
-                let enabled = YabomishPrefs.typewriterSoundEnabled || YabomishPrefs.errorSoundEnabled
+                let enabled = self.anySoundEnabled
                 if enabled {
                     self.graph = built
                 } else {
@@ -170,11 +184,11 @@ final class SoundEffectPlayer {
     /// 同一個 keyCode 永遠播放同一個 take 與同一固定速度，不做隨機或輪播。
     func playTypewriter(keyCode: UInt16, isRepeat: Bool = false) {
         guard SoundEffectPolicy.shouldPlayTypewriter(
-            enabled: YabomishPrefs.typewriterSoundEnabled,
+            enabled: typewriterEnabled(),
             secureInput: secureInputEnabled(),
             isRepeat: isRepeat
         ), let event = SoundTriggerPolicy.typewriterEvent(forKeyCode: keyCode) else { return }
-        let volume = SoundEffectPolicy.normalizedVolume(YabomishPrefs.typewriterSoundVolume)
+        let volume = SoundEffectPolicy.normalizedVolume(typewriterVolume())
         guard volume > 0 else { return }
 
         switch event {
@@ -192,8 +206,8 @@ final class SoundEffectPlayer {
 
     /// 需要提醒的明確失敗時呼叫；debounce、安全輸入與關閉狀態都在此擋掉。
     func playError() {
-        guard YabomishPrefs.errorSoundEnabled, !secureInputEnabled() else { return }
-        let volume = SoundEffectPolicy.normalizedVolume(YabomishPrefs.errorSoundVolume)
+        guard errorEnabled(), !secureInputEnabled() else { return }
+        let volume = SoundEffectPolicy.normalizedVolume(errorVolume())
         guard volume > 0 else { return }
         guard errorDebounce.shouldPlay(now: now(), enabled: true, secureInput: false) else { return }
         play(asset: SoundEffectEvent.error.primaryAssetName, volume: volume, rate: 1.0)
