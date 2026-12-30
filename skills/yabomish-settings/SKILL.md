@@ -106,8 +106,8 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「快速關閉／開啟 AFM 補句」 | `afmSuggest`（或輸入法中打 `,,FM` + Space） | `false`／`true` |
 | 「切英文的鍵改 caps lock」 | `englishToggleKey` | `capslock` / `both` / `none` |
 | 「中文組字字碼想顯示大寫」 | `composingCodeCase` | `upper` / `lower`（預設；僅顯示，不改查表） |
-| 「`,,TR` 剪貼簿翻譯想翻成別的語言」 | `translationTargetLanguage`（或指令後綴 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次覆寫） | `zh-Hant`（預設）/ `zh-Hans` / `en` / `ja` / `ko` / `fr` / `de` / `es` / `pt-BR` / `vi` / `th` / `id` |
-| 「想自訂 `,,TR<別名>` 翻譯指令」 | `translationCustomCommands` | JSON 物件字串，例如 `{"hk":"zh-Hant"}`；別名限 1–16 個英文字母、最多 64 筆，同名覆蓋內建別名；目標可選常用語言或有效 BCP-47 代碼（`ru`、`en-GB`）；UI 在 設定 → 輸入 → 自定義翻譯指令 |
+| 「`,,TR` 剪貼簿翻譯想翻成別的語言」 | `translationTargetLanguage`（或指令後綴 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次覆寫） | `zh-Hant`（預設）/ `zh-Hans` / `en` / `ja` / `ko` / `fr` / `de` / `es` / `pt-BR` / `vi` / `th` / `id`；UI 在 設定 → 翻譯 → 系統翻譯 |
+| 「想自訂 `,,TR<別名>` 翻譯指令」 | `translationCustomCommands` | JSON 物件字串，例如 `{"hk":"zh-Hant"}`；別名限 1–16 個英文字母、最多 64 筆，同名覆蓋內建別名；目標可選常用語言或有效 BCP-47 代碼（`ru`、`en-GB`）；UI 在 設定 → 翻譯 → 自定義翻譯指令 |
 | 「關掉模式切換／Caps 大小寫提示」 | `showActivateToast` | `false`（統一模式 HUD 閘門；指令回饋／錯誤／拆碼／密碼欄位／首次提示／語料下載／LLM 結果不受影響） |
 | 「一直顯示目前中／英模式（不改系統 menu bar 圖示）」 | `modeIndicatorStyle` | `off`（預設）/ `menubar`（獨立選單列指示器）/ `floating`（右下可拖曳狀態窗）/ `both`（兩者同時顯示）；可複選，只在 Yabomish 是目前 Input Source 時顯示 |
 | 「右下狀態窗想更小／更大或更透明」 | `modeIndicatorFontSize`／`modeIndicatorBgOpacity` | 圖示大小 10–24（預設 13）；背景透明度 0.3–1.0（預設 0.85，只套底色）；右下狀態窗只顯示炸蝦標（彩色＝中文／單色＝英文），不再套用文字字型／字色／描邊 |

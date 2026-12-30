@@ -161,7 +161,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,VT` | 貼上簡→繁（純字形，同樣自動還原） |
 | `,,VS` | 貼上繁→簡（台灣用語→大陸用語，`計程車兵`→`的士兵`；同樣自動還原） |
 | `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原）；剪貼簿只有圖片時改以 Apple Vision OCR 辨識後套用同樣轉換 |
-| `,,TR` | 用 macOS 26+ 系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 輸入 → 系統翻譯 選（預設繁體中文），亦可寫成 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次指定目標；設定 → 輸入 → 自定義翻譯指令 可新增 `,,TR<別名>` 別名（不自動下載語言包、不上傳；上限 1500 字） |
+| `,,TR` | 用 macOS 26+ 系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 翻譯 → 系統翻譯 選（預設繁體中文），亦可寫成 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次指定目標；設定 → 翻譯 → 自定義翻譯指令 可新增 `,,TR<別名>` 別名（不自動下載語言包、不上傳；上限 1500 字） |
 
 ### 聯想輸入
 
@@ -223,6 +223,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 **運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／`,,FM`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 與 `tools/yabomishctl.py` 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
 
 - **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
+- **翻譯** — 系統翻譯目標語言（12 種常用語言；`,,TR` 後綴速查）、自定義 `,,TR<別名>` 指令（別名、常用或自訂 BCP-47 目標、驗證與覆蓋提示）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、啟用時輸入模式四檔（記住各 app／全域共用／一律重置中文／一律重置英文；全域＝全機單一中英模式，最後切換者贏；記住各 app 時 per-app 記憶跨重開機有效）、密碼欄位放行選項
 - **英數** — 英文聯想輸入、英文接續預測（預設開）、英文候選窗位置（跟隨游標／固定位置／同中文設定）、自訂詞管理
 - **聯想** — 聯想輸入（「聯想候選窗停留秒數」0.5–10 秒滑桿＋不清除，預設 6 秒，0＝不清除；只套用一般聯想與英文 next-word）、聯想語料三選（基本款／全量／暫不用）、方向鍵瀏覽聯想候選（預設開）、聯想預先反白（預設關）、語境切換器、用詞習慣、聯想層順序拖拉、詞級語料來源切換；AFM 停頓補全（獨立於聯想輸入，預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.5–10 秒滑桿，預設按鈕 0.6／1.2／2.0）、AFM 建議顯示秒數（0.5–10 秒滑桿＋不清除，預設 6 秒；只影響 AFM）；nano 設定程式無聯想／一般詞庫／專業詞庫／AI 四頁（MINIMAL 分頁排除）
@@ -235,9 +236,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **關於** — 版本與建置編號、回報問題、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名）、同步資料夾、原始碼連結
 - **AI**：一鍵指令（觸發碼、名稱、樣板、AI 來源）、預設 API 連線、已存端點、設定精靈、設定包匯入匯出。設定程式把 API key 存在 macOS 鑰匙圈，不寫入 ai-endpoints.json。觸發碼與空碼規則見 [docs/usage.md](docs/usage.md)
 
-| 輸入 | 聯想 |
-|:---:|:---:|
-| ![輸入](docs/images/prefs-input.webp) | ![聯想](docs/images/prefs-suggest-top.webp) |
+| 輸入 | 翻譯 | 聯想 |
+|:---:|:---:|:---:|
+| ![輸入](docs/images/prefs-input.webp) | ![翻譯](docs/images/prefs-translation.webp) | ![聯想](docs/images/prefs-suggest-top.webp) |
 
 | 一般詞庫 | 專業詞庫（28 本） |
 |:---:|:---:|
@@ -369,9 +370,10 @@ YabomishIM/Sources/
 
 YabomishPrefs/Sources/             # 獨立設定程式（SwiftUI）
 ├── main.swift
-├── ContentView.swift              # 側邊欄 13 頁（MINIMAL 排除聯想/詞庫/專業詞庫/AI）
+├── ContentView.swift              # 側邊欄 14 頁（MINIMAL 排除聯想/詞庫/專業詞庫/AI）
 ├── PrefsStore.swift               # @Observable UserDefaults 包裝
 ├── InputTab.swift                 # 匯入字表、自動送字、輸入功能開關
+├── TranslationTab.swift           # 系統翻譯目標、自定義指令、後綴速查
 ├── SuggestionTab.swift            # 聯想開關、AFM、層序、語境（#if !MINIMAL）
 ├── ShortcutTab.swift              # 空碼快捷碼綁定、匯入匯出
 ├── CandidateTab.swift             # 選字窗位置/字型/英文候選/拇指提示
@@ -464,7 +466,7 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 - **本機設定 CLI**：`python3 tools/yabomishctl.py schema --json`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`——寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`；手動 `defaults write` 仍需補發通知或重啟 IM
 - **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——說明 CLI／schema 用法、三個 variant 的 domain 差異、6 組情境模版與常見排障；repo skill 不會自動被 omp 掃描，需以 `omp --skill=skills/yabomish-settings` 載入（或安裝到 agent skills 目錄）
 
-**一般使用者不需要看這些**——設定程式（13 頁 GUI；nano 9 頁）、啟動精靈、說明頁的情境 FAQ 已覆蓋日常需求。
+**一般使用者不需要看這些**——設定程式（14 頁 GUI；nano 10 頁）、啟動精靈、說明頁的情境 FAQ 已覆蓋日常需求。
 
 ## 授權
 

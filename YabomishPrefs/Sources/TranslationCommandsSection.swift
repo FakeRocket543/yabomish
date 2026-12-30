@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 輸入分頁的「自定義翻譯指令」編輯器。
+/// 翻譯分頁的「自定義翻譯指令」編輯器。
 /// 每列是 `,,TR<別名>` → 目標語言；存成 `translationCustomCommands` JSON 字串，
-/// 由 IM 的 InputEngine 在 `,,TR` 分支解析（使用者別名優先於內建別名）。
+/// 由 IM 的 CommaCommandDispatcher 在 `,,TR` 分支解析（使用者別名優先於內建別名）。
 struct TranslationCommandsSection: View {
     @Bindable var store: PrefsStore
 

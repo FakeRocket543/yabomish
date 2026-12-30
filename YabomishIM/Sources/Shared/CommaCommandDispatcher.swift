@@ -56,7 +56,7 @@ final class CommaCommandDispatcher {
                                                                  customCommands: YabomishPrefs.translationCustomCommands) {
                     delegate?.engineDidRequestTranslation(target: target)
                 } else {
-                    delegate?.engineDidShowToast("未知翻譯目標：,,\(raw.uppercased())（內建：\(TranslationSupport.commandTargetHint)；自定義別名請到 設定 → 輸入）")
+                    delegate?.engineDidShowToast("未知翻譯目標：,,\(raw.uppercased())（內建：\(TranslationSupport.commandTargetHint)；自定義別名請到 設定 → 翻譯）")
                 }
             }
             return

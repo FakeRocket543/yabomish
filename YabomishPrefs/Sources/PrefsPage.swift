@@ -11,6 +11,7 @@ import SwiftUI
 /// 順序即 sidebar/選單順序(CaseIterable 宣告序)。
 enum PrefsPage: Int, CaseIterable, Identifiable {
     case input         = 0
+    case translation   = 13
     case switching     = 1
     case toast         = 8
     case english       = 2
@@ -31,6 +32,7 @@ enum PrefsPage: Int, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .input:         return "輸入"
+        case .translation:   return "翻譯"
         case .switching:     return "切換"
         case .english:       return "英數"
         case .suggest:       return "聯想"
@@ -49,6 +51,7 @@ enum PrefsPage: Int, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .input:         return "keyboard"
+        case .translation:   return "translate"
         case .switching:     return "arrow.left.arrow.right"
         case .english:       return "textformat.abc"
         case .suggest:       return "lightbulb"
@@ -67,6 +70,7 @@ enum PrefsPage: Int, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .input:         return .blue
+        case .translation:   return .indigo
         case .switching:     return .teal
         case .english:       return .cyan
         case .suggest:       return .purple
@@ -110,8 +114,9 @@ enum PrefsPage: Int, CaseIterable, Identifiable {
     @ViewBuilder
     func view(store: PrefsStore) -> some View {
         switch self {
-        case .input:     InputTab(store: store)
-        case .switching: SwitchTab(store: store)
+        case .input:       InputTab(store: store)
+        case .translation: TranslationTab(store: store)
+        case .switching:   SwitchTab(store: store)
         case .english:   EnglishTab(store: store)
         case .shortcut:  ShortcutTab(store: store)
         case .candidate: CandidateTab(store: store)

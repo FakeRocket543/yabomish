@@ -41,11 +41,13 @@ private let settingIndex: [SettingHit] = [
     .init(title: "鄰鍵容錯",       page: "輸入", keywords: "打錯 fuzzy"),
     .init(title: "標點配對",       page: "輸入", keywords: "括號 quote"),
     .init(title: "Shift＋數字鍵",  page: "輸入", keywords: "符號 數字 shift digit"),
-    .init(title: "翻譯目標語言",   page: "輸入", keywords: "翻譯 translation tr 系統 語言 目標"),
-    .init(title: "系統翻譯",       page: "輸入", keywords: "翻譯 translation tr 剪貼簿 目標 語言 系統"),
-    .init(title: "自定義翻譯指令", page: "輸入", keywords: "自定義 自訂 翻譯 translation tr 指令 alias 別名 目標 語言"),
     .init(title: "固定同碼字排序", page: "輸入", keywords: "pin 固定 排序"),
     .init(title: "查字歷史",       page: "輸入", keywords: "反查 歷史 lookup", fullOnly: true),
+    // 翻譯
+    .init(title: "翻譯目標語言",   page: "翻譯", keywords: "翻譯 translation tr 系統 語言 目標"),
+    .init(title: "系統翻譯",       page: "翻譯", keywords: "翻譯 translation tr 剪貼簿 目標 語言 系統"),
+    .init(title: "自定義翻譯指令", page: "翻譯", keywords: "自定義 自訂 翻譯 translation tr 指令 alias 別名 目標 語言"),
+    .init(title: "指令後綴速查",   page: "翻譯", keywords: "翻譯 translation tr 指令 後綴 suffix 語言 en ja tw cn"),
     // 切換
     .init(title: "中英切換鍵",     page: "切換", keywords: "shift caps lock 切換 英文 capslock"),
     .init(title: "啟用時的輸入模式", page: "切換", keywords: "記住 全域 共用 重置 中文 英文 remember global 啟用 模式"),

@@ -141,11 +141,11 @@ KEY_META = {
     "toastTextColor": {"format": "hex_color", "description": "候選／提示文字色（#RRGGBB）"},
     "translationTargetLanguage": {
         "allowed": ["zh-Hant", "zh-Hans", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "vi", "th", "id"],
-        "description": "系統翻譯（,,TR）目標語言（預設 zh-Hant；,,TR<lang> 可單次覆寫）",
+        "description": "系統翻譯（,,TR）目標語言（設定 → 翻譯；預設 zh-Hant；,,TR<lang> 可單次覆寫）",
     },
     "translationCustomCommands": {
         "validate": "translation_custom_commands",
-        "description": "自定義 ,,TR<alias> 翻譯指令（JSON 物件：alias → BCP-47；別名 1–16 字母、最多 64 筆；空字串=無）",
+        "description": "自定義 ,,TR<alias> 翻譯指令（設定 → 翻譯；JSON 物件：alias → BCP-47；別名 1–16 字母、最多 64 筆；空字串=無）",
     },
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
