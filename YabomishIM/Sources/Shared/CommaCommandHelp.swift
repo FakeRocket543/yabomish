@@ -20,7 +20,7 @@ enum CommaCommandHelp {
         #else
         let modeHelp = "• ,,T 繁體  ,,S 簡體  ,,J 日文\n• ,,SP 速打  ,,SL 慢打\n• ,,TS 繁→簡  ,,ST 簡→繁\n"
         let queryHelp = "• ,,ZH 注音查碼  ,,TO 同音字\n• ,,PYS 拼音(簡)  ,,PYT 拼音(繁)\n"
-        let llmHelp = "• ,,AI 開 AI 輸入窗(Enter 送出)/,,AI〈prompt〉直送\n• ,,PR 預設 prompt 選擇器/,,IG 等 preset 碼直接啟用\n• ,,FM AFM 補句開關\n"
+        let llmHelp = "• ,,AI 開 AI 輸入窗(Enter 送出)/,,AI〈prompt〉直送\n• ,,PR 預設 prompt 選擇器/,,IG 等 preset 碼直接啟用\n• ,,FM AFM 補句開關\n• ,,FIX AFM 校對最近語境（預覽：1 套用／Esc 取消）\n"
         #endif
         // nano/stable 雙變體皆有設定程式(nano 為 MINIMAL 編譯變體),,,P 兩邊都是活指令
         let prefsHelp = "• ,,P 打開設定程式\n"
@@ -52,6 +52,7 @@ enum CommaCommandHelp {
         ▎剪貼簿處理
         • ,,V 貼上純文字（去格式）
         • ,,VT 貼上簡→繁  ,,VS 貼上繁→簡（含台灣用語還原）  ,,VA 自動判斷簡繁＋台灣用語
+        • ,,TR 系統翻譯剪貼簿文字（目標語言：設定 → 輸入；可加 ,,TRen／,,TRus／,,TRtw／,,TRcn／,,TRja 指定本次目標）；,,VA 遇圖片剪貼簿改走 OCR
 
         ▎自訂指令
         • 設定檔：~/Library/Application Support/Yabomish/commands.json

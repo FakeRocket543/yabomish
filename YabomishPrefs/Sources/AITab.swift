@@ -110,7 +110,6 @@ struct AITab: View {
                 if store.aiMode == "cli" { cliSection } else { httpSection }
                 endpointSection
             }
-            SectionDivider()
             presetSection
             backupSection
         }

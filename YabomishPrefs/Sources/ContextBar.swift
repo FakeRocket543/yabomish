@@ -36,6 +36,8 @@ private struct PillSurface: ViewModifier {
     @State private var newName = ""
     @State private var newCode = ""
     @State private var newIcon = "bubble.left"
+    /// 「複製⋯」建立的模板：只改名稱／圖示／命令碼，其餘欄位沿用來源語境。
+    @State private var templateToCopy: ContextProfile?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -78,7 +80,10 @@ private struct PillSurface: ViewModifier {
                         }
                     }
                     if profiles.count < ContextProfile.maxProfiles {
-                        Button { showAdd = true } label: {
+                        Button {
+                            templateToCopy = nil
+                            showAdd = true
+                        } label: {
                             HStack(spacing: 2) {
                                 Image(systemName: "plus").font(.caption)
                                 Text("新增").font(Typo.caption)
@@ -151,10 +156,18 @@ private struct PillSurface: ViewModifier {
                 Button("取消") { showAdd = false }
                 Spacer()
                 Button("建立") {
-                    var p = ContextProfile.snapshotCurrent(name: newName, icon: newIcon, code: newCode.lowercased())
-                    p.inputMode = "t"
+                    var p: ContextProfile
+                    if let template = templateToCopy {
+                        p = template
+                        p.name = newName
+                        p.icon = newIcon
+                        p.code = newCode.lowercased()
+                    } else {
+                        p = ContextProfile.snapshotCurrent(name: newName, icon: newIcon, code: newCode.lowercased())
+                        p.inputMode = "t"
+                    }
                     p.save()
-                    showAdd = false; newName = ""; newCode = ""; newIcon = "bubble.left"
+                    showAdd = false; newName = ""; newCode = ""; newIcon = "bubble.left"; templateToCopy = nil
                     reload()
                 }
                 .disabled(validateNew() != nil)
@@ -207,6 +220,7 @@ private struct PillSurface: ViewModifier {
 
     private func copyProfile(_ p: ContextProfile) {
         guard profiles.count < ContextProfile.maxProfiles else { return }
+        templateToCopy = p
         newName = p.name + " 副本"
         newIcon = p.icon
         newCode = ""

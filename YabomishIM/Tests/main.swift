@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 // Minimal test harness
@@ -977,14 +978,16 @@ func testReservedWordsCoverBuiltinsAndModes() {
     for mode in CommaCommandHelp.modeMap.keys {
         check(CommaCommandRunner.reservedCodes.contains(mode), "mode \(mode) is reserved")
     }
-    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "va", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
+    let builtins = ["rs", "lh", "rh", "rl", "pin", "rp", "sg", "fm", "v", "vt", "vs", "va", "tr", "c", "b", "f", "p", "zh", "h", "pys", "pyt", "to"]
     for code in builtins {
         check(CommaCommandRunner.reservedCodes.contains(code), "builtin \(code) is reserved")
     }
-    for prefix in ["pr", "ai", "x", "unpin"] {
+    for prefix in ["pr", "ai", "x", "unpin", "tr"] {
         check(CommaCommandRunner.reservedPrefixes.contains(prefix), "prefix \(prefix) is reserved")
     }
     check(CommaCommandRunner.isReservedToken("ai"), "exact ai is a reserved token")
+    check(CommaCommandRunner.isReservedToken("tr"), "tr is a reserved token")
+    check(AIConfigValidation.isReserved("tr"), "prefs validation reserves tr")
     check(!CommaCommandRunner.isReservedToken("prod"), "prod is not reserved, it only starts with pr")
 }
 
@@ -1608,6 +1611,267 @@ func testAIConfigReservedCopyMatchesRunner() {
                "AIConfigValidation reserved prefixes match CommaCommandRunner")
 }
 
+func testTranslationSupport() {
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-TW"), "zh-Hant", "zh-TW normalizes to zh-Hant")
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-CN"), "zh-Hans", "zh-CN normalizes to zh-Hans")
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-HK"), "zh-Hant", "zh-HK normalizes to zh-Hant")
+    checkEqual(TranslationSupport.normalizeLanguageTag("zh-SG"), "zh-Hans", "zh-SG normalizes to zh-Hans")
+    check(TranslationSupport.normalizeLanguageTag("zh") == nil, "bare zh is rejected")
+    check(TranslationSupport.normalizeLanguageTag("en") == "en", "en tag preserved")
+    checkEqual(TranslationSupport.normalizeLanguageTag("ja-JP"), "ja-JP", "region tag accepted")
+    checkEqual(TranslationSupport.normalizeLanguageTag("en-gb"), "en-GB", "region casing canonicalized")
+    checkEqual(TranslationSupport.normalizeLanguageTag("sr-latn"), "sr-Latn", "script casing canonicalized")
+    check(TranslationSupport.normalizeLanguageTag("h1") == nil, "digit in primary language rejected")
+    check(TranslationSupport.normalizeLanguageTag("ab-c") == nil, "one-letter subtag rejected")
+    check(TranslationSupport.normalizeLanguageTag("--bad") == nil, "leading hyphen rejected")
+    checkEqual(TranslationSupport.normalizedTarget(nil), "zh-Hant", "default translation target")
+    checkEqual(TranslationSupport.normalizedTarget("en"), "en", "valid target preserved")
+    checkEqual(TranslationSupport.normalizedTarget("zh-CN"), "zh-Hans", "target aliases canonicalized")
+    checkEqual(TranslationSupport.normalizedTarget("bogus"), "zh-Hant", "invalid target falls back")
+    check(TranslationSupport.validateTranslatableText("你好 world"), "letters are translatable")
+    check(!TranslationSupport.validateTranslatableText("123。!"), "digits/punctuation are rejected")
+    check(TranslationSupport.lengthError(for: String(repeating: "字", count: 1500)) == nil,
+          "exact max length accepted")
+    checkEqual(TranslationSupport.lengthError(for: String(repeating: "字", count: 1501)),
+               .tooLong(actual: 1501, limit: 1500), "over max length reports exact counts")
+
+    if case .success(let r) = TranslationSupport.detectSource("今天天氣很好，我們去公園散步。") {
+        checkEqual(r.source, "zh-Hant", "detect traditional Chinese")
+    } else { check(false, "detect traditional Chinese failed") }
+    if case .success(let r) = TranslationSupport.detectSource("今天天气很好，我们去公园散步。") {
+        checkEqual(r.source, "zh-Hans", "detect simplified Chinese")
+    } else { check(false, "detect simplified Chinese failed") }
+    if case .success(let r) = TranslationSupport.detectSource("The weather is nice today, and we went for a walk in the park.") {
+        checkEqual(r.source, "en", "detect English")
+    } else { check(false, "detect English failed") }
+    if case .failure(let e) = TranslationSupport.detectSource("Hello world") {
+        checkEqual(e, .ambiguousSource, "short English is ambiguous")
+    } else { check(false, "short English should be ambiguous") }
+    if case .failure(let e) = TranslationSupport.detectSource("這個 API response 很慢") {
+        checkEqual(e, .ambiguousSource, "mixed text is ambiguous")
+    } else { check(false, "mixed text should be ambiguous") }
+
+    check(TranslationSupport.responseMatchesTarget("zh-Hant-TW", "zh-Hant"), "zh-Hant region suffix matches")
+    check(TranslationSupport.responseMatchesTarget("en-US", "en"), "en region suffix matches")
+    check(!TranslationSupport.responseMatchesTarget("ja", "en"), "different target does not match")
+    checkEqual(TranslationError.notInstalled(from: "zh-Hant", to: "ja").toastMessage,
+               "翻譯語言包未安裝：繁體中文 → 日本語（請至系統設定下載）", "not-installed toast wording")
+    checkEqual(TranslationSupport.commandTarget(for: "en"), "en", "inline en target")
+    checkEqual(TranslationSupport.commandTarget(for: "US"), "en", "inline us alias targets English")
+    checkEqual(TranslationSupport.commandTarget(for: "tw"), "zh-Hant", "inline tw target")
+    checkEqual(TranslationSupport.commandTarget(for: "cn"), "zh-Hans", "inline cn target")
+    checkEqual(TranslationSupport.commandTarget(for: "jp"), "ja", "inline jp target")
+    check(TranslationSupport.commandTarget(for: "zz") == nil, "unknown inline target is rejected")
+    check(TranslationSupport.commandTarget(for: "") == nil, "empty inline target is rejected")
+
+    // 自定義別名：正規化、JSON 解碼／編碼與覆蓋順序
+    checkEqual(TranslationSupport.normalizedAlias("HK"), "hk", "custom alias lowercased")
+    check(TranslationSupport.normalizedAlias("") == nil, "empty custom alias rejected")
+    check(TranslationSupport.normalizedAlias("h1") == nil, "digit in custom alias rejected")
+    let customJSON = #"{"hk":"zh-Hant","ru":"ru","ENG":"en"}"#
+    let decodedCustom = TranslationSupport.decodeCustomCommands(customJSON)
+    checkEqual(decodedCustom.commands["hk"], "zh-Hant", "custom hk decoded")
+    checkEqual(decodedCustom.commands["eng"], "en", "custom uppercase alias lowercased on decode")
+    checkEqual(decodedCustom.commands["ru"], "ru", "custom BCP-47 tag kept")
+    checkEqual(TranslationSupport.decodeCustomCommands(#"{"eng":"EN"}"#).commands["eng"], "en",
+               "custom curated target case canonicalized")
+    checkEqual(TranslationSupport.commandTarget(for: "hk", customCommands: customJSON),
+               "zh-Hant", "custom alias resolves")
+    checkEqual(TranslationSupport.commandTarget(for: "ru", customCommands: customJSON),
+               "ru", "custom non-curated target resolves")
+    checkEqual(TranslationSupport.commandTarget(for: "en", customCommands: #"{"en":"ja"}"#),
+               "ja", "custom alias overrides built-in alias")
+    let encodedCustom = TranslationSupport.encodeCustomCommands(decodedCustom.commands)
+    checkEqual(TranslationSupport.decodeCustomCommands(encodedCustom).commands,
+               ["hk": "zh-Hant", "ru": "ru", "eng": "en"], "custom commands encode/decode round-trip")
+    let invalidCustom = TranslationSupport.decodeCustomCommands(#"{"bad-key":"en","x":"not valid!"}"#)
+    check(invalidCustom.commands.isEmpty && invalidCustom.problems.count == 2,
+          "invalid aliases and targets are reported")
+    let dupCustom = TranslationSupport.decodeCustomCommands(#"{"hk":"zh-Hant","hK":"en"}"#)
+    check(dupCustom.problems.contains(where: { $0.contains("重複") }),
+          "case-insensitive duplicate custom aliases are reported")
+    check(TranslationSupport.sameLanguage("en", "en-US"), "region suffix same language")
+    check(TranslationSupport.sameLanguage("zh-Hant", "zh-Hant-TW"), "Chinese region suffix same script")
+    check(TranslationSupport.sameLanguage("zh-Hant", "zh-HK"), "zh-HK treated as Traditional Chinese")
+    check(!TranslationSupport.sameLanguage("zh-Hant", "zh-Hans"), "Traditional vs Simplified are different")
+    check(!TranslationSupport.sameLanguage("sr-Latn", "sr-Cyrl"), "different scripts are not same language")
+}
+
+func testTranslationTargetPref() {
+    let prev = YabomishPrefs.defaults.object(forKey: "translationTargetLanguage")
+    defer {
+        if let prev = prev as? String {
+            YabomishPrefs.translationTargetLanguage = prev
+        } else {
+            YabomishPrefs.defaults.removeObject(forKey: "translationTargetLanguage")
+            YabomishPrefs.postPrefsChanged()
+        }
+    }
+    YabomishPrefs.translationTargetLanguage = "en"
+    checkEqual(YabomishPrefs.translationTargetLanguage, "en", "translation target round-trip")
+    YabomishPrefs.translationTargetLanguage = "zh-CN"
+    checkEqual(YabomishPrefs.translationTargetLanguage, "zh-Hans", "translation target alias normalized")
+    YabomishPrefs.translationTargetLanguage = "not-a-language"
+    checkEqual(YabomishPrefs.translationTargetLanguage, "zh-Hant", "invalid translation target falls back")
+}
+
+func testTranslationCommand() {
+    let prev = YabomishPrefs.defaults.object(forKey: "translationTargetLanguage")
+    let prevCustom = YabomishPrefs.defaults.object(forKey: "translationCustomCommands")
+    defer {
+        if let prev = prev as? String {
+            YabomishPrefs.translationTargetLanguage = prev
+        } else {
+            YabomishPrefs.defaults.removeObject(forKey: "translationTargetLanguage")
+            YabomishPrefs.postPrefsChanged()
+        }
+        if let prevCustom = prevCustom as? String {
+            YabomishPrefs.translationCustomCommands = prevCustom
+        } else {
+            YabomishPrefs.translationCustomCommands = ""
+        }
+    }
+    YabomishPrefs.translationTargetLanguage = "ja"
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.handleLetter(",")
+    engine.handleLetter(",")
+    engine.handleLetter("t")
+    engine.handleLetter("r")
+    checkEqual(engine.composing, ",,tr", "TR command collects")
+    engine.handleSpace()
+    check(engine.composing.isEmpty, "TR command clears composing")
+    checkEqual(mock.translationTargets, ["ja"], "TR forwards configured target")
+    check(mock.toasts.isEmpty, "TR dispatch does not fall through to unknown command")
+
+    mock.reset()
+    for c in ",,tren" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["en"], ",,TRen overrides configured target")
+    mock.reset()
+    for c in ",,trus" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["en"], ",,TRus maps to English")
+    mock.reset()
+    for c in ",,trtw" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["zh-Hant"], ",,TRtw maps to traditional Chinese")
+    mock.reset()
+    for c in ",,trcn" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["zh-Hans"], ",,TRcn maps to simplified Chinese")
+    mock.reset()
+    for c in ",,trzz" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    check(mock.translationTargets.isEmpty, "unknown target does not dispatch translation")
+    check(mock.toasts.last?.contains("未知翻譯目標") == true, "unknown target shows toast")
+    mock.reset()
+
+    YabomishPrefs.translationCustomCommands = #"{"hk":"zh-Hant","ru":"ru","en":"ja"}"#
+    for c in ",,trhk" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["zh-Hant"], "custom ,,TRhk dispatches configured target")
+    mock.reset()
+    for c in ",,trru" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["ru"], "custom ,,TRru dispatches non-curated target")
+    mock.reset()
+    for c in ",,tren" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.translationTargets, ["ja"], "custom alias overrides built-in en")
+    mock.reset()
+    YabomishPrefs.translationCustomCommands = ""
+    for c in ",,trhk" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    check(mock.translationTargets.isEmpty, "removed custom alias falls back to unknown")
+    mock.reset()
+
+    engine.handleLetter(",")
+    engine.handleLetter(",")
+    engine.handleLetter("t")
+    engine.handleLetter("r")
+    engine.handleEscape()
+    check(engine.composing.isEmpty, "escape cancels TR command")
+    checkEqual(mock.translationTargets.count, 0, "cancelled TR does not dispatch")
+
+    engine.handleLetter(",")
+    engine.handleLetter(",")
+    engine.handleLetter("t")
+    engine.handleSpace()
+    checkEqual(engine.inputMode, .t, ",,t mode command still dispatches")
+}
+
+func testClipboardOCRAssembly() {
+    let fragments: [(text: String, boundingBox: CGRect)] = [
+        ("world", CGRect(x: 0.50, y: 0.70, width: 0.20, height: 0.05)),
+        ("Hello", CGRect(x: 0.10, y: 0.705, width: 0.20, height: 0.05)),
+        ("second line", CGRect(x: 0.10, y: 0.40, width: 0.30, height: 0.05)),
+        ("   ", CGRect(x: 0.10, y: 0.20, width: 0.10, height: 0.05)),
+    ]
+    checkEqual(ClipboardOCR.assembleText(fragments), "Hello world\nsecond line",
+               "OCR fragments sort top-to-bottom, left-to-right and drop blanks")
+    checkEqual(ClipboardOCR.assembleText([]), "", "empty OCR fragments produce empty text")
+    check(ClipboardOCR.defaultRecognitionLanguages.contains("zh-Hans"),
+          "OCR includes Simplified Chinese recognition")
+
+    let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    let png = Data(base64Encoded: pngBase64)
+    check(png != nil, "1x1 PNG fixture decodes")
+    if let png, let image = ClipboardProcessor.decodeImageData(png) {
+        checkEqual(image.width, 1, "decoded PNG width")
+        checkEqual(image.height, 1, "decoded PNG height")
+    } else {
+        check(false, "1x1 PNG decoded to CGImage")
+    }
+    check(ClipboardProcessor.decodeImageData(Data()) == nil, "invalid image data returns nil")
+}
+
+func testClipboardOCRImageFallback() {
+    let pb = NSPasteboard.general
+    let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
+        var data: [NSPasteboard.PasteboardType: Data] = [:]
+        for type in item.types where !type.rawValue.contains("promised-") {
+            if let d = item.data(forType: type) { data[type] = d }
+        }
+        return data
+    }
+    defer {
+        pb.clearContents()
+        if !saved.isEmpty {
+            let items = saved.map { savedData -> NSPasteboardItem in
+                let item = NSPasteboardItem()
+                for (type, data) in savedData { item.setData(data, forType: type) }
+                return item
+            }
+            pb.writeObjects(items)
+        }
+    }
+
+    let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")!
+    let pngType = NSPasteboard.PasteboardType(rawValue: "public.png")
+    pb.clearContents()
+    pb.setData(png, forType: pngType)
+    check(ClipboardProcessor.hasImage(), "image-only pasteboard is detected")
+    check(ClipboardProcessor.clipboardImage() != nil, "image-only pasteboard decodes")
+
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    for ch in [",", ",", "v", "a"] { engine.handleLetter(ch) }
+    engine.handleSpace()
+    checkEqual(mock.ocrRequests, 1, ",,VA image-only clipboard routes to OCR")
+    check(mock.pastedTexts.isEmpty, "image OCR fallback does not paste synchronously")
+
+    pb.clearContents()
+    pb.setString("软件和鼠标", forType: .string)
+    pb.setData(png, forType: pngType)
+    for ch in [",", ",", "v", "a"] { engine.handleLetter(ch) }
+    engine.handleSpace()
+    checkEqual(mock.ocrRequests, 1, ",,VA text wins when text and image coexist")
+    checkEqual(mock.pastedTexts.last, "軟體和滑鼠", ",,VA text conversion still runs")
+}
+
 // Run all tests
 print("Running YabomishIM tests...")
 testHarness()
@@ -1669,6 +1933,11 @@ testBuildCLIArgvSubstitution()
 testCapForPromptLimit()
 testClipboardAutoConvert()
 testTaiwanTermsConversion()
+testTranslationSupport()
+testTranslationTargetPref()
+testTranslationCommand()
+testClipboardOCRAssembly()
+testClipboardOCRImageFallback()
 testEndpointExtraMergesPerKey()
 testPresetKeyProblemRules()
 testEndpointProblemRules()
@@ -1693,6 +1962,8 @@ testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
 testAFMLanguage()
 testAFMLanguagePOC()
+testAFMProofreadCommand()
+testAFMProofreadValidation()
 testComposingCodeDisplay()
 testComposingCodeCasePref()
 testEnglishCaseHint()
@@ -1934,6 +2205,87 @@ func testModeSwitchHandoff() {
     check(!engine.adoptComposingCode(String(repeating: "a", count: 100)),
           "超長碼不投入 engine composing")
     check(!engine.adoptComposingCode("a*b"), "非字母碼不投入 engine composing")
+}
+
+func testAFMProofreadCommand() {
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    for c in [",", ",", "f", "i", "x"] { engine.handleLetter(c) }
+    checkEqual(engine.composing, ",,fix", ",,FIX 命令累積")
+    engine.handleSpace()
+    checkEqual(mock.proofreadRequests, 1, ",,FIX 派送 proofread 請求")
+    check(engine.composing.isEmpty, ",,FIX 清除組字")
+    check(mock.commits.isEmpty, ",,FIX 不直接送字")
+
+    engine.recordExternalCommitForAFM("這份報告己經完成了。")
+    engine.replaceAFMContextForProofread(original: "這份報告己經完成了。", corrected: "這份報告已經完成了。")
+    checkEqual(engine.afmContextText, "這份報告已經完成了。", "校對接受後更新 AFM 語境")
+}
+
+func testAFMProofreadValidation() {
+    let ok = AFMProofread.validate(original: "這份報告己經完成了。", candidate: "這份報告已經完成了。")
+    if case .corrected(let preview) = ok {
+        checkEqual(preview.corrected, "這份報告已經完成了。", "AFM 校對：己經→已經")
+        checkEqual(preview.diffSummary, "「己」→「已」", "AFM 校對：diff 摘要")
+        checkEqual(preview.panelCandidates.first, "這份報告已經完成了。", "AFM 校對：候選窗第一項為校正文字")
+    } else {
+        check(false, "AFM 校對：基本錯字應判可套用，實得 \(ok)")
+    }
+    if case .unchanged = AFMProofread.validate(original: "請你幫我確認一下時間，謝謝。",
+                                               candidate: "請你幫我確認一下時間，謝謝。") {
+        check(true, "AFM 校對：無錯字原樣輸出判 unchanged")
+    } else {
+        check(false, "AFM 校對：原樣輸出應判 unchanged")
+    }
+    if case .corrected = AFMProofread.validate(original: "我用 NVDIA 的顯卡跑 Llama 模型。",
+                                               candidate: "我用 NVIDIA 的顯卡跑 Llama 模型。") {
+        check(true, "AFM 校對：英文專名大小寫")
+    } else {
+        check(false, "AFM 校對：NVDIA→NVIDIA 應可套用")
+    }
+    if case .corrected = AFMProofread.validate(original: "蘋果的 iphone 和 macos 都很受歡迎。",
+                                               candidate: "蘋果的 iPhone 和 macOS 都很受歡迎。") {
+        check(true, "AFM 校對：iphone/macos 大小寫")
+    } else {
+        check(false, "AFM 校對：iphone/macos 應可套用")
+    }
+    if case .rejected = AFMProofread.validate(original: "請寄信到 test@example.com，主旨寫 IMPORTANT。",
+                                              candidate: "請寄信至 example.com，主旨寫 IMPORTANT。") {
+        check(true, "AFM 校對：拒收破壞 email")
+    } else {
+        check(false, "AFM 校對：應拒收 email 被改寫")
+    }
+    if case .rejected = AFMProofread.validate(original: "請不要改寫這句話：這是一個測式。",
+                                              candidate: "這是一個測驗。") {
+        check(true, "AFM 校對：拒收整句改寫")
+    } else {
+        check(false, "AFM 校對：應拒收丟句改寫")
+    }
+    if case .rejected = AFMProofread.validate(original: "這份報告己經完成了。",
+                                              candidate: "修正後：這份報告已經完成了。") {
+        check(true, "AFM 校對：拒收說明文字前綴")
+    } else {
+        check(false, "AFM 校對：應拒收含說明文字")
+    }
+    if case .rejected = AFMProofread.validate(original: "請你幫我確認一下時間，謝謝。",
+                                              candidate: "請您幫我確認一下時間，謝謝。") {
+        check(true, "AFM 校對：拒收人稱改寫")
+    } else {
+        check(false, "AFM 校對：應拒收你→您")
+    }
+    if case .rejected = AFMProofread.validate(original: "臺灣的颱風季節通常在夏天。",
+                                              candidate: "臺灣的颱風季節通常在夏季。") {
+        check(true, "AFM 校對：拒收同義詞改寫")
+    } else {
+        check(false, "AFM 校對：應拒收夏天→夏季")
+    }
+    if case .unchanged = AFMProofread.validate(original: "請寄信到 test@example.com，主旨寫 IMPORTANT。",
+                                               candidate: "請寄信到 test@example.com，主旨寫 IMPORTANT。") {
+        check(true, "AFM 校對：保留 email 原樣")
+    } else {
+        check(false, "AFM 校對：保留 email 應判 unchanged")
+    }
 }
 
 func testAFMLanguage() {

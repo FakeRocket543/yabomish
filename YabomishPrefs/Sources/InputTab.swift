@@ -9,14 +9,21 @@ private struct InputOption: Identifiable {
 }
 
 private let inputOptions: [InputOption] = {
-    [
-    .init(id: "autoCommit",           label: "自動送字",  icon: "arrow.right.circle",    desc: "滿碼自動送出"),
-    .init(id: "showCodeHint",         label: "拆碼提示",  icon: "eye",                   desc: "送字後顯示碼"),
-    .init(id: "homophoneMultiReading",label: "同音多讀",  icon: "speaker.wave.2",        desc: "含罕見讀音"),
-    .init(id: "homophoneAutoExit",    label: "同音字選後自動退出", icon: "arrow.turn.up.left",  desc: "選字後退出模式"),
-    .init(id: "fuzzyMatch",           label: "鄰鍵容錯",  icon: "magnifyingglass",       desc: "打錯相鄰鍵時自動容錯修正"),
-    .init(id: "punctuationPairing",   label: "標點配對",  icon: "quote.opening",         desc: "打「自動補「」"),
+    var options: [InputOption] = [
+        .init(id: "autoCommit",           label: "自動送字",  icon: "arrow.right.circle",    desc: "滿碼自動送出"),
+        .init(id: "showCodeHint",         label: "拆碼提示",  icon: "eye",                   desc: "送字後顯示碼"),
     ]
+    #if !MINIMAL
+    options += [
+        .init(id: "homophoneMultiReading",label: "同音多讀",  icon: "speaker.wave.2",        desc: "含罕見讀音"),
+        .init(id: "homophoneAutoExit",    label: "同音字選後自動退出", icon: "arrow.turn.up.left",  desc: "選字後退出模式"),
+    ]
+    #endif
+    options += [
+        .init(id: "fuzzyMatch",           label: "鄰鍵容錯",  icon: "magnifyingglass",       desc: "打錯相鄰鍵時自動容錯修正"),
+        .init(id: "punctuationPairing",   label: "標點配對",  icon: "quote.opening",         desc: "打「自動補「」"),
+    ]
+    return options
 }()
 
 struct InputTab: View {
@@ -34,6 +41,7 @@ struct InputTab: View {
     }
 
     var body: some View {
+        let _ = store.generation   // IM 選單／,,SG 等外部偏好變更時重繪
         SettingsPage {
                 // CIN import — 已匯入時塌成一行狀態列
                 if cinImported && !showImportForm {
@@ -82,8 +90,7 @@ struct InputTab: View {
                     }
                 }
 
-                // ── Shift+數字鍵輸出 ──
-                #if !MINIMAL
+                // ── Shift+數字鍵輸出 ──（nano 也支援，故不編譯期剔除）
                 SettingsSection(title: "Shift＋數字鍵（候選顯示時）",
                                 footnote: "候選字／聯想顯示中，按住 Shift 再按數字列的輸出。閒置狀態恆為符號；組字中 Shift+8 萬用碼不受影響。") {
                     ChoiceRow(label: "符號 !@#$%", icon: "exclamationmark",
@@ -94,7 +101,26 @@ struct InputTab: View {
                               desc: "候選顯示時快速輸入數字",
                               selected: store.shiftDigitOutput == "digit") { store.shiftDigitOutput = "digit" }
                 }
-                #endif
+
+                // ── 系統翻譯（,,TR） ──
+                SettingsSection(title: "系統翻譯",
+                                footnote: "輸入 ,,TR + Space 翻譯剪貼簿文字；可在指令後接語言（,,TRen／,,TRus／,,TRtw／,,TRcn／,,TRja）單次指定目標，不改設定；下方可新增自定義別名（,,TR<別名>）。使用 macOS 26 以上的系統本機翻譯與已安裝語言包，不會自動下載或上傳。") {
+                    HStack(spacing: 8) {
+                        Text("目標語言").font(Typo.body)
+                        Spacer()
+                        Picker("", selection: $store.translationTargetLanguage) {
+                            ForEach(TranslationSupport.targets, id: \.code) { target in
+                                Text(target.label).tag(target.code)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 190)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .accessibilityLabel("翻譯目標語言")
+                }
+
+                TranslationCommandsSection(store: store)
 
                 // ── 固定排序 ──
                 DisclosureGroup {
@@ -107,7 +133,8 @@ struct InputTab: View {
                     }
                 }
 
-                // ── 查字歷史 ──
+                // ── 查字歷史（僅 full/stable；注音／同音／拼音反查在 MINIMAL 編譯期剔除）──
+                #if !MINIMAL
                 DisclosureGroup {
                     LookupHistorySection()
                 } label: {
@@ -117,6 +144,7 @@ struct InputTab: View {
                             .font(Typo.caption).foregroundStyle(.secondary)
                     }
                 }
+                #endif
 
         }
         .onAppear { refreshCinState() }

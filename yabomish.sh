@@ -273,6 +273,7 @@ build_prefs() {
         "$IM_SRC/Shared/AIConfigValidation.swift" \
         "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
         "$IM_SRC/Shared/StatusIndicatorPolicy.swift" \
+        "$IM_SRC/Shared/TranslationSupport.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     if [ "$MODE" != "min" ]; then

@@ -202,6 +202,7 @@ struct SegmentedRow<Selection: Hashable>: View {
             .pickerStyle(.segmented)
             .frame(maxWidth: 300)
             .disabled(disabledReason != nil)
+            .accessibilityLabel(label)
             .accessibilityHint(disabledReason ?? "")
         }
         .padding(.horizontal, 12)

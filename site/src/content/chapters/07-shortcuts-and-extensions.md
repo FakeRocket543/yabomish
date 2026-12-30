@@ -115,7 +115,7 @@ python3 tools/yabomishctl.py set syncFolder <路徑> --allow-risky
 
 > 一般使用者可忽略本節——單機使用不需要任何設定。字表檔案（`liu.cin` / `liu.bin`）不在同步範圍內，每台電腦需各自匯入。
 
-> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM——需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 83 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
+> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM——需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 85 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
 
 ---
 
@@ -151,7 +151,7 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 | `hermes` | 把 `send` 字串 POST 到本機 agent，回覆插入游標處 | macOS（輸入法）／iOS（容器 App 內） |
 | `preset` | 預設 AI prompt，key 即指令（`,,INSG`／`,,INSG〈補打〉` 直接啟用）；`,,PR` 開浮動選單瀏覽 | 僅 macOS |
 
-輸入 `,,auau` 空白即觸發；`,,RL` 重載字表時會一併重載此檔。內建指令與模式碼優先於自訂條目；`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm` 開頭永遠由內建處理（`afm` 為 AFM 會話語境保留）。
+輸入 `,,auau` 空白即觸發；`,,RL` 重載字表時會一併重載此檔。內建指令與模式碼優先於自訂條目；`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm`、`tr` 開頭永遠由內建處理（`afm` 為 AFM 會話語境、`tr` 為翻譯指令保留）。
 
 ### Hermes 型別與安全邊界
 
@@ -170,7 +170,7 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 - `,,INSG` 直接啟用該 preset；`,,INSG〈補打〉` 把碼後殘餘字代入樣板的 `{input}`。
 - `,,PR` 開浮動選單瀏覽全部 preset（↑↓ 移動、1-9/0 直選、Enter 確認、Esc 取消）；`,,PR〈碼〉` 亦可前綴啟用，打不存在的碼會 toast 後自動開選單。
 - 樣板 `{clip}` = 送出當下的剪貼簿全文、`{input}` = 補打內容。選中後進 `,,AI` 浮動窗，可再編輯才送出。
-- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin`、`afm` 開頭的 key 會被存檔擋下。觸發碼須為 4 至 16 個小寫英文字母，規則見[第 8.11 節](/yabomish/chapters/08-preferences)。
+- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭的 key 會被存檔擋下。觸發碼須為 4 至 16 個小寫英文字母，規則見[第 8.11 節](/yabomish/chapters/08-preferences)。
 - **每個 preset 可以綁專屬 AI 來源**（設定 → AI → 一鍵指令，每列「AI 來源」下拉）：跟隨預設／Apple Intelligence（內建）／本機服務（Ollama `:11434`、LM Studio `:1234`，自動偵測）／雲端（跟隨 API 連線設定）／已存端點／pi agent（本機）。commands.json 對應欄位為 `"ai": { "mode", "command", "baseURL", "model", "apiKey", "endpoint", "keyAccount", "url", "extra" }`，缺的欄位回落全域設定。
 - 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 10 組內建範本：fany 英翻中、zhen 中翻英、jpzh 日翻中、defn 找詞釋義、wenb 文言→白話、gwen 公文書體、summ 三行摘要、insg IG 貼文、thrd Threads 短文、code 看程式碼。
 - **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型），存進 `ai-endpoints.json`；API key 存鑰匙圈（見下一點）；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。操作：「從服務商目錄新增…」直接長出一列端點；每列「套用為連線」原子搬移 URL/model/key（無 key 的端點會清掉預設連線的 key，避免 stale 雲端 key 外洩）；「存為端點…」把當前預設連線複製成命名端點。

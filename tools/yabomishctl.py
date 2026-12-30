@@ -208,6 +208,61 @@ def parse_cli_value(key: str, raw: str, entry: dict):
     raise CLIError(f"{key}: unsupported schema type {typ!r}")
 
 
+_CUSTOM_ALIAS_RE = re.compile(r"^[A-Za-z]{1,16}$")
+_CUSTOM_MAX = 64
+_ZH_ALIASES = {
+    "zh-tw", "zh_tw", "zh-hant-tw",
+    "zh-hk", "zh_hk", "zh-hant-hk",
+    "zh-mo", "zh_mo", "zh-hant-mo",
+    "zh-hant",
+    "zh-cn", "zh_cn", "zh-hans-cn",
+    "zh-sg", "zh_sg", "zh-hans-sg",
+    "zh-hans",
+}
+
+
+def valid_language_tag(raw: str) -> bool:
+    t = raw.strip()
+    if not t:
+        return False
+    low = t.lower()
+    if low == "zh":
+        return False
+    if low in _ZH_ALIASES:
+        return True
+    parts = t.split("-")
+    if not (1 <= len(parts) <= 8) or len(t) > 35:
+        return False
+    if not re.fullmatch(r"[A-Za-z]{2,8}", parts[0]):
+        return False
+    return all(re.fullmatch(r"[A-Za-z0-9]{2,8}", part) for part in parts[1:])
+
+
+def validate_translation_custom_commands(raw: str) -> list[str]:
+    errors: list[str] = []
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return [f"invalid JSON: {exc}"]
+    if not isinstance(parsed, dict):
+        return ["expected JSON object mapping alias to language tag"]
+    if len(parsed) > _CUSTOM_MAX:
+        errors.append(f"at most {_CUSTOM_MAX} custom commands")
+    seen: set[str] = set()
+    for alias, target in parsed.items():
+        if not isinstance(alias, str) or not _CUSTOM_ALIAS_RE.fullmatch(alias):
+            errors.append(f"alias {alias!r} must be 1-16 ASCII letters")
+            continue
+        low = alias.lower()
+        if low in seen:
+            errors.append(f"duplicate alias {low!r}")
+            continue
+        seen.add(low)
+        if not isinstance(target, str) or not valid_language_tag(target):
+            errors.append(f"target for {alias!r} is not a valid language tag")
+    return errors
+
+
 def validate_value(key: str, value, entry: dict) -> list[str]:
     """Validate a native JSON value against one schema entry. None = unset."""
     errors: list[str] = []
@@ -265,7 +320,10 @@ def validate_value(key: str, value, entry: dict) -> list[str]:
             if entry.get("format") == "hex_color":
                 if not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
                     errors.append(f"{key}: expected #RRGGBB color, got '{value}'")
-        if entry.get("validate") == "json_object" and value != "":
+        if entry.get("validate") == "translation_custom_commands" and value != "":
+            for msg in validate_translation_custom_commands(value):
+                errors.append(f"{key}: {msg}")
+        elif entry.get("validate") == "json_object" and value != "":
             try:
                 parsed = json.loads(value)
             except json.JSONDecodeError as exc:

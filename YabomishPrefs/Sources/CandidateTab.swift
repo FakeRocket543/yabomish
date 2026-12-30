@@ -51,6 +51,7 @@ struct CandidateTab: View {
                     Spacer()
                     ColorPicker("", selection: $store.toastTextColor.asColor(), supportsOpacity: false)
                         .labelsHidden()
+                        .accessibilityLabel("字色")
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 InsetDivider()
@@ -66,10 +67,12 @@ struct CandidateTab: View {
                         .labelsHidden()
                         .disabled(!store.toastStroke)
                         .opacity(store.toastStroke ? 1 : 0.5)
+                        .accessibilityLabel("描邊色")
                     Toggle("", isOn: $store.toastStroke)
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                        .accessibilityLabel("描邊")
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .accessibilityHint(store.toastStroke ? "" : "需開啟候選字描邊")
@@ -87,6 +90,7 @@ struct CandidateTab: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                        .accessibilityLabel("中英樣式一致")
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 if !store.englishStyleLinked {
@@ -97,6 +101,7 @@ struct CandidateTab: View {
                         if !store.engTextColor.isEmpty {
                             ColorPicker("", selection: $store.engTextColor.asColor(), supportsOpacity: false)
                                 .labelsHidden()
+                                .accessibilityLabel("英文字色")
                         }
                         Toggle("", isOn: Binding(
                             get: { !store.engTextColor.isEmpty },
@@ -104,6 +109,7 @@ struct CandidateTab: View {
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.small)
+                            .accessibilityLabel("自訂英文字色")
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     InsetDivider()
@@ -121,6 +127,7 @@ struct CandidateTab: View {
                         }
                         .labelsHidden()
                         .frame(width: 170)
+                        .accessibilityLabel("英文字體")
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     InsetDivider()
@@ -133,6 +140,7 @@ struct CandidateTab: View {
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.small)
+                            .accessibilityLabel("自訂固定窗透明度")
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     if store.engPanelAlpha > 0 {
@@ -180,6 +188,7 @@ struct CandidateTab: View {
                         }
                         .pickerStyle(.segmented)
                         .frame(width: 180)
+                        .accessibilityLabel("對齊")
                     }
                     HStack {
                         Text("垂直偏移").font(Typo.body)
@@ -197,6 +206,7 @@ struct CandidateTab: View {
                         }
                         .pickerStyle(.segmented)
                         .frame(width: 220)
+                        .accessibilityLabel("碰撞迴避")
                     }
                     HStack {
                         Text("抬升間隙").font(Typo.body)
@@ -242,12 +252,14 @@ struct CandidateTab: View {
                             Spacer()
                             ColorPicker("", selection: $store.spaceThumbHintLeftColor.asColor(), supportsOpacity: false)
                                 .labelsHidden()
+                                .accessibilityLabel("左手色")
                         }
                         HStack {
                             Text("右手色").font(Typo.body)
                             Spacer()
                             ColorPicker("", selection: $store.spaceThumbHintRightColor.asColor(), supportsOpacity: false)
                                 .labelsHidden()
+                                .accessibilityLabel("右手色")
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)

@@ -33,9 +33,9 @@ struct AboutTab: View {
             // ── 語料來源與授權 ──
             #if MINIMAL
             creditSection("核心資料", items: [
-                ("注音對照表", "威注音 VanguardLexicon", "MIT"),
                 ("繁簡對照表", "OpenCC", "Apache 2.0"),
-                ("萌典字頻", "萌典（教育部辭典）", "CC0"),
+                ("台灣用語對照", "OpenCC TWPhrases／TWVariants", "Apache 2.0"),
+                ("英文常用詞", "Tatoeba 口語句頻率統計", "CC BY 2.0"),
             ])
             #else
             creditSection("核心資料", items: [
@@ -122,7 +122,7 @@ struct AboutTab: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(item.1)
                         .font(Typo.body)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(item.2)
                         .font(Typo.caption)

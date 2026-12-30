@@ -234,13 +234,13 @@ enum CommaCommandRunner {
         codes.append("sg")
         codes.append("fm")
         #endif
-        codes += ["v", "vt", "vs", "va", "c", "b", "f", "p", "zh", "h",
+        codes += ["v", "vt", "vs", "va", "tr", "c", "b", "f", "p", "zh", "h",
                   "pys", "pyt", "to", "t", "s", "sp", "sl", "ts", "st", "j"]
         return codes
     }()
     /// 保留前綴：由內建分支處理。只有 pr、ai 讓位給完整名精確命中的 text／shell／open／hermes 條目（見 customOverridesBuiltin）。
-    /// afm 家族（`,,AFM<文字>`／`,,AFMR`）為內建前綴：GUI 驗證據此拒絕 afm 開頭的自訂鍵（見 AIConfigValidation 副本）。
-    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin", "afm"]
+    /// afm 家族（`,,AFM<文字>`／`,,AFMR`）與 tr 家族（`,,TR<lang>`）為內建前綴：GUI 驗證據此拒絕開頭的自訂鍵（見 AIConfigValidation 副本）。
+    static let reservedPrefixes: [String] = ["pr", "ai", "x", "unpin", "afm", "tr"]
 
     /// token 是否恰為保留碼或保留前綴（精確比對；prod 這類以前綴開頭的自訂名不算）。
     static func isReservedToken(_ token: String) -> Bool {
@@ -255,11 +255,11 @@ enum CommaCommandRunner {
 
     /// 完整名精確命中的自訂條目（text／shell／open／hermes）能否先於內建分支派送。
     /// 規則：只有 pr、ai 兩個前綴讓位，例如 text 條目 prod 與 aiwrite 會先於 pr、ai 前綴派送。
-    /// 保留碼（內建指令與模式碼，見 reservedCodes）、精確的 pr 與 ai，以及 x、unpin 開頭的名稱仍先於自訂條目，
-    /// 所以 text 條目 xs 不會蓋掉 ,,XS 存語境，text 條目 t 不會蓋掉 ,,T。
+    /// 保留碼（內建指令與模式碼，見 reservedCodes）、精確的 pr 與 ai，以及 x、unpin、tr 開頭的名稱仍先於自訂條目，
+    /// 所以 text 條目 xs 不會蓋掉 ,,XS 存語境，text 條目 t 不會蓋掉 ,,T，text 條目 trex 不會蓋掉 ,,TR 家族。
     static func customOverridesBuiltin(_ token: String) -> Bool {
         guard isExecutableEntry(token), !isReservedToken(token) else { return false }
-        return !token.hasPrefix("x") && !token.hasPrefix("unpin")
+        return !token.hasPrefix("x") && !token.hasPrefix("unpin") && !token.hasPrefix("tr")
     }
 
     /// 純文字展開（跨平台）：``,,auau`` → 展開文字。無需處理程序、沙盒內零風險。

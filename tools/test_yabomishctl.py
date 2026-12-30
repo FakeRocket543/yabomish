@@ -75,6 +75,12 @@ class SchemaTests(unittest.TestCase):
             ("engTextColor", "bad"),
             ("aiExtra", "{not json"),
             ("aiExtra", "[]"),
+            ("translationCustomCommands", "{not json"),
+            ("translationCustomCommands", "[]"),
+            ("translationCustomCommands", '{"h1":"en"}'),
+            ("translationCustomCommands", '{"hk":"h1"}'),
+            ("translationCustomCommands", '{"hk":"zh"}'),
+            ("translationCustomCommands", '{"hk":"en","HK":"ja"}'),
             ("syncFolder", 123),
             ("pendingInputMode", "x"),  # internal
             ("bigramSuggest", True),  # deprecated
@@ -92,6 +98,9 @@ class SchemaTests(unittest.TestCase):
             ("toastTextColor", "#a1B2c3"),
             ("aiExtra", ""),
             ("aiExtra", '{"reasoning_effort":"low"}'),
+            ("translationCustomCommands", ""),
+            ("translationCustomCommands", '{"hk":"zh-Hant","ru":"ru"}'),
+            ("translationCustomCommands", '{"EN":"ja","twx":"en-GB"}'),
             ("aiBaseURL", "http://127.0.0.1:11434/v1"),
             ("currentContext", "tw"),
             ("currentContext", ""),
@@ -100,6 +109,10 @@ class SchemaTests(unittest.TestCase):
         for key, value in good:
             self.assertEqual(yc.validate_value(key, value, keys[key]), [], f"unexpected error for {key}={value!r}")
         self.assertEqual(yc.validate_value("syncFolder", None, keys["syncFolder"]), [])
+        too_many = "{" + ",".join(
+            f'"a{chr(97 + i // 26)}{chr(97 + i % 26)}":"en"' for i in range(65)
+        ) + "}"
+        self.assertTrue(yc.validate_value("translationCustomCommands", too_many, keys["translationCustomCommands"]))
 
     def test_parse_cli_values(self):
         keys = self.schema["keys"]

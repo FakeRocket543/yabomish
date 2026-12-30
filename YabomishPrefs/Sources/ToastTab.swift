@@ -7,6 +7,7 @@ struct ToastTab: View {
     @Bindable var store: PrefsStore
 
     var body: some View {
+        let _ = store.generation   // 外部（IM 右鍵選單／CLI）改偏好時跟著重繪
         SettingsPage {
             SettingsSection(title: "模式提示",
                             footnote: "切換中文／英文模式、進出特殊模式或切入輸入法時，螢幕中央短暫顯示大字提示；英文模式按 Caps Lock 切換大小寫時顯示 abc／ABC（Caps Lock 被設為中英切換鍵時不顯示）。指令回饋與錯誤訊息不受此開關影響。") {

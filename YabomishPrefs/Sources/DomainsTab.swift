@@ -38,6 +38,7 @@ enum DomainOrderHelper {
 private struct DomainRow: View {
     @Bindable var store: PrefsStore
     let entry: DomainEntry
+    var dropEnabled: Bool = true
     let onDrop: (String) -> Void
 
     var body: some View {
@@ -49,7 +50,7 @@ private struct DomainRow: View {
                   ))
         .draggable(entry.id)
         .dropDestination(for: String.self) { items, _ in
-            guard let draggedID = items.first else { return false }
+            guard dropEnabled, let draggedID = items.first else { return false }
             onDrop(draggedID)
             return true
         }
@@ -89,9 +90,14 @@ struct GeneralDomainsTab: View {
                     .frame(width: 160)
             }
             SettingsGroupBox {
+                if visible.isEmpty {
+                    Text("找不到符合「\(query)」的詞庫").font(Typo.body).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                }
                 ForEach(Array(visible.enumerated()), id: \.element.id) { i, entry in
                     if i > 0 { InsetDivider() }
-                    DomainRow(store: store, entry: entry) { draggedID in
+                    DomainRow(store: store, entry: entry, dropEnabled: query.isEmpty) { draggedID in
                         // 搜尋中僅允許啟停（過濾快照非完整順序，拖放停用）
                         guard query.isEmpty,
                               let src = generalOrder.firstIndex(where: { $0.id == draggedID }),

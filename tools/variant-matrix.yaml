@@ -81,7 +81,7 @@ features:
 
   freq-learning:
     name: 字頻學習+個人 ngram 持久化
-    compile_unit: [FreqTracker.swift]
+    compile_unit: [FreqTracker.swift, FreqStore.swift, FreqSync.swift]
     stable: in
     nano: in
     guard: none
@@ -93,7 +93,7 @@ features:
   # ── 輸入模式群 ─────────────────────────────────────
   input-modes-7:
     name: 七模式(繁中/簡中/速/慢/繁→簡/簡→繁/日)
-    compile_unit: [Shared/InputEngine.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -103,7 +103,7 @@ features:
 
   zhuyin-input:
     name: 注音輸入
-    compile_unit: [ZhuyinLookup.swift, Shared/InputEngine.swift, Resources/zhuyin_data.json]
+    compile_unit: [ZhuyinLookup.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift, Resources/zhuyin_data.json]
     stable: in
     nano: out
     guard: if-minimal
@@ -113,7 +113,7 @@ features:
 
   pinyin-input:
     name: 拼音輸入
-    compile_unit: [Shared/InputEngine.swift, Resources/pinyin_data.json]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift, Resources/pinyin_data.json]
     stable: in
     nano: out
     guard: if-minimal
@@ -121,7 +121,7 @@ features:
 
   same-sound:
     name: 同音字查詢模式
-    compile_unit: [Shared/InputEngine.swift, ZhuyinLookup.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/ReverseLookupModes.swift, ZhuyinLookup.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -164,7 +164,7 @@ features:
 
   context-profile:
     name: 前後文情境引擎
-    compile_unit: [Shared/ContextProfileCommands.swift, Shared/ContextProfile.swift, Prefs.swift]
+    compile_unit: [Shared/ContextProfileCommands.swift, Shared/ContextProfile.swift, Prefs.swift, Prefs+Context.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -183,18 +183,23 @@ features:
 
   afm:
     name: AFM 停頓補全
-    compile_unit: [Shared/InputEngine.swift, FreqTracker.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/AFMProofread.swift, FreqTracker.swift, AFMCompletionCoordinator.swift, AFMProofreadCoordinator.swift, YabomishInputController+AFM.swift, YabomishInputController+AFMProofread.swift]
     stable: in
     nano: out
     guard: if-minimal
     prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence, afmInEnglishMode]
-    notes: 手動 ,,AFM/,,AFMR 與 ,,FM 快速開關派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
+    notes: >
+      手動 ,,AFM/,,AFMR 與 ,,FM 快速開關派送編譯期剔除(2026-12-16);自動觸發鏈
+      runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。
+      AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
       POC(2026-12-16,dev):afmInEnglishMode opt-in——英數模式六閘放行+engPrefix 詞中壓制;
       英文 commit 記帳補語境(混打不再缺字)。驗收中,未入 stable 預設面
+      2026-12-30 協調器化:狀態與流程移至 AFMCompletionCoordinator.swift
+      (+AFM.swift 僅 controller adapter);AFM 仍為 runtime prefs 閘,nano 照編入 inert 碼。
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)
-    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, YabomishInputController.swift, YabomishInputController+LLM.swift]
+    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, YabomishInputController.swift, YabomishInputController+LLM.swift, LLMCommandCoordinator.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -206,6 +211,9 @@ features:
       整檔 #if !MINIMAL;主體僅存 deactivateServer 一處 llmGeneration bump(同閘)。
       LLMPromptPanel 類仍編入但無實例化路徑(inert)。
       2026-12-24 補登:拆分後 compile_unit 漏收 +LLM.swift 成野守衛(issue #32)。
+      2026-12-30 協調器化:LLM 邏輯/static generation 移至 LLMCommandCoordinator.swift
+      (整檔 #if !MINIMAL);主體 llmCommand 屬性與 deactivateServer llmGeneration bump
+      同閘,呼叫端全走 +LLM.swift adapter。
 
   snippets:
     name: 使用者片段
@@ -216,7 +224,7 @@ features:
 
   english-suggest:
     name: 英文單字聯想
-    compile_unit: [Shared/EnglishTrie.swift, Shared/UserEnglishDict.swift, Resources/english_10k.txt]
+    compile_unit: [Shared/EnglishTrie.swift, Shared/UserEnglishDict.swift, EnglishSuggestionCoordinator.swift, YabomishInputController+EnglishSuggest.swift, Resources/english_10k.txt]
     stable: in
     nano: in
     guard: none
@@ -304,7 +312,7 @@ features:
 
   activate-toast:
     name: 模式提示／切入提示 toast
-    compile_unit: [YabomishInputController.swift, Shared/EnglishCaseHint.swift]
+    compile_unit: [YabomishInputController.swift, HUDToastPresenter.swift, Shared/EnglishCaseHint.swift]
     stable: in
     nano: in
     guard: none
@@ -316,6 +324,32 @@ features:
       engineDidShowToast 不受此開關影響。
 
   # ── 系統與自訂層 ─────────────────────────────────
+  system-translation:
+    name: 剪貼簿系統翻譯（,,TR）
+    compile_unit: [Shared/TranslationSupport.swift, Shared/SystemTranslationService.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
+    stable: in
+    nano: in
+    guard: none
+    prefs_keys: [translationTargetLanguage, translationCustomCommands]
+    notes: >
+      issue #65 phase 1：使用 macOS 26+ Translation.framework 本機翻譯剪貼簿文字；
+      目標語言由設定→輸入「系統翻譯」選擇（預設繁體中文），`,,TR<lang>`
+      可單次指定目標（如 ,,TRen／,,TRus／,,TRtw／,,TRcn），不改設定，不自動下載語言包、
+      不上傳。translationCustomCommands（JSON 物件 alias → BCP-47）提供自定義
+      `,,TR<alias>` 翻譯指令，設定程式 Input 頁可編輯；使用者別名優先於內建別名。
+      macOS 14+ 以 weak link 編譯，舊系統顯示「翻譯需 macOS 26 以上」。
+
+  clipboard-image-ocr:
+    name: 剪貼簿圖片 OCR（,,VA fallback）
+    compile_unit: [Shared/ClipboardOCR.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
+    stable: in
+    nano: in
+    guard: none
+    notes: >
+      issue #65 phase 1：,,VA 在剪貼簿沒有純文字但有圖片時，以 Apple Vision
+      VNRecognizeTextRequest（zh-Hant/en-US，accurate）辨識，再套用既有簡繁／
+      台灣用語自動轉換與貼上流程。純本機、無 TCC 權限；進度與錯誤以 toast 回報。
+
   text-replace:
     name: 剪貼簿貼上家族(,,V/,,VT/,,VS/,,VA)
     compile_unit: [Shared/InputEngine.swift, Shared/ClipboardProcessor.swift, Shared/TaiwanTerms.swift, Resources/tw_terms.json]
@@ -342,7 +376,7 @@ features:
 
   input-mode-policy:
     name: 啟用時輸入模式政策(三檔+per-app記憶)
-    compile_unit: [YabomishInputController.swift, Prefs.swift]
+    compile_unit: [YabomishInputController.swift, Prefs.swift, Prefs+Mode.swift, Prefs+Migration.swift]
     stable: in
     nano: in
     guard: none
@@ -369,7 +403,7 @@ features:
 
   comma-commands:
     name: 逗碼外部指令(commands.json 三平台契約)
-    compile_unit: [Shared/CommaCommandRunner.swift, Shared/AIConfigValidation.swift, Shared/CommaCommandHelp.swift, AppDelegate.swift]
+    compile_unit: [Shared/CommaCommandRunner.swift, Shared/CommaCommandDispatcher.swift, Shared/AIConfigValidation.swift, Shared/CommaCommandHelp.swift, AppDelegate.swift]
     stable: in
     nano: in
     guard: none

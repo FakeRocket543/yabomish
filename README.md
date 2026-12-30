@@ -148,6 +148,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,P` | 打開設定程式 |
 | `,,SG` | 聯想開關 |
 | `,,FM` | AFM 補句快速開關（切換 AFM 停頓補全，不需進設定） |
+| `,,FIX` | AFM 保守校對最近語境（需先開啟 AFM；候選窗預覽，按 1／點擊套用，Esc 取消；只修明顯錯字與英文品牌大小寫） |
 | `,,Xxx` | 語境切換（預設：df/tw/ch/tc） |
 | `,,XS` | 儲存當前語境 |
 | `,,XI` | 顯示當前語境 |
@@ -159,7 +160,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（純字形，同樣自動還原） |
 | `,,VS` | 貼上繁→簡（台灣用語→大陸用語，`計程車兵`→`的士兵`；同樣自動還原） |
-| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原） |
+| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原）；剪貼簿只有圖片時改以 Apple Vision OCR 辨識後套用同樣轉換 |
+| `,,TR` | 用 macOS 26+ 系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 輸入 → 系統翻譯 選（預設繁體中文），亦可寫成 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次指定目標；設定 → 輸入 → 自定義翻譯指令 可新增 `,,TR<別名>` 別名（不自動下載語言包、不上傳；上限 1500 字） |
 
 ### 聯想輸入
 
@@ -211,7 +213,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - `open` — 開啟/切換到指定 app
 - `shell` — 執行任意 shell 命令（5 秒超時）
 - `,,RL` 重載字表時一併重載自訂指令
-- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境保留）。
+- 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm`、`tr` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境、`tr` 為翻譯指令保留）。
 
 ## 設定程式（YabomishPrefs.app）
 
@@ -222,7 +224,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、啟用時輸入模式四檔（記住各 app／全域共用／一律重置中文／一律重置英文；全域＝全機單一中英模式，最後切換者贏；記住各 app 時 per-app 記憶跨重開機有效）、密碼欄位放行選項
 - **英數** — 英文聯想輸入、英文接續預測（預設開）、英文候選窗位置（跟隨游標／固定位置／同中文設定）、自訂詞管理
-- **聯想** — 聯想輸入、聯想語料三選（基本款／全量／暫不用）、方向鍵瀏覽聯想候選（預設開）、聯想預先反白（預設關）、語境切換器、用詞習慣、聯想層順序拖拉、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.5–10 秒滑桿，預設按鈕 0.6／1.2／2.0）、建議顯示秒數（0.5–10 秒滑桿＋不清除，預設按鈕 不清除／3／6／10）；nano 設定程式無聯想／一般詞庫／專業詞庫／AI 四頁（MINIMAL 分頁排除）
+- **聯想** — 聯想輸入（「建議顯示秒數」0.5–10 秒滑桿＋不清除，預設 6 秒，同時套用一般聯想與 AFM，0＝不清除）、聯想語料三選（基本款／全量／暫不用）、方向鍵瀏覽聯想候選（預設開）、聯想預先反白（預設關）、語境切換器、用詞習慣、聯想層順序拖拉、詞級語料來源切換、AFM 停頓補全（預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.5–10 秒滑桿，預設按鈕 0.6／1.2／2.0）；nano 設定程式無聯想／一般詞庫／專業詞庫／AI 四頁（MINIMAL 分頁排除）
 - **一般詞庫／專業詞庫** — 詞庫啟用與排序、28 專業詞典分類管理
 - **快捷碼**：空碼綁定自訂文字／指令，固定 4 碼；新增與匯入時自動檢查碼長度、字表、一鍵指令與其他指令的衝突
 - **候選窗** — 選字窗位置（含 demo 預覽）、字型大小（游標／固定各一家）、字體（系統／圓體／明體／黑體／楷體）、字色、描邊與描邊色（與中央模式提示共用）、英文候選（中英樣式一致鎖定與逐項覆寫）、組字顯示（字碼大小寫小寫 abc／大寫 ABC，僅顯示＋即時預覽）、固定窗背景（透明度／對齊／垂直偏移／碰撞迴避／抬升間隙，貼底輸入不再被遮住）、橫向候選、高對比、拇指提示
@@ -457,7 +459,7 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 想自己調設定或請 AI 助手幫忙改？
 
-- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 83 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
+- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 85 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
 - **本機設定 CLI**：`python3 tools/yabomishctl.py schema --json`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`——寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`；手動 `defaults write` 仍需補發通知或重啟 IM
 - **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——說明 CLI／schema 用法、三個 variant 的 domain 差異、6 組情境模版與常見排障；repo skill 不會自動被 omp 掃描，需以 `omp --skill=skills/yabomish-settings` 載入（或安裝到 agent skills 目錄）
 

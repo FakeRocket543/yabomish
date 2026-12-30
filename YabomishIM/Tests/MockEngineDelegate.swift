@@ -13,6 +13,9 @@ class MockEngineDelegate: InputEngineDelegate {
     var pastedTexts: [String] = []
     var codeHints: [String] = []
     var llmPrompts: [String] = []
+    var translationTargets: [String] = []
+    var ocrRequests = 0
+    var proofreadRequests = 0
 
     func engineDidUpdateComposing(_ text: String) { composingUpdates.append(text) }
     func engineDidUpdateCandidates(_ candidates: [String]) { candidateUpdates.append(candidates) }
@@ -30,10 +33,16 @@ class MockEngineDelegate: InputEngineDelegate {
     func engineDidPasteText(_ text: String) { pastedTexts.append(text) }
     /// preset 樣板展開後請平台開輸入窗：記錄 prefill（{input} 已代入、{clip} 尚未代換）
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) { llmPrompts.append(prefill) }
+    func engineDidRequestTranslation(target: String) { translationTargets.append(target) }
+    func engineDidRequestClipboardOCR() { ocrRequests += 1 }
+    func engineDidRequestProofread() { proofreadRequests += 1 }
 
     func reset() {
         composingUpdates = []; candidateUpdates = []; commits = []
         commitPairs = []; clearCount = 0; toasts = []; modeHints = []; deleteBackCount = 0; suggestions = []
         llmPrompts = []
+        translationTargets = []
+        ocrRequests = 0
+        proofreadRequests = 0
     }
-}
+ }

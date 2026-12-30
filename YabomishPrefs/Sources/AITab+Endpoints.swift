@@ -31,7 +31,8 @@ extension AITab {
                             .buttonStyle(.link).font(Typo.caption)
                             .disabled(row.baseURL.isEmpty)
                             Button(role: .destructive) {
-                                if !row.name.isEmpty { AIKeychain.delete(account: "endpoint/\(row.name)") }
+                                // Keychain 項目在「儲存」成功時才依 old-live 差集清除，
+                                // 未儲存就關窗不會先把仍在 JSON 的端點金鑰刪掉。
                                 endpointRows.removeAll { $0.id == row.id }
                                 endpointDirty = true
                             } label: { Image(systemName: "minus.circle") }
@@ -151,9 +152,12 @@ extension AITab {
             }
             dict[row.name] = entry
         }
+        let endpointsURL = URL(fileURLWithPath: endpointsPath)
+        try? FileManager.default.createDirectory(at: endpointsURL.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
         guard let data = try? JSONSerialization.data(
             withJSONObject: dict, options: [.prettyPrinted, .sortedKeys]),
-            (try? data.write(to: URL(fileURLWithPath: endpointsPath), options: .atomic)) != nil
+            (try? data.write(to: endpointsURL, options: .atomic)) != nil
         else { endpointStatus = "寫入失敗"; return }
         endpointDirty = false
         endpointStatus = "已儲存 \(endpointRows.count) 筆，IM 端會自動重讀"

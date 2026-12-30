@@ -97,11 +97,9 @@ enum DomainData {
 
     static func binEntryCount(file: String) -> Int {
         if let n = entryCountCache[file] { return n }
-        let paths = [
-            "/Library/Input Methods/YabomishIM.app/Contents/Resources/\(file).bin",
+        let paths = PrefsStore.imResourcesCandidates.map { "\($0)/\(file).bin" } + [
             NSHomeDirectory() + "/Library/YabomishIM/\(file).bin",
-            Bundle.main.path(forResource: file, ofType: "bin")
-        ].compactMap { $0 }
+        ]
         var count = 0
         if let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
            let fh = FileHandle(forReadingAtPath: path) {

@@ -29,6 +29,13 @@ protocol InputEngineDelegate: AnyObject {
     /// 平台端負責 {clip} 剪貼簿取代）。`ai` 為該 preset 的 AI 來源覆寫（可 nil）。
     /// 預設 no-op。
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?)
+    /// `,,TR`：請平台用系統翻譯把剪貼簿文字翻成 target 語言（macOS 26+）。
+    func engineDidRequestTranslation(target: String)
+    /// `,,VA`：剪貼簿無文字但有圖片時，請平台以 Vision OCR 辨識後沿用貼上流程。
+    func engineDidRequestClipboardOCR()
+    /// `,,FIX`：請平台以 AFM 對目前語境做保守校對，先預覽再由使用者確認。
+    /// 預設 no-op（MINIMAL／未支援平台安全忽略）。
+    func engineDidRequestProofread()
     /// `,,PR` 裸指令：請平台開 preset 選擇器（非互動預設 no-op）。
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)])
     /// `,,RP`：固定窗歸位——重置水平對齊為中央、垂直偏移回預設,並立即重排。
@@ -43,6 +50,9 @@ extension InputEngineDelegate {
     func engineDidAFMSetStyle(_ text: String) {}
     func engineDidRequestLLM(_ prompt: String) {}
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
+    func engineDidRequestTranslation(target: String) {}
+    func engineDidRequestClipboardOCR() {}
+    func engineDidRequestProofread() {}
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
     func engineDidRepositionPanel() {}
     func engineDidOpenPrefs() {}
@@ -63,6 +73,12 @@ final class InputEngine {
         lock.lock(); defer { lock.unlock() }
         return body()
     }
+
+    /// Reverse-lookup mode flags/buffers live in a focused helper; shared
+    /// composing/candidates remain in `InputEngine` (public API + selection pipeline).
+    private lazy var reverseModes = ReverseLookupModes(host: self, lookup: zhuyinLookup)
+    /// Comma-command precedence/branch logic lives in a focused dispatcher.
+    private lazy var commaDispatcher = CommaCommandDispatcher(host: self)
 
     init(cinTable: CINTable? = nil,
          freqTracker: FreqTracker? = nil,
@@ -97,19 +113,10 @@ final class InputEngine {
     /// AFM 專用語境：保留最近 2 句（最多 64 字），句號不清、換行才清（與 trigram 的 _recentCommitted 分離）。
     private var _afmContext = ""
 
-    // Same-sound
-    private var _isSameSoundMode = false
-    private var _sameSoundBase = ""
-
-    // Zhuyin reverse lookup
-    private var _isZhuyinMode = false
-    private var _zhuyin = ZhuyinComposer()
-    private var _lastZhuyinQuery = ""
-
-    // Pinyin reverse lookup
-    private var _isPinyinMode = false
-    private var _pinyinSimplified = true
-    private var _pinyinBuffer = ""
+    // Reverse-lookup mode flags/buffers (zhuyin/pinyin/same-sound) live in
+    // `ReverseLookupModes`. Shared composing/candidates/commit-history state and
+    // pin/comma collection state stay here because they back public accessors,
+    // key collection, and the common selection/commit pipeline.
 
     // Pin mode: user picks candidates to fix their order
     private var _isPinMode = false
@@ -135,10 +142,10 @@ final class InputEngine {
     var afmContextText: String { sync { _afmContext } }
     var currentCandidates: [String] { sync { _currentCandidates } }
     var isEnglishMode: Bool { sync { _isEnglishMode } }
-    var isZhuyinMode: Bool { sync { _isZhuyinMode } }
-    var isPinyinMode: Bool { sync { _isPinyinMode } }
-    var isSameSoundMode: Bool { sync { _isSameSoundMode } }
-    var isInSpecialMode: Bool { sync { _isZhuyinMode || _isPinyinMode || _isSameSoundMode } }
+    var isZhuyinMode: Bool { sync { reverseModes.isZhuyinMode } }
+    var isPinyinMode: Bool { sync { reverseModes.isPinyinMode } }
+    var isSameSoundMode: Bool { sync { reverseModes.isSameSoundMode } }
+    var isInSpecialMode: Bool { sync { reverseModes.isInSpecialMode } }
     var inputMode: InputMode { sync { _inputMode } }
     var selKeys: [Character] { cinTable.selKeys }
     var currentModeLabel: String { sync { _modeLabel(for: _inputMode) } }
@@ -153,8 +160,8 @@ final class InputEngine {
 
     /// Internal computed (called from within queue)
     private var _currentModeName: String {
-        if _isZhuyinMode { return "zh" }
-        if _isSameSoundMode { return "to" }
+        if reverseModes.isZhuyinMode { return "zh" }
+        if reverseModes.isSameSoundMode { return "to" }
         return _inputMode.rawValue
     }
 
@@ -188,15 +195,7 @@ final class InputEngine {
         }
 
         // Same-sound mode: direct code input (no ' prefix)
-        if _isSameSoundMode && _composing.isEmpty && _sameSoundBase.isEmpty {
-            if char == "," {
-                // Don't intercept comma — let ,, command system handle it
-            } else if char >= "a" && char <= "z" || char == "*" {
-                _composing = String(char)
-                _refreshCandidates()
-                _notifyComposing(); _notifyCandidates(); return
-            }
-        }
+        if reverseModes.handleSameSoundDirectLetter(char) { return }
 
         if _composing == "," && char == "," {
             _isInCommaCommand = true; _commaCommandBuffer = ""; _composing = ",,"
@@ -326,17 +325,7 @@ final class InputEngine {
             }
             return
         }
-        if _isZhuyinMode {
-            if _currentCandidates.isEmpty && !_zhuyin.isEmpty {
-                _backspaceZhuyin()
-                if _zhuyin.isEmpty { delegate?.engineDidClearComposing() }
-                else { delegate?.engineDidUpdateComposing(_zhuyin.buffer) }
-            } else if !_currentCandidates.isEmpty {
-                _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidUpdateComposing(_zhuyin.buffer)
-            }
-            return
-        }
+        if reverseModes.handleZhuyinBackspaceIfActive() { return }
         if _composing.isEmpty {
             if !_recentCommitted.isEmpty { _recentCommitted = String(_recentCommitted.dropLast()) }
             if !_afmContext.isEmpty { _afmContext = String(_afmContext.dropLast()) }
@@ -354,12 +343,7 @@ final class InputEngine {
 
     func handleEnter() { sync {
         if _isInCommaCommand { _dispatchCommaCommand(); return }
-        if _isSameSoundMode && !_sameSoundBase.isEmpty {
-            // Same-sound: Enter dismisses homophone candidates, stay in mode
-            _sameSoundBase = ""; _composing = ""; _currentCandidates = []
-            delegate?.engineDidClearComposing(); _notifyCandidates()
-            return
-        }
+        if reverseModes.handleSameSoundEnterIfActive() { return }
         // Pin mode: Enter dismisses without committing the PIN: label
         if _isPinMode {
             _isPinMode = false; _pinCode = ""; _pinPicked = []
@@ -371,12 +355,10 @@ final class InputEngine {
     } }
 
     func handleEscape() { sync {
-        let wasSpecial = _isZhuyinMode || _isPinyinMode || _isSameSoundMode
+        let wasSpecial = reverseModes.isInSpecialMode
         if _isPinMode { _isPinMode = false; _pinCode = ""; _pinPicked = [] }
         if _isInCommaCommand { _isInCommaCommand = false; _commaCommandBuffer = "" }
-        if _isZhuyinMode { _isZhuyinMode = false; _clearZhuyinSlots() }
-        if _isPinyinMode { _isPinyinMode = false; _pinyinBuffer = "" }
-        _isSameSoundMode = false
+        reverseModes.resetForEscape()
         _currentCandidates = []; _notifyCandidates()
         _resetComposing()
         if wasSpecial { delegate?.engineDidShowModeHint(_currentModeLabel) }
@@ -390,7 +372,7 @@ final class InputEngine {
     } }
 
     func selectCandidate(at index: Int) { sync {
-        DebugLog.log("YabomishKB: selectCandidate idx=\(index) count=\(_currentCandidates.count) composing='\(_composing)' zhuyin=\(_isZhuyinMode ? 1 : 0)")
+        DebugLog.log("YabomishKB: selectCandidate idx=\(index) count=\(_currentCandidates.count) composing='\(_composing)' zhuyin=\(reverseModes.isZhuyinMode ? 1 : 0)")
         guard index < _currentCandidates.count else { return }
         // Pin mode: pick candidate into pinned list
         if _isPinMode && !_pinCode.isEmpty {
@@ -402,35 +384,8 @@ final class InputEngine {
             }
             return
         }
-        if _isZhuyinMode {
-            let full = _currentCandidates[index]
-            let char = String(full.prefix(1))
-            let codes = cinTable.reverseLookup(char)
-            _recordLookup(mode: "zh", query: _lastZhuyinQuery, char: char, codes: codes)
-            _commitText(char)
-            if !codes.isEmpty { delegate?.engineDidShowCodeHint("\(char) → \(codes.joined(separator: " / "))", duration: 3.0) }
-            _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates()
-            // Auto-exit zhuyin after committing
-            _exitZhuyinModeImpl()
-        } else if _isSameSoundMode && !_sameSoundBase.isEmpty {
-            // Same-sound step 2: user picked a homophone
-            let char = _currentCandidates[index]
-            let codes = cinTable.reverseLookup(char)
-            _recordLookup(mode: "to", query: _sameSoundBase, char: char, codes: codes)
-            DebugLog.log("YabomishKB: sameSound selectCandidate autoExit=\(prefs.homophoneAutoExit) base='\(_sameSoundBase)' char='\(char)'")
-            delegate?.engineDidCommit(_outputText(char))
-            // 同音 step 2 只更新 AFM 語境、不觸發 AFM：同音候選是反查結果而非連續組字，
-            // 以其續寫會汙染語境（且 _commitText 路徑同樣以 !_isSameSoundMode 排除觸發）。
-            recordCommitForAFM(char)
-            if !codes.isEmpty { delegate?.engineDidShowCodeHint("\(char) → \(codes.joined(separator: " / "))", duration: 3.0) }
-            _sameSoundBase = ""; _composing = ""; _currentCandidates = []
-            if prefs.homophoneAutoExit {
-                _isSameSoundMode = false
-                delegate?.engineDidShowModeHint(_currentModeLabel)
-            }
-            DebugLog.log("YabomishKB: sameSound after select isSameSound=\(_isSameSoundMode)")
-            delegate?.engineDidClearComposing(); _notifyCandidates()
-        } else if _composing.isEmpty {
+        if reverseModes.handleCandidateSelection(at: index) { return }
+        if _composing.isEmpty {
             // Bigram suggestion — commit directly
             _commitText(_currentCandidates[index])
         } else {
@@ -477,7 +432,7 @@ final class InputEngine {
     /// 不自動送字，只顯示 marked 字碼與候選窗，讓使用者接續選字。
     @discardableResult
     func adoptComposingCode(_ raw: String) -> Bool { sync {
-        guard !_isEnglishMode, !_isZhuyinMode, !_isPinyinMode, !_isSameSoundMode,
+        guard !_isEnglishMode, !reverseModes.isInSpecialMode,
               !_isPinMode, !_isInCommaCommand else { return false }
         guard let code = ModeSwitchHandoff.chineseCode(fromEnglishPrefix: raw,
                                                        maxLength: cinTable.maxCodeLength) else {
@@ -494,128 +449,52 @@ final class InputEngine {
     } }
 
     func exitZhuyinMode() { sync {
-        _exitZhuyinModeImpl()
+        reverseModes.exitZhuyinMode()
     } }
-
-    private func _exitZhuyinModeImpl() {
-        guard _isZhuyinMode else { return }
-        _isZhuyinMode = false
-        _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates()
-        delegate?.engineDidShowModeHint(_currentModeLabel)
-    }
 
     // MARK: - Pinyin lookup
 
     func exitPinyinMode() { sync {
-        _isPinyinMode = false; _pinyinBuffer = ""
-        _currentCandidates = []; _notifyCandidates()
-        delegate?.engineDidClearComposing()
+        reverseModes.exitPinyinMode()
     } }
 
     func handlePinyinLetter(_ ch: String) { sync {
-        guard _isPinyinMode else { return }
-        _pinyinBuffer += ch
-        _composing = _pinyinBuffer
-        _notifyComposing()
+        reverseModes.handlePinyinLetter(ch)
     } }
 
     func handlePinyinTone(_ tone: Int) { sync {
-        _handlePinyinToneImpl(tone)
+        reverseModes.handlePinyinTone(tone)
     } }
 
     func handlePinyinSpace() { sync {
-        guard _isPinyinMode else { return }
-        if !_pinyinBuffer.isEmpty { _handlePinyinToneImpl(1) }
+        reverseModes.handlePinyinSpace()
     } }
 
     func handlePinyinBackspace() { sync {
-        guard _isPinyinMode else { return }
-        if !_currentCandidates.isEmpty {
-            _currentCandidates = []; _notifyCandidates()
-            _composing = _pinyinBuffer; _notifyComposing()
-        } else if !_pinyinBuffer.isEmpty {
-            _pinyinBuffer = String(_pinyinBuffer.dropLast())
-            _composing = _pinyinBuffer; _notifyComposing()
-            if _pinyinBuffer.isEmpty { delegate?.engineDidClearComposing() }
-        }
+        reverseModes.handlePinyinBackspace()
     } }
 
     func handlePinyinEscape() { sync {
-        guard _isPinyinMode else { return }
-        if !_pinyinBuffer.isEmpty || !_currentCandidates.isEmpty {
-            _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-            delegate?.engineDidClearComposing()
-        } else {
-            _isPinyinMode = false; _pinyinBuffer = ""
-            _currentCandidates = []; _notifyCandidates()
-            delegate?.engineDidClearComposing()
-            delegate?.engineDidShowModeHint(_currentModeLabel)
-        }
+        reverseModes.handlePinyinEscape()
     } }
 
     func selectPinyinCandidate(at index: Int) { sync {
-        guard _isPinyinMode, index < _currentCandidates.count else { return }
-        let entry = _currentCandidates[index]
-        let char = String(entry.prefix(1))
-        delegate?.engineDidCommit(_outputText(char))
-        // 拼音反查選字只更新 AFM 語境、不觸發 AFM（理由同同音 step 2：反查字非連續組字結果）。
-        recordCommitForAFM(char)
-        let codes = cinTable.reverseLookup(char)
-        _recordLookup(mode: _pinyinSimplified ? "pys" : "pyt", query: _composing, char: char, codes: codes)
-        if !codes.isEmpty { delegate?.engineDidShowToast("\(char) → \(codes.joined(separator: " / "))") }
-        _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-        delegate?.engineDidClearComposing()
+        reverseModes.selectPinyinCandidate(at: index)
     } }
 
     // MARK: - Zhuyin
 
     func handleZhuyinSymbol(_ zy: String) { sync {
-        guard _zhuyin.input(zy) else { return }
-        delegate?.engineDidUpdateComposing(_zhuyin.buffer)
+        reverseModes.handleZhuyinSymbol(zy)
     } }
 
     func handleZhuyinTone(_ tone: String) { sync {
-        guard !_zhuyin.isEmpty else { return }
-        let zhuyin = tone == "˙" ? "˙" + _zhuyin.buffer : _zhuyin.buffer + tone
-        _zhuyinLookup(zhuyin)
+        reverseModes.handleZhuyinTone(tone)
     } }
 
     func handleZhuyinSpace() { sync {
-        guard !_zhuyin.isEmpty else { return }
-        _zhuyinLookup(_zhuyin.buffer)  // tone 1
+        reverseModes.handleZhuyinSpace()
     } }
-
-    private func _zhuyinLookup(_ zhuyin: String) {
-        _lastZhuyinQuery = zhuyin
-        let raw = zhuyinLookup.charsForZhuyin(zhuyin)
-        guard !raw.isEmpty else { return }
-        let chars = zhuyinLookup.sortByFreq(raw, prevChar: _prevCommitted, curZhuyin: zhuyin)
-        _currentCandidates = chars.map { char in
-            let codes = cinTable.reverseLookup(char)
-            return codes.isEmpty ? char : "\(char) \(codes.joined(separator: "/"))"
-        }
-        delegate?.engineDidUpdateComposing(zhuyin)
-        _notifyCandidates()
-    }
-
-    private func _clearZhuyinSlots() {
-        _zhuyin.clear(); _lastZhuyinQuery = ""
-    }
-
-    private func _backspaceZhuyin() {
-        _zhuyin.backspace()
-    }
-    // MARK: - Same-Sound
-
-    private func _handleSameSound() {
-        let results = zhuyinLookup.lookup(_sameSoundBase)
-        DebugLog.log("YabomishKB: handleSameSound base=\(_sameSoundBase) results=\(results.count)")
-        guard let first = results.first else { _resetComposing(); return }
-        _currentCandidates = zhuyinLookup.sortByFreq(first.chars)
-        _composing = _sameSoundBase
-        delegate?.engineDidUpdateComposing("\(_sameSoundBase)[\(first.zhuyin)]")
-        _notifyCandidates()
-    }
 
     /// 輸出層轉換:文件空間(送出文字)套 outputSimplified。
     /// 所有「直接 engineDidCommit」的路徑(同音 step2/拼音反查/,,LH 傾倒)
@@ -628,338 +507,38 @@ final class InputEngine {
 
     // MARK: - ,, Command
 
+    /// Thin wrapper: captures the raw `,,` buffer, clears collecting state,
+    /// resets composing, then hands branch ordering to `CommaCommandDispatcher`.
     private func _dispatchCommaCommand() {
         let raw = _commaCommandBuffer
-        let cmd = raw.lowercased()
-        _isInCommaCommand = false; _commaCommandBuffer = ""
+        _isInCommaCommand = false
+        _commaCommandBuffer = ""
         _resetComposing()
-        // 完整自訂名優先（只對 pr、ai 前綴）：commands.json 精確命中 text／shell／open／hermes 條目時，
-        // 先於下面的 pr、ai 分支派送（例如 text 條目 prod）。內建碼、模式碼與 x、unpin 家族仍先於自訂條目，
-        // 判斷見 CommaCommandRunner.customOverridesBuiltin。
-        if CommaCommandRunner.customOverridesBuiltin(cmd) {
-            if !_dispatchExecutableEntry(cmd) {
-                delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤")
-            }
-            return
-        }
-        #if !MINIMAL
-        // ,,PR → prompt preset 選擇器；,,PR<key><input> 直接解析 preset。
-        // 注意要先於 ,,AI 判斷（"pr…" 不含 "ai" 前綴，但順序可讀性為重），
-        // 也先於 ,,P（cmd=="p" 是精確比對，不衝突）。
-        // variant-matrix llm-commands: nano 離線承諾,LLM/preset/AFM 語境家族編譯期剔除。
-        if cmd.hasPrefix("pr") {
-            let sub = String(raw.dropFirst(2))
-            if sub.isEmpty {
-                delegate?.engineDidOpenPresetPicker(CommaCommandRunner.presets)
-            } else if let hit = CommaCommandRunner.resolvePreset(sub),
-                      let template = hit.command.prompt {
-                let filled = template.replacingOccurrences(of: "{input}",
-                                                         with: hit.rest.trimmingCharacters(in: .whitespaces))
-                delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: hit.command.ai)
-            } else {
-                // 未知碼 → 開選單當 fallback（比吐一行錯誤有用——清單本身就是答案）
-                delegate?.engineDidShowToast("無此 preset：\(sub)")
-                delegate?.engineDidOpenPresetPicker(CommaCommandRunner.presets)
-            }
-            return
-        }
-        // ,,AFMR / ,,AFM<文字>：會話級 AFM 語境（platform 記憶體保存，deactivate 失效）。
-        // inline 組字只能收 ASCII，中文語境需以 ,,AFM 開窗輸入（見 engineDidOpenLLMPrompt 路徑之外的專用提示）。
-        if cmd == "afmr" {
-            // AFM 未開啟時明確提示（不靜默重置——,,AFMR 在未啟用時本無效果，toast 讓使用者知道要先去設定開啟）
-            guard prefs.afmSuggest else {
-                delegate?.engineDidShowToast("AFM 未開啟（設定 → 聯想）"); return
-            }
-            delegate?.engineDidAFMSetStyle("")
-            delegate?.engineDidShowToast("AFM 語境已回預設")
-            return
-        }
-        if cmd.hasPrefix("afm") {
-            guard prefs.afmSuggest else {
-                delegate?.engineDidShowToast("AFM 未開啟（設定 → 聯想）"); return
-            }
-            let inline = String(raw.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-            if !inline.isEmpty {
-                delegate?.engineDidAFMSetStyle(inline)
-                delegate?.engineDidShowToast("AFM 語境：\(String(inline.prefix(20)))")
-            } else {
-                delegate?.engineDidShowToast("AFM 語境：打 ,,AFM<文字> 設定（中文請用浮動窗 ,,AI 路徑輸入後貼上），,,AFMR 回預設")
-            }
-            return
-        }
-        // ,,AI → 開獨立 prompt 浮動窗（可打中文，inline 組字只能收 ASCII）；
-        // ,,AI<prompt> 保留直寫：有內容直接送、空內容開窗。
-        if cmd.hasPrefix("ai") {
-            let inline = String(raw.dropFirst(2)).trimmingCharacters(in: .whitespaces)
-            if !inline.isEmpty {
-                // 生成中 toast 由 controller 端 showModeToast 發（mode-aware 文案），
-                // 這裡不重複——會兩連閃。
-                delegate?.engineDidRequestLLM(inline)
-            } else {
-                delegate?.engineDidOpenLLMPrompt(prefill: "", ai: nil)
-            }
-            return
-        }
-        #endif
-        #if !MINIMAL
-        let modeMap = CommaCommandHelp.modeMap
-        #endif
-        if cmd == "rs" { freqTracker.reset(); delegate?.engineDidShowToast("字頻已重置"); return }
-        if cmd == "rp" {
-            // 固定窗歸位中央:重置對齊/偏移偏好並立即重排（controller 端實作）
-            delegate?.engineDidRepositionPanel()
-            delegate?.engineDidShowToast("候選窗已歸位（中央）")
-            return
-        }
-        if cmd == "lh" {
-            let entries = freqTracker.recentLookups(limit: 20)
-            guard !entries.isEmpty else {
-                delegate?.engineDidShowToast("查字歷史：空白"); return
-            }
-            var lines = ["查字歷史（最近 \(entries.count) 筆，新→舊；,,RH 清除）"]
-            for (i, e) in entries.enumerated() {
-                lines.append("\(i + 1). \(e.char) \(e.code)" + (e.query.isEmpty ? "" : " ←\(e.query)"))
-            }
-            let dumpText = lines.joined(separator: "\n")
-            delegate?.engineDidCommit(_outputText(dumpText))
-            recordCommitForAFM(dumpText)  // 多行傾倒含換行 → AFM 語境依規則清空
-            return
-        }
-        if cmd == "rh" { freqTracker.clearLookups(); delegate?.engineDidShowToast("查字歷史已清除"); return }
-        if cmd == "rl" {
-            // 說明文字自始宣稱 ,,RL 可用；與 AppDelegate 的 reloadTables
-            // 觀察者執行同一組重載（reload 已把編譯移到鎖外，不阻塞打字）
-            cinTable.reload()
-            CommaCommandRunner.reload()
-            #if !MINIMAL
-            UserSnippets.shared.reload()
-            #endif
-            delegate?.engineDidShowToast("已重載字表與自訂指令")
-            return
-        }
-        if cmd == "pin" {
-            _isZhuyinMode = false; _clearZhuyinSlots()
-            _isSameSoundMode = false; _sameSoundBase = ""
-            _isPinyinMode = false; _pinyinBuffer = ""
-            _isPinMode = true; _pinCode = ""; _pinPicked = []
-            _composing = "PIN:"; _currentCandidates = []
-            _notifyComposing(); _notifyCandidates()
-            delegate?.engineDidShowToast("固定排序：輸入碼→選字→空白確認")
-            return
-        }
-        if cmd.hasPrefix("unpin") {
-            let arg = String(cmd.dropFirst(5))  // e.g. "unpina" → "a"
-            if arg.isEmpty {
-                delegate?.engineDidShowToast("用法：,,UNPIN + 碼（如 ,,UNPINa）")
-            } else if freqTracker.pinnedChars(forCode: arg) != nil {
-                freqTracker.unpin(code: arg)
-                delegate?.engineDidShowToast("已解除 \(arg) 的固定排序")
-            } else {
-                delegate?.engineDidShowToast("\(arg) 無固定排序")
-            }
-            return
-        }
-        #if !MINIMAL
-        if cmd == "sg" {
-            let on = !YabomishPrefs.suggestEnabled
-            YabomishPrefs.suggestEnabled = on
-            delegate?.engineDidShowToast(on ? "聯想 ON" : "聯想 OFF"); return
-        }
-        if cmd == "fm" {
-            let on = !YabomishPrefs.afmSuggest
-            YabomishPrefs.afmSuggest = on
-            YabomishPrefs.postPrefsChanged()
-            delegate?.engineDidShowToast(on ? "AFM 補句 ON" : "AFM 補句 OFF")
-            if on { maybeTriggerAFM() }
-            return
-        }
-        if cmd.hasPrefix("x") {
-            let sub = String(cmd.dropFirst())
-            if let result = ContextProfileCommands.dispatch(sub: sub) {
-                if let mode = result.inputMode { _inputMode = mode }
-                delegate?.engineDidShowToast(result.toast)
-                return
-            }
-        }
-        #endif
-        // ── 剪貼簿處理 ,,v 系列 ──
-        if cmd == "v" || cmd == "vt" || cmd == "vs" || cmd == "va" {
-            guard let text = ClipboardProcessor.plainText(), !text.isEmpty else {
-                delegate?.engineDidShowToast("剪貼簿為空"); return
-            }
-            let result: String
-            switch cmd {
-            case "vt":  result = ClipboardProcessor.toTraditional(text)
-            case "vs":  result = ClipboardProcessor.toSimplifiedWithTaiwanTerms(text)
-            case "va":
-                let auto = ClipboardProcessor.autoConvert(text)
-                result = auto.text
-                delegate?.engineDidShowToast(auto.action.toast)
-            default:    result = text
-            }
-            delegate?.engineDidPasteText(result); return
-        }
-        if cmd == "c" { delegate?.engineDidShowToast(_currentModeLabel); return }
-        #if os(macOS)
-        // ,,B/,,F：app 啟動歷史的前進後退（自有 MRU，比 Cmd+Tab 點按強，零權限）
-        if cmd == "b" {
-            let name = AppSwitchTracker.shared.back()
-            delegate?.engineDidShowToast(name != nil ? "→ \(name!)" : "無更早的 app 記錄")
-            return
-        }
-        if cmd == "f" {
-            let name = AppSwitchTracker.shared.forward()
-            delegate?.engineDidShowToast(name != nil ? "→ \(name!)" : "已是最近切換的 app")
-            return
-        }
-        #endif
-        if cmd == "p" {
-            // 偏好程式路徑由平台解析（macOS: stable↔dev prefs app）；
-            // 集中走 delegate，跟選單「偏好設定⋯」共用同一條路。
-            delegate?.engineDidOpenPrefs()
-            return
-        }
-        #if !MINIMAL
-        // variant-matrix zhuyin-input: nano 單一嘸蝦米焦點,注音模式編譯期剔除。
-        if cmd == "zh" {
-            _isZhuyinMode.toggle()
-            if _isZhuyinMode {
-                _isSameSoundMode = false; _sameSoundBase = ""
-                _isPinyinMode = false; _pinyinBuffer = ""
-            }
-            delegate?.engineDidShowModeHint(_isZhuyinMode ? "注" : _currentModeLabel)
-            if !_isZhuyinMode { _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates() }
-            return
-        }
-        #endif
-        if cmd == "h" {
-            #if MINIMAL
-            let suggestCommands = false
-            #else
-            let suggestCommands = true
-            #endif
-            let helpText = CommaCommandHelp.helpText(suggestCommands: suggestCommands)
-            delegate?.engineDidCommit(helpText)
-            recordCommitForAFM(helpText)  // 多行說明含換行 → AFM 語境依規則清空
-            return
-        }
-        #if !MINIMAL
-        // variant-matrix pinyin-input: 拼音模式編譯期剔除。
-        if cmd == "pys" || cmd == "pyt" {
-            let entering = !_isPinyinMode || (cmd == "pys") != _pinyinSimplified
-            if entering {
-                _isPinyinMode = true; _pinyinSimplified = (cmd == "pys")
-                _isZhuyinMode = false; _clearZhuyinSlots()
-                _isSameSoundMode = false; _sameSoundBase = ""
-                _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidShowModeHint(cmd == "pys" ? "拼簡" : "拼繁")
-            } else {
-                _isPinyinMode = false; _pinyinBuffer = ""
-                _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidClearComposing()
-                delegate?.engineDidShowModeHint(_currentModeLabel)
-            }
-            return
-        }
-        #endif
-        #if !MINIMAL
-        // variant-matrix same-sound: 同音字模式(依賴 ZhuyinLookup)編譯期剔除。
-        if cmd == "to" {
-            _isSameSoundMode.toggle()
-            if _isSameSoundMode {
-                _isZhuyinMode = false; _clearZhuyinSlots()
-                _isPinyinMode = false; _pinyinBuffer = ""
-                _sameSoundBase = ""; _composing = ""
-                delegate?.engineDidClearComposing()
-                delegate?.engineDidShowModeHint("同音字模式：打碼送字後列同音字")
-            } else {
-                _sameSoundBase = ""; _composing = ""
-                delegate?.engineDidClearComposing()
-                _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidShowModeHint(_currentModeLabel)
-            }
-            return
-        }
-        #endif
-        // ── 模式碼 t/s/sp/sl/ts/st/j：先於 commands.json 與 preset。
-        // 自訂條目無法覆蓋：text 條目 t 不會蓋掉 ,,T，preset s 不會吃掉 ,,SP。
-        #if !MINIMAL
-        // variant-matrix input-modes-7: 七模式切換編譯期剔除(nano 單一模式)。
-        if let mode = modeMap[cmd] {
-            // 清除所有查詢模式旗標
-            _isZhuyinMode = false; _clearZhuyinSlots()
-            _isSameSoundMode = false; _sameSoundBase = ""
-            _isPinyinMode = false; _pinyinBuffer = ""
-            _isPinMode = false; _pinCode = ""; _pinPicked = []
-            _currentCandidates = []; _notifyCandidates()
-            _inputMode = mode
-            delegate?.engineDidShowModeHint(_modeLabel(for: mode))
-            return
-        }
-        #endif
-        // ── 外部指令 commands.json 的 text／shell／open／hermes：不以 x、unpin 開頭的非保留名稱已在早期分派處理。
-        // MINIMAL 編譯沒有 x 家族內建，x 開頭的同名條目在這裡派送（完整版的 x 分支一律先回傳，走不到這裡）。
-        if !CommaCommandRunner.isReservedToken(cmd), CommaCommandRunner.isExecutableEntry(cmd) {
-            if !_dispatchExecutableEntry(cmd) {
-                delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤")
-            }
-            return
-        }
-        #if !MINIMAL
-        // ── 這裡只剩 preset 型別：,,IG 或 ,,IG〈補打〉，最長 key 前綴比對、殘餘代入 {input}。
-        // 保留字不做前綴比對，preset "s" 不會吃掉 ,,SP。
-        // variant-matrix llm-commands: preset fallback 亦屬 LLM 家族,編譯期剔除。
-        if !CommaCommandRunner.isReservedToken(cmd),
-           let hit = CommaCommandRunner.resolvePreset(cmd),
-           let template = hit.command.prompt {
-            let filled = template.replacingOccurrences(
-                of: "{input}", with: hit.rest.trimmingCharacters(in: .whitespaces))
-            delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: hit.command.ai)
-            return
-        }
-        #endif
-        // 指令存在但殘缺（preset 缺 prompt、未知型別）→ 報錯
-        if !CommaCommandRunner.isReservedToken(cmd), CommaCommandRunner.commands[cmd] != nil {
-            delegate?.engineDidShowToast("指令 ,,\(cmd.uppercased()) 格式錯誤"); return
-        }
-        delegate?.engineDidShowToast("未知命令 ,,\(cmd.uppercased())\n輸入 ,,H 查看說明")
-    }
-
-    /// commands.json 的 text／shell／open／hermes 條目派送。回傳 false 表示條目殘缺，由呼叫端報錯。
-    private func _dispatchExecutableEntry(_ cmd: String) -> Bool {
-        if let expanded = CommaCommandRunner.expandText(cmd) {
-            delegate?.engineDidCommit(expanded)
-            return true
-        }
-        return CommaCommandRunner.tryExecute(cmd, toast: { [weak self] msg in
-            DispatchQueue.main.async { self?.delegate?.engineDidShowToast(msg) }
-        }, deliver: { [weak self] text in
-            DispatchQueue.main.async { self?.delegate?.engineDidPasteText(text) }
-        })
+        commaDispatcher.dispatch(raw: raw)
     }
 
     /// Switch to a named mode (used by space-swipe cycle). Returns the display label.
     @discardableResult
     func switchToMode(_ name: String) -> String { sync {
         let modeMap = CommaCommandHelp.modeMap
+        #if !MINIMAL
         if name == "zh" {
-            if !_isZhuyinMode { _isZhuyinMode = true; _clearZhuyinSlots() }
-            _isSameSoundMode = false; _sameSoundBase = ""; _composing = ""
+            reverseModes.switchToZhuyinMode()
             delegate?.engineDidShowModeHint("注")
             return "注"
         }
         if name == "to" {
-            if !_isSameSoundMode {
-                _isSameSoundMode = true; _sameSoundBase = ""; _composing = ""
+            let newlyEntered = reverseModes.switchToSameSoundMode()
+            if newlyEntered {
                 delegate?.engineDidClearComposing()
             }
-            if _isZhuyinMode { _exitZhuyinModeImpl() }
+            if reverseModes.isZhuyinMode { reverseModes.exitZhuyinMode() }
             delegate?.engineDidShowModeHint("同音字模式")
             return "同"
         }
+        #endif
         // Regular input mode
-        if _isZhuyinMode { _isZhuyinMode = false; _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates() }
-        if _isSameSoundMode { _isSameSoundMode = false; _sameSoundBase = ""; _composing = "" }
+        reverseModes.resetForRegularInputModeSwitch()
         if let mode = modeMap[name] {
             _inputMode = mode
             let label = _modeLabel(for: mode)
@@ -968,28 +547,6 @@ final class InputEngine {
         }
         return ""
     } }
-
-    // MARK: - Internal impl (called from within queue, no locking)
-
-    private func _handlePinyinToneImpl(_ tone: Int) {
-        guard _isPinyinMode, !_pinyinBuffer.isEmpty else { return }
-        let pinyin = _pinyinBuffer + "\(tone)"
-        let chars = zhuyinLookup.charsForPinyin(pinyin)
-        guard !chars.isEmpty else { return }
-        let display: [String]
-        if _pinyinSimplified {
-            let t2s = cinTable.t2s
-            var seen = Set<String>()
-            display = chars.compactMap { c in
-                let s = t2s[c] ?? c; return seen.insert(s).inserted ? s : nil
-            }
-        } else { display = chars }
-        _currentCandidates = display.map { c in
-            let codes = cinTable.reverseLookup(c)
-            return codes.isEmpty ? c : "\(c) \(codes.joined(separator: "/"))"
-        }
-        _composing = pinyin; _notifyComposing(); _notifyCandidates()
-    }
 
     // MARK: - Internal
 
@@ -1057,8 +614,8 @@ final class InputEngine {
     /// afmInEnglishMode(POC opt-in)開啟時放行。必須在引擎鎖內呼叫。
     private func maybeTriggerAFM() {
         #if !MINIMAL
-        let pass = prefs.afmSuggest && !_isSameSoundMode && !_isZhuyinMode && (!_isEnglishMode || prefs.afmInEnglishMode)
-        DebugLog.log("AFM trig pass=\(pass) afm=\(prefs.afmSuggest) eng=\(_isEnglishMode) engOK=\(prefs.afmInEnglishMode) zhuyin=\(_isZhuyinMode) ss=\(_isSameSoundMode) ctx='\(_afmContext.suffix(30))'")
+        let pass = prefs.afmSuggest && !reverseModes.isSameSoundMode && !reverseModes.isZhuyinMode && (!_isEnglishMode || prefs.afmInEnglishMode)
+        DebugLog.log("AFM trig pass=\(pass) afm=\(prefs.afmSuggest) eng=\(_isEnglishMode) engOK=\(prefs.afmInEnglishMode) zhuyin=\(reverseModes.isZhuyinMode) ss=\(reverseModes.isSameSoundMode) ctx='\(_afmContext.suffix(30))'")
         if pass {
             delegate?.engineDidAFMSuggest(context: _afmContext)
         }
@@ -1074,24 +631,19 @@ final class InputEngine {
         maybeTriggerAFM()
     } }
 
+    /// `,,FIX` 接受後把 AFM 語境尾段換成校正文字，避免後續補全仍吃舊錯字。
+    func replaceAFMContextForProofread(original: String, corrected: String) { sync {
+        guard !_afmContext.isEmpty, _afmContext.hasSuffix(original) else { return }
+        let prefix = String(_afmContext.dropLast(original.count))
+        _afmContext = String((prefix + corrected).suffix(64))
+    } }
+
     private func _commitText(_ text: String) {
-        DebugLog.log("YabomishKB: commitText='\(text)' composing='\(_composing)' sameSound=\(_isSameSoundMode ? 1 : 0)")
+        DebugLog.log("YabomishKB: commitText='\(text)' composing='\(_composing)' sameSound=\(reverseModes.isSameSoundMode ? 1 : 0)")
         // Same-sound step 2 via Space/VRSF — 這條路不經過 selectCandidate 分支，補記查字歷史
-        if _isSameSoundMode && !_sameSoundBase.isEmpty,
-           text.count == 1, _currentCandidates.contains(text) {
-            _recordLookup(mode: "to", query: _sameSoundBase, char: text,
-                          codes: cinTable.reverseLookup(text))
-        }
+        reverseModes.preCommitRecordSameSoundIfNeeded(text: text)
         // Same-sound step 1 → step 2
-        if _isSameSoundMode && _sameSoundBase.isEmpty && text.count == 1 {
-            let results = zhuyinLookup.lookup(text)
-            DebugLog.log("YabomishKB: sameSound lookup char=\(text) results=\(results.count)")
-            if !results.isEmpty {
-                _sameSoundBase = text
-                DebugLog.log("YabomishKB: sameSound base=\(text) zhuyin=\(results.first?.zhuyin ?? "?") chars=\(results.first?.chars.count ?? 0)")
-                _handleSameSound(); return
-            }
-        }
+        if reverseModes.beginSameSoundStepIfNeeded(text: text) { return }
 
         // 輸出簡體（variant-matrix output-conversion）：只轉送出層,
         // 內部候選/頻率/語境追蹤一律留在原字空間——學習與字表一致。
@@ -1102,7 +654,7 @@ final class InputEngine {
         } else {
             delegate?.engineDidCommit(outText)
         }
-        if !_composing.isEmpty && !_isSameSoundMode {
+        if !_composing.isEmpty && !reverseModes.isSameSoundMode {
             freqTracker.record(code: _composing, char: text)
             freqTracker.recordBigram(prev: _lastCommitted, char: text)
             if !_prevCommitted.isEmpty {
@@ -1125,17 +677,8 @@ final class InputEngine {
 
         _composing = ""; _currentCandidates = []
         _isWildcard = false
-        if _isSameSoundMode {
-            // Stay in same-sound mode — reset for next character
-            _sameSoundBase = ""; _composing = ""
-            if prefs.homophoneAutoExit {
-                _isSameSoundMode = false
-                delegate?.engineDidShowModeHint(_currentModeLabel)
-            }
-            DebugLog.log("YabomishKB: commitText sameSound after isSameSound=\(_isSameSoundMode) autoExit=\(prefs.homophoneAutoExit)")
+        if reverseModes.finishCommitSameSound() {
             delegate?.engineDidClearComposing()
-        } else {
-            _sameSoundBase = ""
         }
         _notifyCandidates()
 
@@ -1143,14 +686,14 @@ final class InputEngine {
             let codes = cinTable.reverseLookup(text)
             if !codes.isEmpty {
                 let hint = "\(text) → \(codes.joined(separator: " / "))"
-                let dur = (_isSameSoundMode || _isZhuyinMode) ? 3.0 : 1.5
+                let dur = (reverseModes.isSameSoundMode || reverseModes.isZhuyinMode) ? 3.0 : 1.5
                 delegate?.engineDidShowCodeHint(hint, duration: dur)
             }
         }
 
     // 聯想
     #if !MINIMAL
-    if prefs.suggestEnabled && !_isSameSoundMode && !_isZhuyinMode {
+    if prefs.suggestEnabled && !reverseModes.isSameSoundMode && !reverseModes.isZhuyinMode {
         let results = suggestionEngine.suggest(recentCommitted: _recentCommitted, lastText: text)
             if !results.isEmpty {
                 delegate?.engineDidSuggest(results)
@@ -1179,7 +722,7 @@ final class InputEngine {
         DebugLog.log("YabomishKB: commitSnippet='\(text)' composing='\(_composing)'")
         delegate?.engineDidCommit(text)
         _composing = ""; _currentCandidates = []; _currentSnippet = nil
-        _isWildcard = false; _sameSoundBase = ""
+        _isWildcard = false; reverseModes.clearSameSoundBase()
         _notifyCandidates(); delegate?.engineDidClearComposing()
         _prevCommitted = _lastCommitted
         _lastCommitted = text.isEmpty ? "" : String(text.suffix(1))
@@ -1194,13 +737,79 @@ final class InputEngine {
 
     private func _resetComposing() {
         _composing = ""; _currentCandidates = []; _isWildcard = false
-        _sameSoundBase = ""
+        reverseModes.clearSameSoundBase()
         _isInCommaCommand = false; _commaCommandBuffer = ""
-        _clearZhuyinSlots()
+        reverseModes.clearZhuyinSlots()
         delegate?.engineDidClearComposing()
         _notifyCandidates()
     }
 
     private func _notifyComposing() { delegate?.engineDidUpdateComposing(_composing) }
     private func _notifyCandidates() { delegate?.engineDidUpdateCandidates(_currentCandidates) }
+}
+
+// MARK: - ReverseLookupModeHost
+
+extension InputEngine: ReverseLookupModeHost {
+    var prevCommitted: String { _prevCommitted }
+    var homophoneAutoExit: Bool { prefs.homophoneAutoExit }
+
+    func setComposing(_ text: String) { _composing = text }
+    func notifyComposing() { _notifyComposing() }
+    func notifyCandidates() { _notifyCandidates() }
+    func refreshCandidates() { _refreshCandidates() }
+    func commitText(_ text: String) { _commitText(text) }
+    func outputText(_ text: String) -> String { _outputText(text) }
+    func recordLookup(mode: String, query: String, char: String, codes: [String]) {
+        _recordLookup(mode: mode, query: query, char: char, codes: codes)
+    }
+    func recordAFMCommit(_ text: String) { recordCommitForAFM(text) }
+    func resetComposing() { _resetComposing() }
+}
+
+// MARK: - CommaCommandHost
+
+extension InputEngine: CommaCommandHost {
+    var commaAFMSuggestEnabled: Bool { prefs.afmSuggest }
+    func commaOutputText(_ text: String) -> String { _outputText(text) }
+    func commaRecordCommitForAFM(_ text: String) { recordCommitForAFM(text) }
+    func commaMaybeTriggerAFM() { maybeTriggerAFM() }
+    func commaSetInputMode(_ mode: InputEngine.InputMode) { _inputMode = mode }
+    func commaApplyInputMode(_ mode: InputEngine.InputMode) -> String {
+        reverseModes.resetSpecialModesForModeCommand()
+        _isPinMode = false; _pinCode = ""; _pinPicked = []
+        _currentCandidates = []; _notifyCandidates()
+        _inputMode = mode
+        return _modeLabel(for: mode)
+    }
+    func commaEnterPinMode() {
+        reverseModes.resetAllForPinCommand()
+        _isPinMode = true; _pinCode = ""; _pinPicked = []
+        _composing = "PIN:"; _currentCandidates = []
+        _notifyComposing(); _notifyCandidates()
+    }
+    func commaToggleZhuyinMode() -> Bool {
+        reverseModes.toggleZhuyinForCommand()
+    }
+    func commaFinishDisablingZhuyin() {
+        reverseModes.clearZhuyinSlots()
+        _currentCandidates = []
+        _notifyCandidates()
+    }
+    var commaIsPinyinMode: Bool { reverseModes.isPinyinMode }
+    var commaIsPinyinSimplified: Bool { reverseModes.isPinyinSimplified }
+    func commaEnterPinyinMode(simplified: Bool) {
+        reverseModes.beginPinyinModeForCommand(simplified: simplified)
+    }
+    func commaExitPinyinMode() {
+        reverseModes.endPinyinModeForCommand()
+    }
+    func commaNotifyCandidates() { _notifyCandidates() }
+    func commaClearCandidatesAndNotify() {
+        _currentCandidates = []
+        _notifyCandidates()
+    }
+    func commaToggleSameSoundMode() -> Bool {
+        reverseModes.toggleSameSoundForCommand()
+    }
 }

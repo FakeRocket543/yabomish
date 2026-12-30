@@ -84,24 +84,6 @@ class YabomishInputController: IMKInputController {
     static weak var activeSession: YabomishInputController?
     private static var yabomishWasActive = false
 
-    // AFM per-instance 狀態（宣告放在主 class 本體：extension 不得含 stored property）。
-    // 與 engine 同為 per-client 生命週期；僅 _afmGen 保持靜態，作為跨 session 作廢計數——
-    // 任一 session 的啟用／停用 bump 後，其他 session 的在途 completion 皆因 gen 不符而失效。
-    var afmSessionStyle: String? = nil
-    static var _afmGen = 0
-    var afmPendingWork: DispatchWorkItem?
-    /// 最近一次 AFM 建議（供退格至空 re-arm，不重呼模型）；30 秒過期。
-    var afmLastSuggestion: String?
-    var afmLastContext: String = ""
-    var afmLastTime: Date = .distantPast
-    /// 快取建議產生時的目標語言（英文模式／英文語境尾巴）；模式切換時防舊語言 re-arm。
-    var afmLastEnglish = false
-    /// AFM ghost 顯示計時器（afmDisplayTimeout 秒後自動清除；0=不清除）。
-    var afmDismissWork: DispatchWorkItem?
-    /// 候選窗目前顯示的是 AFM ghost（非組字候選）——任何按鍵活動即消滅；
-    /// 僅 afmComplete26／afmRearmIfNeeded 顯示點設 true，dismiss／接受／新組字時清。
-    var afmGhostVisible = false
-
     /// App 啟動後的一次性背景任務：字頻同步資料夾合併（syncFolder ↔ freq.db）。
     /// 於背景執行緒觸發，避免 FreqTracker 首次建立時的 SQLite／JSON I/O 落在主執行緒。
     static func startBackgroundTasks() {
@@ -123,10 +105,26 @@ class YabomishInputController: IMKInputController {
     }()
 
     var panel: CandidatePanel { CandidatePanel.shared }
+    /// 剪貼簿非同步流程的協調器：持有 request/session 狀態，controller 只負責路由。
+    let translationCoordinator = ClipboardTranslationCoordinator()
+    let ocrCoordinator = ClipboardOCRCoordinator()
+    /// 英文聯想／next-word 狀態與候選流程（控制器的 engPrefix 等為相容代理）。
+    let englishSuggestion = EnglishSuggestionCoordinator()
+    /// AFM 停頓補全狀態與流程（cross-session 作廢計數在 coordinator 內為 static）。
+    let afmCompletion = AFMCompletionCoordinator()
+    #if !MINIMAL
+    /// `,,FIX` 校對流程與目前候選窗預覽（nano 編譯期剔除）。
+    let afmProofread = AFMProofreadCoordinator()
+    var proofreadPreview: AFMProofreadPreview?
+    /// LLM 指令／浮窗／runFM 流程（整檔 #if !MINIMAL：nano 離線契約）。
+    let llmCommand = LLMCommandCoordinator()
+    #endif
     /// 文件空間(轉換後)最後送出單元——delete-back 計量用。
     /// 學習鏈留原字空間(freq 表以原字為鍵),此處必須與文件內容一致,
     /// 否則擴展區字元(俓→𠇹,UTF-16 長 1→2)退格只刪半個字。
     private var _lastOutputUnit = ""
+    /// 一般聯想／英文 next-word 面板的自動收起計時（AFM ghost 由 AFM coordinator 自己計時）。
+    private var suggestDismissWork: DispatchWorkItem?
 
     // MARK: - Key Handling
 
@@ -153,6 +151,10 @@ class YabomishInputController: IMKInputController {
                     newEngineLastCapsLockOn = event.modifierFlags.contains(.capsLock)
                 }
                 if !engine.composing.isEmpty { engine.handleEscape() }
+                #if !MINIMAL
+                afmProofread.invalidate()
+                cancelProofread(clearPanel: false)
+                #endif
                 panel.hide()
                 if !Self.didNotifySecureInput {
                     Self.didNotifySecureInput = true
@@ -164,146 +166,8 @@ class YabomishInputController: IMKInputController {
         return handleWithNewEngine(event, client: client)
     }
 
-    // MARK: - HUD Toast（模式切換／查碼提示共用流程）
-
-    private static var modeWindow: NSPanel?
-    private static var codeHintWindow: NSPanel?
-
-    /// 提示視窗的靜態槽位：兩種提示各自獨立，互不覆蓋。
-    private enum ToastSlot {
-        case mode
-        case codeHint
-    }
-
-    /// 垂直位置：模式提示置中；查碼提示固定在中線上方 60pt。
-    private enum ToastVertical {
-        case centered
-        case fixedOffset(CGFloat)
-    }
-
-    /// 兩種提示僅以下外觀參數不同（對應原 showModeToast / showCodeHintToast）。
-    private struct ToastStyle {
-        let font: NSFont
-        let horizontalPadding: CGFloat
-        let minWidth: CGFloat          // 查碼提示無最小寬，填 0
-        let verticalPadding: CGFloat
-        let vertical: ToastVertical
-        let cornerRadius: CGFloat
-        let labelYOffset: CGFloat
-    }
-
-    private static func toastPanel(for slot: ToastSlot) -> NSPanel? {
-        switch slot {
-        case .mode: return modeWindow
-        case .codeHint: return codeHintWindow
-        }
-    }
-
-    private static func storeToastPanel(_ win: NSPanel?, for slot: ToastSlot) {
-        switch slot {
-        case .mode: modeWindow = win
-        case .codeHint: codeHintWindow = win
-        }
-    }
-
-    /// 依偏好組合 toast 字體：system／rounded（SF Rounded）／serif（宋體系）／heiti（黑體系）
-    private func toastLabelFont(size: CGFloat) -> NSFont {
-        switch YabomishPrefs.toastFontStyle {
-        case "rounded":
-            if let desc = NSFont.systemFont(ofSize: size, weight: .semibold).fontDescriptor.withDesign(.rounded),
-               let f = NSFont(descriptor: desc, size: size) { return f }
-            return .systemFont(ofSize: size, weight: .semibold)
-        case "serif":
-            // 名稱是「Songti TC」（空格）；「Songti-TC」在系統上不存在會靜默回退
-            return NSFont(name: "Songti TC", size: size) ?? .systemFont(ofSize: size, weight: .medium)
-        case "heiti":
-            return NSFont(name: "PingFang TC", size: size)
-                ?? NSFont(name: "Heiti TC", size: size)
-                ?? .systemFont(ofSize: size, weight: .medium)
-        default:
-            return .systemFont(ofSize: size, weight: .medium)
-        }
-    }
-
-    /// #RRGGBB → NSColor（解析失敗回 fallback）；實作與候選窗共用 TextStyle
-    private static func hexColor(_ hex: String, fallback: NSColor) -> NSColor {
-        TextStyle.color(hex, fallback: fallback)
-    }
-
-    /// 建立並顯示 HUD 提示：先收起同槽位舊窗，淡出後僅在仍是同窗時清空槽位。
-    private func showToast(_ text: String, style: ToastStyle, duration: Double, slot: ToastSlot) {
-        Self.toastPanel(for: slot)?.orderOut(nil)
-        guard let screen = NSScreen.main else { return }
-        let label = OutlinedLabel(labelWithString: text)
-        label.font = style.font
-        let fill = Self.hexColor(YabomishPrefs.toastTextColor, fallback: .white)
-        if YabomishPrefs.toastStroke {
-            // 字幕式 outer 描邊：strokeWidth 傳正值（OutlinedLabel 兩段式，
-            // 內部 ×2 補回外側半邊），px→% 走 TextStyle.strokePercent
-            label.attributedStringValue = NSAttributedString(string: text, attributes: [
-                .font: style.font,
-                .foregroundColor: fill,
-                .strokeColor: Self.hexColor(YabomishPrefs.toastStrokeColor, fallback: .black),
-                .strokeWidth: -TextStyle.strokePercent(px: YabomishPrefs.toastStrokeWidth,
-                                                       fontSize: style.font.pointSize),
-            ])
-        } else {
-            label.textColor = fill
-        }
-        label.alignment = .center
-        label.sizeToFit()
-        let w = max(label.frame.width + style.horizontalPadding, style.minWidth)
-        let h = label.frame.height + style.verticalPadding
-        let y: CGFloat
-        switch style.vertical {
-        case .centered: y = screen.frame.midY - h/2
-        case .fixedOffset(let offset): y = screen.frame.midY + offset
-        }
-        let rect = NSRect(x: screen.frame.midX - w/2, y: y, width: w, height: h)
-        let win = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        win.level = .popUpMenu
-        win.isOpaque = false
-        win.backgroundColor = .clear
-        win.alphaValue = YabomishPrefs.toastOpacity
-        win.appearance = YabomishPrefs.resolvedAppearance
-        label.frame = NSRect(x: 0, y: style.labelYOffset, width: rect.width, height: label.frame.height)
-        let effects = YabomishPrefs.visualEffects
-        if effects == "none" {
-            // 無視覺效果：純色不透明底，無材質無玻璃
-            let bg = FlatBackdropView(frame: NSRect(origin: .zero, size: rect.size))
-            bg.radius = style.cornerRadius
-            bg.addSubview(label)
-            win.contentView = bg
-        } else if effects == "full", #available(macOS 26.0, *) {
-            // 完整效果：Liquid Glass——邊緣折射＋果凍質感
-            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: rect.size))
-            glass.cornerRadius = style.cornerRadius
-            let container = NSView(frame: NSRect(origin: .zero, size: rect.size))
-            container.addSubview(label)
-            glass.contentView = container
-            win.contentView = glass
-        } else {
-            // 舊系統回落：hudWindow 毛玻璃
-            let bg = NSVisualEffectView(frame: NSRect(origin: .zero, size: rect.size))
-            bg.material = .hudWindow; bg.state = .active; bg.wantsLayer = true; bg.layer?.cornerRadius = style.cornerRadius
-            bg.addSubview(label)
-            win.contentView = bg
-        }
-        win.orderFront(nil)
-        Self.storeToastPanel(win, for: slot)
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            NSAnimationContext.runAnimationGroup({ ctx in ctx.duration = 0.3; win.animator().alphaValue = 0 }) {
-                win.orderOut(nil); if Self.toastPanel(for: slot) === win { Self.storeToastPanel(nil, for: slot) }
-            }
-        }
-    }
-
     func showModeToast(_ text: String) {
-        showToast(text, style: ToastStyle(
-            font: toastLabelFont(size: YabomishPrefs.toastFontSize),
-            horizontalPadding: 32, minWidth: 56, verticalPadding: 20,
-            vertical: .centered, cornerRadius: 12, labelYOffset: 10
-        ), duration: 0.6, slot: .mode)
+        HUDToastPresenter.shared.showModeToast(text)
     }
 
     /// 模式提示 HUD 的統一閘門（中英切換、特殊模式進出、英文 Caps Lock 大小寫、切入輸入法）。
@@ -320,11 +184,7 @@ class YabomishInputController: IMKInputController {
     }
 
     func showCodeHintToast(_ text: String, duration: Double = 1.2) {
-        showToast(text, style: ToastStyle(
-            font: .systemFont(ofSize: 14, weight: .regular),
-            horizontalPadding: 24, minWidth: 0, verticalPadding: 12,
-            vertical: .fixedOffset(60), cornerRadius: 8, labelYOffset: 4
-        ), duration: duration, slot: .codeHint)
+        HUDToastPresenter.shared.showCodeHintToast(text, duration: duration)
     }
 
     // MARK: - Candidate Panel
@@ -377,11 +237,13 @@ class YabomishInputController: IMKInputController {
 
     @objc private func toggleOutputSimplified() {
         YabomishPrefs.outputSimplified = !YabomishPrefs.outputSimplified
+        YabomishPrefs.postPrefsChanged()
         showModeToast(YabomishPrefs.outputSimplified ? "輸出：簡體" : "輸出：繁體")
     }
 
     @objc private func toggleAutoCommit() {
         YabomishPrefs.autoCommit = !YabomishPrefs.autoCommit
+        YabomishPrefs.postPrefsChanged()
         showModeToast(YabomishPrefs.autoCommit ? "自動送字：開" : "自動送字：關")
     }
     #endif
@@ -487,11 +349,19 @@ class YabomishInputController: IMKInputController {
             }
         }
         Self.activeSession = self
+        translationCoordinator.sessionChanged()
+        ocrCoordinator.sessionChanged()
+        #if !MINIMAL
+        proofreadPreview = nil
+        #endif
         // 新 session 啟用：bump 靜態 gen 作廢其他 session 的在途 AFM，並清本實例快取
         // （re-arm 建議不得跨 app 存活到下一個 session）。
         invalidateAFMSession()
         panel.onCandidateSelected = { [weak self] text in
             guard let self else { return }
+            #if !MINIMAL
+            if self.selectProofreadCandidate(text) { return }
+            #endif
             if self.engine.isEnglishMode, !self.engCandidates.isEmpty,
                let client = self.engineClient ?? self.client() {
                 self.selectEnglishCandidate(text, client: client)
@@ -636,8 +506,11 @@ class YabomishInputController: IMKInputController {
         #if !MINIMAL
         llmGeneration += 1   // 切 app → 丟棄進行中的 LLM 結果
         #endif
+        translationCoordinator.sessionChanged()
+        ocrCoordinator.sessionChanged()
         resetEnglishSuggestState()
         panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
+        cancelSuggestDismiss()
         panel.hide()
         Self.freqTracker.flushAll()
         Self.activeSession = nil
@@ -702,6 +575,11 @@ extension YabomishInputController {
                     : rightHandKeyCodes.contains(keyCode) ? .left : nil
     }
 
+    /// `,,FIX` 套用後更新最後送出單元，讓退格刪除單位一致。
+    func noteOutputUnit(_ text: String) {
+        if !text.isEmpty { _lastOutputUnit = String(text.suffix(1)) }
+    }
+
     func handleWithNewEngine(_ event: NSEvent, client: NSObjectProtocol & IMKTextInput) -> Bool {
         engineClient = client
         ModeIndicatorController.shared.noteActivity()
@@ -709,13 +587,20 @@ extension YabomishInputController {
         // AFM ghost 跳掉（使用者決策 0.5.3）：任何按鍵活動——字母、shift、數字皆然——
         // 先消滅 ghost 再走正常流程。數字鍵因此回歸內容本義（候選已清、無可選），
         // 不再劫持「打完字接著打 345」為接受；ghost 的接受路徑僅餘滑鼠點。
-        // 僅消視覺與計時，不動 afmLastXxx 快取——退格 re-arm 的恢復設計保留。
-        if afmGhostVisible { dismissAFMGhost() }
+        // 僅消視覺與計時，不動 AFM 快取——退格 re-arm 的恢復設計保留。
+        if afmCompletion.ghostVisible { dismissAFMGhost() }
 
         if event.type == .flagsChanged {
             DebugLog.log("YabomishIM: flagsChanged key=\(event.keyCode) shift=\(event.modifierFlags.contains(.shift)) caps=\(event.modifierFlags.contains(.capsLock)) lastDown=\(newEngineLastShiftDown)")
             return handleNewEngineFlagsChanged(event)
         }
+
+        #if !MINIMAL
+        if proofreadPreview == nil, afmProofread.isPending { afmProofread.invalidate() }
+        if proofreadPreview != nil {
+            if let handled = handleProofreadKey(event, client: client) { return handled }
+        }
+        #endif
 
         let keyCode = event.keyCode
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -1167,6 +1052,10 @@ extension YabomishInputController: InputEngineDelegate {
     func engineDidUpdateCandidates(_ candidates: [String]) {
         guard let client = engineClient else { return }
         if candidates.isEmpty {
+            cancelSuggestDismiss()
+            #if !MINIMAL
+            cancelProofread(clearPanel: false)
+            #endif
             panel.hide()
         } else {
             showNewEngineCandidatePanel(client: client)
@@ -1176,7 +1065,10 @@ extension YabomishInputController: InputEngineDelegate {
     func engineDidCommit(_ text: String) {
         // 任何 commit(含滑鼠點選 AFM ghost)即消費/取代 ghost——清旗標,
         // 避免殘留 true 讓下次按鍵多跑一次無謂的 dismissAFMGhost。
-        afmGhostVisible = false
+        afmCompletion.ghostVisible = false
+        #if !MINIMAL
+        cancelProofread(clearPanel: false)
+        #endif
         guard let client = engineClient else { return }
         let range = client.markedRange()
         let output = text.replacingOccurrences(of: "\\n", with: "\n")
@@ -1208,6 +1100,10 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+        cancelSuggestDismiss()
+        #if !MINIMAL
+        cancelProofread(clearPanel: false)
+        #endif
         panel.hide()
     }
 
@@ -1329,6 +1225,9 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         DebugLog.log("engineDidSuggest: \(suggestions.count) suggestions")
         if engine.composing.isEmpty && !suggestions.isEmpty {
+            #if !MINIMAL
+            cancelProofread(clearPanel: false)
+            #endif
             engine.setCandidates(suggestions)
             showNewEngineCandidatePanel(client: client)
         }
@@ -1337,6 +1236,9 @@ extension YabomishInputController: InputEngineDelegate {
     private func showNewEngineCandidatePanel(client: NSObjectProtocol & IMKTextInput) {
         let candidates = engine.currentCandidates
         guard !candidates.isEmpty else { panel.hide(); return }
+        #if !MINIMAL
+        cancelProofread(clearPanel: false)
+        #endif
 
         let markedLen = client.markedRange().length
         let cursorRect = Self.queryCursorRect(client: client, markedLength: markedLen > 0 ? markedLen : 0)
@@ -1377,6 +1279,33 @@ extension YabomishInputController: InputEngineDelegate {
         let preselect = !engine.composing.isEmpty || YabomishPrefs.suggestPreselect
         panel.show(candidates: candidates, selKeys: engine.selKeys, at: origin, composing: engine.composing,
                    preselectFirst: preselect, fixedOverride: engFixedOverride)
+        suggestionPanelDidShow(composing: !engine.composing.isEmpty)
+    }
+
+    /// 一般聯想（含英文 next-word）面板顯示後，依「建議顯示秒數」自動收起。
+    /// 0=不清除；組字中／AFM ghost 不排程（AFM 由 AFMCompletionCoordinator 自行計時）。
+    func suggestionPanelDidShow(composing: Bool) {
+        cancelSuggestDismiss()
+        guard !composing, !afmCompletion.ghostVisible, YabomishPrefs.suggestEnabled else { return }
+        let timeout = YabomishPrefs.afmDisplayTimeout
+        guard timeout > 0 else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.suggestDismissWork = nil
+            guard Self.activeSession === self, self.panel.isVisible_,
+                  self.engine.composing.isEmpty, self.engPrefix.isEmpty,
+                  !self.afmCompletion.ghostVisible else { return }
+            self.engine.clearCandidates()
+            self.englishSuggestion.resetState()
+            self.panel.hide()
+        }
+        suggestDismissWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
+    }
+
+    func cancelSuggestDismiss() {
+        suggestDismissWork?.cancel()
+        suggestDismissWork = nil
     }
 
     /// 英文候選窗定位解析:englishPanelMode cursor/fixed/inherit -> 是否固定。
