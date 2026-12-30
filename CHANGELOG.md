@@ -4,16 +4,16 @@
 
 ### 新增
 
-- **可選打字機按鍵音（#71）**：設定 → 介面新增「打字機音效」開關、0–100% 音量滑桿與試聽；預設關閉。按鍵落下即播放（每個按鍵一次，包含組字碼、選字鍵與 `,,` 指令字元；不是送字才播），依鍵種分字母敲擊（8 個 take 洗牌輪播＋±3% 音量／速度微隨機）、空白、退格、換行與行尾鈴（每行累計 60 個字母／空白，退格減一、換行歸零）；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放。
+- **可選打字機按鍵音（#71）**：設定 → 介面新增「打字機音效」開關、0–100% 音量滑桿與試聽；預設關閉。按鍵落下即播放（每個按鍵一次，包含組字碼、選字鍵與 `,,` 指令字元；不是送字才播）；同一鍵固定音色：字母與標點依實體鍵碼固定對應敲擊音（不輪播、不隨機），空白、退格、換行各自獨立；不計數、不播行尾鈴。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放。
 - **可選錯誤提示音（#72）**：設定 → 介面新增「錯誤提示音」開關、音量與試聽；預設關閉。只在需要提醒的失敗時播放：翻譯／OCR 的驗證或執行失敗、`,,V` 系列剪貼簿無文字／無圖片、`,,AI`／一鍵指令與 `commands.json` 自訂指令失敗；一般打字錯誤、未知命令與組字中按鍵不響。同一錯誤 0.9 秒內不重複；安全輸入與系統靜音下不出聲，HUD 文字仍保留。
-- **AAC 音效素材**：13 個 `.m4a`（AAC-LC、44.1 kHz、單聲道、96 kbps，合計約 53 KB）隨 IM 與偏好設定 App 打包；素材全部源自 CC0 錄音（BigSoundBank、Freesound 801118、OpenGameArt），出處、處理與 SHA-256 見 `docs/licenses/sounds.md`，App 內建 `Sounds/ATTRIBUTION.md` 與 SoundType MIT 授權，關於頁與 `NOTICE` 同步列出。
+- **AAC 音效素材**：12 個 `.m4a`（AAC-LC、44.1 kHz、單聲道、96 kbps，合計約 38 KB）隨 IM 與偏好設定 App 打包；素材全部源自 CC0 錄音（BigSoundBank、Freesound 801118、OpenGameArt），出處、處理與 SHA-256 見 `docs/licenses/sounds.md`，App 內建 `Sounds/ATTRIBUTION.md` 與 SoundType MIT 授權，關於頁與 `NOTICE` 同步列出。
 
 ### 文件與工程
 
 - 設定鍵由 86 增至 **90 鍵**（新增 `typewriterSoundEnabled`／`typewriterSoundVolume`／`errorSoundEnabled`／`errorSoundVolume`）；`docs/settings-schema.json`、`docs/settings-reference.md`、`skills/yabomish-settings`、`docs/usage.md`、App 說明、README、網站手冊與 FAQ 同步更新；設定搜尋索引新增兩個音效項目。
-- 管理程式「說明」頁新增無條件「AI 助手與本機 skill」引導與搜尋索引，說明如何以 `omp --skill=skills/yabomish-settings`（或其他 agent skills 目錄）載入、請 agent 用 `tools/yabomishctl.py` 開關功能，以及 CLI 與 GUI 共用 suite／廣播機制；`README.md`、`docs/usage.md`、`help.md`、網站手冊同步補上。音效相關說明全面更新為實際 keyDown 範圍、行尾鈴欄位計數、錯誤提示音實際觸發範圍與 CC0／SoundType MIT 出處。
+- 管理程式「說明」頁新增無條件「AI 助手與本機 skill」引導與搜尋索引，說明如何以 `omp --skill=skills/yabomish-settings`（或其他 agent skills 目錄）載入、請 agent 用 `tools/yabomishctl.py` 開關功能，以及 CLI 與 GUI 共用 suite／廣播機制；`README.md`、`docs/usage.md`、`help.md`、網站手冊同步補上。音效相關說明全面更新為固定鍵音、實際 keyDown 範圍、錯誤提示音實際觸發範圍與 CC0／SoundType MIT 出處。
 - 建置與打包清單（`yabomish.sh`、`tools/release.sh`）同步加入 `Resources/Sounds` 與 `SoundEffectPolicy.swift`；`run_tests.sh`／`run_panel_e2e.sh` 連結 AVFoundation／Carbon。
-- 新增 `SoundEffectPolicy` 單元測試（按鍵分類、音量夾限、安全輸入／關閉／重複閘門、錯誤 debounce、round-robin、行尾鈴計數）與 AAC 素材解碼測試；音效播放失敗（素材缺漏）靜默不影響輸入流程。
+- 新增 `SoundEffectPolicy` 單元測試（按鍵分類、固定鍵音設定、A–Z 26 組唯一固定 profile、音量夾限、安全輸入／關閉／重複閘門、錯誤 debounce）與 AAC 素材解碼測試；音效播放失敗（素材缺漏）靜默不影響輸入流程。
 
 ## [0.5.13-beta-1] - 2026-12-30
 

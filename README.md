@@ -128,7 +128,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **安全交付** — 來源文字／辨識結果 **≤200 字且 1 秒內完成**、焦點／游標（選取範圍）／剪貼簿未變且不在組字中，才自動貼上；超過 200 字、耗時超過 1 秒或任一狀態變更時結果放入剪貼簿，按 `Cmd+V` 貼上（或 `,,V`）；中途剪貼簿已變更則保留新內容、不覆寫也不貼上
 
 ### 音效
-- **可選打字機按鍵音（#71）與錯誤提示音（#72）** — 設定 → 介面可分別開啟：打字機音效在按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵；字母敲擊 8 take 輪播＋微隨機、空白、退格、換行、行尾鈴每行累計 60 個字母／空白、退格減一、換行歸零）；錯誤提示音只在需要提醒的失敗（翻譯／OCR、`,,V` 系列無文字／無圖片、`,,AI`／一鍵指令／`commands.json` 自訂指令）播放，不針對一般打錯、未知命令或組字中按鍵。兩者預設關閉、可調音量與試聽；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複、安全輸入欄位與系統靜音不出聲；AAC 素材全部源自 CC0 錄音（約 53 KB），出處見 `docs/licenses/sounds.md`
+- **可選打字機按鍵音（#71）與錯誤提示音（#72）** — 設定 → 介面可分別開啟：打字機音效在按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵；同一鍵固定音色，字母與標點依實體鍵碼固定對應敲擊音，不輪播、不隨機；空白、退格、換行各有獨立聲音，不計數、不播行尾鈴）；錯誤提示音只在需要提醒的失敗（翻譯／OCR、`,,V` 系列無文字／無圖片、`,,AI`／一鍵指令／`commands.json` 自訂指令）播放，不針對一般打錯、未知命令或組字中按鍵。兩者預設關閉、可調音量與試聽；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複、安全輸入欄位與系統靜音不出聲；AAC 素材全部源自 CC0 錄音（約 38 KB），出處見 `docs/licenses/sounds.md`
 
 ### 輸入模式（`,,` 命令系統）
 
@@ -389,7 +389,7 @@ YabomishIM/Sources/
     ├── CommaCommandDispatcher.swift # ,, 指令派送與優先序
     ├── ReverseLookupModes.swift   # 注音／拼音／同音字模式
     ├── TranslationSupport.swift   # 翻譯目標／自定義指令／分段
-    ├── SoundEffectPolicy.swift    # 音效按鍵對應／debounce／round-robin／行尾鈴
+    ├── SoundEffectPolicy.swift    # 音效按鍵對應／固定鍵音／debounce
     ├── SystemTranslationService.swift # macOS Translation.framework
     ├── ClipboardDeliveryPolicy.swift # 翻譯／OCR 交付決策
     ├── ClipboardOCR.swift         # Apple Vision 圖片 OCR

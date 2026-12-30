@@ -420,11 +420,11 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 |------|------|
 | **介面外觀** | 三態：自動（跟隨系統深淺色，預設）／淺色／深色——套用於候選字窗、固定模式列與切換提示，設定視窗同步切換方便預覽 |
 | **視覺效果** | 「完整」啟用 Liquid Glass：HUD 中央提示呈玻璃質感、語境膠囊與搜尋欄帶折射效果（需 macOS 26 以上，舊系統自動回落）；「無」改為純色不透明 |
-| **打字機音效**（預設關，`typewriterSoundEnabled`／`typewriterSoundVolume`） | 按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵）；依鍵種分字母、空白、退格、換行與行尾鈴（每行累計 60 個字母／空白、退格減一、換行歸零）；字母 8 個 take 洗牌輪播與 ±3% 音量／速度微隨機；可調 0–100% 音量並按「試聽」示範。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放 |
+| **打字機音效**（預設關，`typewriterSoundEnabled`／`typewriterSoundVolume`） | 按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵）；同一鍵固定音色：字母與標點依實體鍵碼固定對應敲擊音，不輪播、不隨機；空白、退格、換行各有獨立聲音，不計數、不播行尾鈴；可調 0–100% 音量並按「試聽」示範。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放 |
 | **錯誤提示音**（預設關，`errorSoundEnabled`／`errorSoundVolume`） | 只在需要提醒的失敗時播放（翻譯／OCR、`,,V` 系列剪貼簿無文字或圖片、`,,AI`／一鍵指令／`commands.json` 自訂指令）；不針對一般打字錯誤、未知命令或組字中按鍵；同一錯誤 0.9 秒內不重複；可調音量並試聽。安全輸入與系統靜音不出聲，HUD 文字仍保留 |
 | **除錯記錄** | 記錄操作日誌到 `~/Library/Application Support/Yabomish/debug.log`（安全輸入期間一律靜音）；旁有「打開 debug.log⋯」按鈕 |
 
-音效素材為 CC0 錄音並轉成 AAC-LC（13 個 `.m4a`，約 53 KB），出處與雜湊見 `docs/licenses/sounds.md`；關閉音效時不建立或解碼任何 `AVAudioPlayer`。
+音效素材為 CC0 錄音並轉成 AAC-LC（12 個 `.m4a`，約 38 KB），出處與雜湊見 `docs/licenses/sounds.md`；關閉音效時不建立或解碼任何 `AVAudioPlayer`。
 
 輸入法在 fn 切換器與選單中的名稱固定為 **Yabo**（TIS 註冊資料，不可由偏好變更）。
 

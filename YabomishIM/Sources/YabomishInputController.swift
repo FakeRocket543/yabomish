@@ -160,8 +160,8 @@ class YabomishInputController: IMKInputController {
         return handleWithNewEngine(event, client: client)
     }
 
-    /// 打字機音效跟隨實體 keyDown：字母、空白、退格、換行各走自己的聲音；
-    /// 快捷鍵、修飾鍵、自動重複與安全輸入欄位不播（細部判定在 SoundEffectPolicy）。
+    /// 打字機音效跟隨實體 keyDown：字母／標點、空白、退格、換行各走自己的聲音；
+    /// 同一鍵固定音色；快捷鍵、修飾鍵、自動重複與安全輸入欄位不播（細部判定在 SoundEffectPolicy）。
     private func playTypewriterSound(for event: NSEvent) {
         guard event.type == .keyDown, !event.isARepeat else { return }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -510,7 +510,6 @@ class YabomishInputController: IMKInputController {
         panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
         cancelSuggestDismiss()
         panel.hide()
-        SoundEffectPlayer.shared.resetTypewriterLine()
         Self.freqTracker.flushAll()
         Self.activeSession = nil
         ModeIndicatorController.shared.sessionEnded()

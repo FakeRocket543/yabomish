@@ -2,16 +2,9 @@ import Foundation
 
 // MARK: - 音效 policy / assets
 
-private struct SoundTestRNG: RandomNumberGenerator {
-    var state: UInt64 = 0x9E3779B97F4A7C15
-    mutating func next() -> UInt64 {
-        state = state &* 6364136223846793005 &+ 1442695040888963407
-        return state
-    }
-}
-
 func testSoundEffectPolicy() {
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 0) == .key, "A key -> typewriter key")
+    check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 43) == .key, "Comma -> typewriter key")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 49) == .space, "Space -> typewriter space")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 51) == .backspace, "Delete -> typewriter backspace")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 36) == .enter, "Return -> typewriter enter")
@@ -22,13 +15,36 @@ func testSoundEffectPolicy() {
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 57) == nil, "Caps Lock has no typing sound")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 122) == nil, "Function key has no typing sound")
 
-    checkEqual(SoundEffectEvent.key.assetNames.count, 8, "typewriter key has 8 takes")
+    checkEqual(SoundEffectEvent.key.assetNames.count, 8, "typewriter key has 8 fixed samples")
     checkEqual(Set(SoundEffectEvent.allCases.flatMap(\.assetNames)).count,
                SoundEffectEvent.allCases.flatMap(\.assetNames).count,
                "sound asset names are unique")
     checkEqual(SoundEffectEvent.space.primaryAssetName, "space", "space asset name")
     checkEqual(SoundEffectEvent.enter.primaryAssetName, "return", "enter asset is return.m4a")
     checkEqual(SoundEffectEvent.error.primaryAssetName, "error", "error asset name")
+
+    // Deterministic per-key profile: same key always identical, different keys differ.
+    let a1 = SoundTriggerPolicy.typewriterKeyProfile(forKeyCode: 0)
+    let a2 = SoundTriggerPolicy.typewriterKeyProfile(forKeyCode: 0)
+    checkEqual(a1, a2, "same keyCode always produces the same key profile")
+    checkEqual(a1.assetName, "key-01", "A uses fixed sample key-01")
+    checkEqual(a1.rate, 0.97, "A uses fixed rate 0.97")
+
+    let s = SoundTriggerPolicy.typewriterKeyProfile(forKeyCode: 1)
+    checkEqual(s.assetName, "key-02", "S uses fixed sample key-02")
+    checkEqual(s.rate, 0.975, "S uses fixed rate 0.975")
+
+    // 26 English letter keyCodes yield 26 distinct fixed (sample, rate) profiles.
+    let letterKeyCodes: [UInt16] = [
+        0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46,
+        45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6,
+    ]
+    var profiles: Set<String> = []
+    for code in letterKeyCodes {
+        let profile = SoundTriggerPolicy.typewriterKeyProfile(forKeyCode: code)
+        profiles.insert("\(profile.assetName)@\(profile.rate)")
+    }
+    checkEqual(profiles.count, 26, "A-Z have 26 distinct fixed key profiles")
 
     checkEqual(SoundEffectPolicy.normalizedVolume(-0.5), 0.0, "volume clamps low")
     checkEqual(SoundEffectPolicy.normalizedVolume(1.5), 1.0, "volume clamps high")
@@ -51,41 +67,13 @@ func testSoundEffectPolicy() {
     check(gate.shouldPlay(now: 10.9, enabled: true, secureInput: false), "error sound plays after debounce")
     gate.reset()
     check(gate.shouldPlay(now: 10.91, enabled: true, secureInput: false), "reset clears error debounce")
-
-    var roundRobin = TypewriterRoundRobin(count: 8)
-    var rng = SoundTestRNG()
-    var seen: [Int] = []
-    var previous: Int?
-    var noImmediateRepeat = true
-    for _ in 0..<24 {
-        guard let value = roundRobin.next(using: &rng) else { check(false, "round-robin returned nil"); return }
-        if previous == value { noImmediateRepeat = false }
-        if seen.count < 8 { seen.append(value) }
-        previous = value
-    }
-    check(noImmediateRepeat, "round-robin never repeats the same take back-to-back")
-    checkEqual(Set(seen).count, 8, "round-robin covers all 8 takes in first cycle")
-    var emptyBag = TypewriterRoundRobin(count: 0)
-    check(emptyBag.next(using: &rng) == nil, "empty round-robin returns nil")
-
-    var line = TypewriterLineTracker(bellInterval: 4)
-    check(line.register(.key) == nil, "line tracker key 1")
-    check(line.register(.space) == nil, "line tracker space 2")
-    check(line.register(.key) == nil, "line tracker key 3")
-    check(line.register(.backspace) == nil, "line tracker backspace moves left")
-    check(line.register(.key) == nil, "line tracker back to column 3")
-    check(line.register(.key) == .bell, "line tracker rings bell at line end")
-    checkEqual(line.column, 0, "line tracker resets after bell")
-    _ = line.register(.key)
-    _ = line.register(.enter)
-    checkEqual(line.column, 0, "line tracker return resets column")
-    check(line.register(.error) == nil, "error does not advance typewriter line")
 }
 
 func testSoundAssets() {
     // cwd = YabomishIM/(run_tests.sh)
     let directory = URL(fileURLWithPath: "Resources/Sounds")
     let names = SoundEffectEvent.allCases.flatMap(\.assetNames)
+    checkEqual(names.count, 12, "12 AAC sound assets are declared")
     var allPresent = true
     var allAAC = true
     for name in names {

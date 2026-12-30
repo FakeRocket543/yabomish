@@ -21,9 +21,9 @@ struct InterfaceTab: View {
             }
 
             SettingsSection(title: "打字機音效",
-                            footnote: "按鍵落下即播放（每個按鍵一次，包含組字碼與選字鍵；不是送字才播）。依鍵種分字母、空白、退格、換行與行尾鈴（每行累計 60 個字母／空白，退格減一、換行歸零）；字母音有 8 個 take 輪播並微隨機音量／速度。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放。預設關閉；音量仍受系統靜音與輸出音量控制。AAC 素材為 CC0，出處見「關於」與 App 內 Sounds/ATTRIBUTION.md。") {
+                            footnote: "按鍵落下即播放（每個按鍵一次，包含組字碼與選字鍵；不是送字才播）。同一鍵固定音色：字母與標點依實體鍵碼固定對應敲擊音，不輪播、不隨機；空白、退格、換行各有獨立聲音，不在打字時計數或播行尾鈴。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放。預設關閉；音量仍受系統靜音與輸出音量控制。AAC 素材為 CC0，出處見「關於」與 App 內 Sounds/ATTRIBUTION.md。") {
                 ToggleRow(label: "打字機按鍵音", icon: "keyboard",
-                          desc: "打字時播放機械敲擊聲；空白、退格、換行與行尾鈴有不同聲音",
+                          desc: "打字時播放機械敲擊聲；同一鍵固定音色，空白、退格、換行有不同聲音",
                           on: $store.typewriterSoundEnabled)
                 if store.typewriterSoundEnabled {
                     InsetDivider()

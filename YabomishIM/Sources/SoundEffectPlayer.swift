@@ -12,10 +12,7 @@ final class SoundEffectPlayer {
     private let now: () -> TimeInterval
     private var players: [String: AVAudioPlayer] = [:]
     private var unavailable: Set<String> = []
-    private var keyRoundRobin = TypewriterRoundRobin(count: SoundEffectEvent.key.assetNames.count)
-    private var lineTracker = TypewriterLineTracker()
     private var errorDebounce = ErrorSoundDebounce()
-    private var rng = SystemRandomNumberGenerator()
 
     init(resourceDirectory: URL? = nil,
          secureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
@@ -29,37 +26,25 @@ final class SoundEffectPlayer {
     // MARK: - Typewriter
 
     /// 由 controller 的 keyDown 呼叫。非文字鍵（方向鍵、Tab、Esc、修飾鍵）不發聲。
+    /// 同一個 keyCode 永遠播放同一個 take 與同一固定速度，不做隨機或輪播。
     func playTypewriter(keyCode: UInt16, isRepeat: Bool = false) {
         guard SoundEffectPolicy.shouldPlayTypewriter(
             enabled: YabomishPrefs.typewriterSoundEnabled,
             secureInput: secureInputEnabled(),
             isRepeat: isRepeat
         ), let event = SoundTriggerPolicy.typewriterEvent(forKeyCode: keyCode) else { return }
-        playTypewriter(event: event)
-    }
-
-    /// 播放單一打字機事件；供打字鍵、行尾鈴與測試使用。
-    func playTypewriter(event: SoundEffectEvent) {
-        guard event != .error,
-              YabomishPrefs.typewriterSoundEnabled,
-              !secureInputEnabled() else { return }
         let volume = SoundEffectPolicy.normalizedVolume(YabomishPrefs.typewriterSoundVolume)
         guard volume > 0 else { return }
 
-        if event == .key {
-            guard let index = keyRoundRobin.next(using: &rng) else { return }
-            play(asset: SoundEffectEvent.key.assetNames[index], volume: volume, vary: true)
-        } else {
-            play(asset: event.primaryAssetName, volume: volume, vary: false)
+        switch event {
+        case .key:
+            let profile = SoundTriggerPolicy.typewriterKeyProfile(forKeyCode: keyCode)
+            play(asset: profile.assetName, volume: volume, rate: profile.rate)
+        case .space, .backspace, .enter:
+            play(asset: event.primaryAssetName, volume: volume, rate: 1.0)
+        case .error:
+            return
         }
-
-        if let extra = lineTracker.register(event) {
-            play(asset: extra.primaryAssetName, volume: volume, vary: false)
-        }
-    }
-
-    func resetTypewriterLine() {
-        lineTracker.reset()
     }
 
     // MARK: - Error
@@ -70,7 +55,7 @@ final class SoundEffectPlayer {
         let volume = SoundEffectPolicy.normalizedVolume(YabomishPrefs.errorSoundVolume)
         guard volume > 0 else { return }
         guard errorDebounce.shouldPlay(now: now(), enabled: true, secureInput: false) else { return }
-        play(asset: SoundEffectEvent.error.primaryAssetName, volume: volume, vary: false)
+        play(asset: SoundEffectEvent.error.primaryAssetName, volume: volume, rate: 1.0)
     }
 
     // MARK: - Assets
@@ -107,17 +92,10 @@ final class SoundEffectPlayer {
         return player
     }
 
-    private func play(asset name: String, volume: Double, vary: Bool) {
+    private func play(asset name: String, volume: Double, rate: Double) {
         guard let player = player(named: name) else { return }
-        var gain = volume
-        var rate = 1.0
-        if vary {
-            // 同一 take 的音量與速度微隨機，降低機關槍感；幅度 ±3%。
-            gain *= Double.random(in: 0.97...1.03, using: &rng)
-            rate = Double.random(in: 0.97...1.03, using: &rng)
-        }
-        player.volume = Float(SoundEffectPolicy.normalizedVolume(gain))
-        player.rate = vary ? Float(rate) : 1.0
+        player.volume = Float(SoundEffectPolicy.normalizedVolume(volume))
+        player.rate = name.hasPrefix("key-") ? Float(rate) : 1.0
         player.currentTime = 0
         player.play()
     }

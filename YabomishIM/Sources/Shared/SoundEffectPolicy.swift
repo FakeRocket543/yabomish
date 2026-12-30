@@ -1,16 +1,15 @@
 import Foundation
 
 /// 可選回饋音效的事件。AAC 素材位於 `Resources/Sounds/<assetName>.m4a`。
-/// 打字機只按鍵種分（字母、空白、退格、換行、鈴），不假造 26 個不同字母音。
+/// 打字機按鍵種分（一般文字鍵、空白、退格、換行）；一般文字鍵再依 keyCode 固定對應 profile。
 enum SoundEffectEvent: String, CaseIterable, Equatable {
     case key
     case space
     case backspace
     case enter
-    case bell
     case error
 
-    /// 同一事件可有多個 take（目前只有普通敲擊有 8 個）。
+    /// 一般文字鍵（字母、數字、標點）的固定素材池。
     /// 常數表只建一次，避免在輸入法按鍵熱路徑上重複配置陣列／字串。
     private static let keyAssetNames = (1...8).map { String(format: "key-%02d", $0) }
 
@@ -24,8 +23,6 @@ enum SoundEffectEvent: String, CaseIterable, Equatable {
             return ["backspace"]
         case .enter:
             return ["return"]
-        case .bell:
-            return ["bell"]
         case .error:
             return ["error"]
         }
@@ -35,14 +32,19 @@ enum SoundEffectEvent: String, CaseIterable, Equatable {
 
     var label: String {
         switch self {
-        case .key: return "字母敲擊"
+        case .key: return "字母與標點敲擊"
         case .space: return "空白鍵"
         case .backspace: return "退格"
         case .enter: return "換行"
-        case .bell: return "行尾鈴"
         case .error: return "錯誤提示"
         }
     }
+}
+
+/// 同一 keyCode 永遠使用同一素材與同一固定播放速度；不輪播、不隨機。
+struct TypewriterKeyProfile: Equatable {
+    let assetName: String
+    let rate: Double
 }
 
 /// 按鍵到音效的純函式對應。只涵蓋實際文字輸入鍵與麥金塔鍵盤上的編輯鍵；
@@ -71,6 +73,18 @@ struct SoundTriggerPolicy {
         default:
             return textKeyCodes.contains(keyCode) ? .key : nil
         }
+    }
+
+    /// 一般文字鍵的固定聲音：以實體 keyCode 決定 take 與固定的 ±3% 播放速度。
+    /// 8 個 take 與 13 段速度的最小公倍數是 104；標準鍵盤 keyCode 0–103 內，
+    /// 每個鍵都有唯一且固定的 (take, rate) 組合，同一個鍵每次都一模一樣。
+    static func typewriterKeyProfile(forKeyCode keyCode: UInt16) -> TypewriterKeyProfile {
+        let code = Int(keyCode)
+        let takes = SoundEffectEvent.key.assetNames
+        let assetName = takes[code % takes.count]
+        let step = (code % 13) - 6
+        let rate = 1.0 + Double(step) * 0.005
+        return TypewriterKeyProfile(assetName: assetName, rate: rate)
     }
 }
 
@@ -103,65 +117,5 @@ struct ErrorSoundDebounce {
 
     mutating func reset() {
         lastPlayedAt = nil
-    }
-}
-
-/// 在同一組 take 內洗牌輪播，避免連續兩次相同聲音；第一輪與上一輪結尾也不重複。
-struct TypewriterRoundRobin {
-    private let count: Int
-    private var remaining: [Int] = []
-    private var last: Int?
-
-    init(count: Int) {
-        self.count = max(0, count)
-    }
-
-    mutating func next<G: RandomNumberGenerator>(using generator: inout G) -> Int? {
-        guard count > 0 else { return nil }
-        if remaining.isEmpty {
-            remaining = Array(0..<count)
-            remaining.shuffle(using: &generator)
-            if count > 1, let first = remaining.first, first == last,
-               let alternate = remaining.indices.first(where: { $0 > 0 && remaining[$0] != last }) {
-                remaining.swapAt(0, alternate)
-            }
-        }
-        let value = remaining.removeFirst()
-        last = value
-        return value
-    }
-}
-
-/// 以敲擊欄位模擬打字機行尾鈴：打字／空白向右、退格向左、換行歸零，
-/// 達到 `bellInterval` 欄時響一次並重新計數。不是實際 app 排版量測。
-struct TypewriterLineTracker {
-    let bellInterval: Int
-    private(set) var column = 0
-
-    init(bellInterval: Int = 60) {
-        self.bellInterval = max(1, bellInterval)
-    }
-
-    /// 回傳額外要播放的事件（目前只有 `.bell`），沒有則 nil。
-    mutating func register(_ event: SoundEffectEvent) -> SoundEffectEvent? {
-        switch event {
-        case .key, .space:
-            column += 1
-            if column >= bellInterval {
-                column = 0
-                return .bell
-            }
-        case .backspace:
-            column = max(0, column - 1)
-        case .enter:
-            column = 0
-        case .bell, .error:
-            break
-        }
-        return nil
-    }
-
-    mutating func reset() {
-        column = 0
     }
 }

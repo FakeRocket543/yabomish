@@ -24,14 +24,6 @@ records provenance and the edits made for redistribution inside the app.
   (`Freesound-CloseVintage` pack), MIT-licensed project; source recordings CC0.
 - Yabomish edits: peak-normalized (`-6 dBFS`), converted to AAC-LC 96 kbps mono.
 
-## Bell (`bell`)
-
-- Original recording: **Typewriter, Bell #1** (Hermes Precisa 305), by Joseph SARDIN,
-  BigSoundBank. License: CC0 1.0.
-  - https://bigsoundbank.com/typewriter-bell-s2844.html
-- Yabomish edits: trimmed to 1.2 s with fade-in/out, peak-normalized (`-6 dBFS`),
-  converted to AAC-LC 96 kbps mono.
-
 ## Error sound (`error`)
 
 - Original recording: **Error**, by EZduzziteh, OpenGameArt. License: CC0 1.0.
