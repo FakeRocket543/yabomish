@@ -13,6 +13,9 @@ warns = []
 
 VALID_GUARDS = ['if-minimal', 'if-minimal(stub)', 'callsite', 'packaging', 'none']
 
+prefs_src = ([File.join(SRC, 'Prefs.swift')] + Dir.glob(File.join(SRC, 'Prefs+*.swift')).sort)
+  .map { |p| File.read(p) rescue '' }.join("\n")
+
 # ── 方向一:契約→程式碼 ─────────────────────────────
 feats.each do |id, f|
   guard = f['guard']
@@ -53,7 +56,6 @@ feats.each do |id, f|
 
   # prefs_keys 存在性:須出現在 Prefs.swift
   Array(f['prefs_keys']).each do |k|
-    prefs_src = File.read(File.join(SRC, 'Prefs.swift')) rescue ''
     unless prefs_src.include?("\"#{k}\"") || prefs_src.include?("var #{k}") || prefs_src.include?(k)
       errors << "#{id}: prefs_key '#{k}' 在 Prefs.swift 查無蹤跡"
     end

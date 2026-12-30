@@ -186,6 +186,7 @@ final class CommaCommandDispatcher {
         if cmd == "sg" {
             let on = !YabomishPrefs.suggestEnabled
             YabomishPrefs.suggestEnabled = on
+            YabomishPrefs.postPrefsChanged()
             delegate?.engineDidShowToast(on ? "聯想 ON" : "聯想 OFF"); return
         }
         if cmd == "fm" {

@@ -84,24 +84,6 @@ class YabomishInputController: IMKInputController {
     static weak var activeSession: YabomishInputController?
     private static var yabomishWasActive = false
 
-    // AFM per-instance 狀態（宣告放在主 class 本體：extension 不得含 stored property）。
-    // 與 engine 同為 per-client 生命週期；僅 _afmGen 保持靜態，作為跨 session 作廢計數——
-    // 任一 session 的啟用／停用 bump 後，其他 session 的在途 completion 皆因 gen 不符而失效。
-    var afmSessionStyle: String? = nil
-    static var _afmGen = 0
-    var afmPendingWork: DispatchWorkItem?
-    /// 最近一次 AFM 建議（供退格至空 re-arm，不重呼模型）；30 秒過期。
-    var afmLastSuggestion: String?
-    var afmLastContext: String = ""
-    var afmLastTime: Date = .distantPast
-    /// 快取建議產生時的目標語言（英文模式／英文語境尾巴）；模式切換時防舊語言 re-arm。
-    var afmLastEnglish = false
-    /// AFM ghost 顯示計時器（afmDisplayTimeout 秒後自動清除；0=不清除）。
-    var afmDismissWork: DispatchWorkItem?
-    /// 候選窗目前顯示的是 AFM ghost（非組字候選）——任何按鍵活動即消滅；
-    /// 僅 afmComplete26／afmRearmIfNeeded 顯示點設 true，dismiss／接受／新組字時清。
-    var afmGhostVisible = false
-
     /// App 啟動後的一次性背景任務：字頻同步資料夾合併（syncFolder ↔ freq.db）。
     /// 於背景執行緒觸發，避免 FreqTracker 首次建立時的 SQLite／JSON I/O 落在主執行緒。
     static func startBackgroundTasks() {
@@ -128,10 +110,18 @@ class YabomishInputController: IMKInputController {
     let ocrCoordinator = ClipboardOCRCoordinator()
     /// 英文聯想／next-word 狀態與候選流程（控制器的 engPrefix 等為相容代理）。
     let englishSuggestion = EnglishSuggestionCoordinator()
+    /// AFM 停頓補全狀態與流程（cross-session 作廢計數在 coordinator 內為 static）。
+    let afmCompletion = AFMCompletionCoordinator()
+    #if !MINIMAL
+    /// LLM 指令／浮窗／runFM 流程（整檔 #if !MINIMAL：nano 離線契約）。
+    let llmCommand = LLMCommandCoordinator()
+    #endif
     /// 文件空間(轉換後)最後送出單元——delete-back 計量用。
     /// 學習鏈留原字空間(freq 表以原字為鍵),此處必須與文件內容一致,
     /// 否則擴展區字元(俓→𠇹,UTF-16 長 1→2)退格只刪半個字。
     private var _lastOutputUnit = ""
+    /// 一般聯想／英文 next-word 面板的自動收起計時（AFM ghost 由 AFM coordinator 自己計時）。
+    private var suggestDismissWork: DispatchWorkItem?
 
     // MARK: - Key Handling
 
@@ -240,11 +230,13 @@ class YabomishInputController: IMKInputController {
 
     @objc private func toggleOutputSimplified() {
         YabomishPrefs.outputSimplified = !YabomishPrefs.outputSimplified
+        YabomishPrefs.postPrefsChanged()
         showModeToast(YabomishPrefs.outputSimplified ? "輸出：簡體" : "輸出：繁體")
     }
 
     @objc private func toggleAutoCommit() {
         YabomishPrefs.autoCommit = !YabomishPrefs.autoCommit
+        YabomishPrefs.postPrefsChanged()
         showModeToast(YabomishPrefs.autoCommit ? "自動送字：開" : "自動送字：關")
     }
     #endif
@@ -505,6 +497,7 @@ class YabomishInputController: IMKInputController {
         ocrCoordinator.sessionChanged()
         resetEnglishSuggestState()
         panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
+        cancelSuggestDismiss()
         panel.hide()
         Self.freqTracker.flushAll()
         Self.activeSession = nil
@@ -576,8 +569,8 @@ extension YabomishInputController {
         // AFM ghost 跳掉（使用者決策 0.5.3）：任何按鍵活動——字母、shift、數字皆然——
         // 先消滅 ghost 再走正常流程。數字鍵因此回歸內容本義（候選已清、無可選），
         // 不再劫持「打完字接著打 345」為接受；ghost 的接受路徑僅餘滑鼠點。
-        // 僅消視覺與計時，不動 afmLastXxx 快取——退格 re-arm 的恢復設計保留。
-        if afmGhostVisible { dismissAFMGhost() }
+        // 僅消視覺與計時，不動 AFM 快取——退格 re-arm 的恢復設計保留。
+        if afmCompletion.ghostVisible { dismissAFMGhost() }
 
         if event.type == .flagsChanged {
             DebugLog.log("YabomishIM: flagsChanged key=\(event.keyCode) shift=\(event.modifierFlags.contains(.shift)) caps=\(event.modifierFlags.contains(.capsLock)) lastDown=\(newEngineLastShiftDown)")
@@ -1034,6 +1027,7 @@ extension YabomishInputController: InputEngineDelegate {
     func engineDidUpdateCandidates(_ candidates: [String]) {
         guard let client = engineClient else { return }
         if candidates.isEmpty {
+            cancelSuggestDismiss()
             panel.hide()
         } else {
             showNewEngineCandidatePanel(client: client)
@@ -1043,7 +1037,7 @@ extension YabomishInputController: InputEngineDelegate {
     func engineDidCommit(_ text: String) {
         // 任何 commit(含滑鼠點選 AFM ghost)即消費/取代 ghost——清旗標,
         // 避免殘留 true 讓下次按鍵多跑一次無謂的 dismissAFMGhost。
-        afmGhostVisible = false
+        afmCompletion.ghostVisible = false
         guard let client = engineClient else { return }
         let range = client.markedRange()
         let output = text.replacingOccurrences(of: "\\n", with: "\n")
@@ -1075,6 +1069,7 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+        cancelSuggestDismiss()
         panel.hide()
     }
 
@@ -1244,6 +1239,33 @@ extension YabomishInputController: InputEngineDelegate {
         let preselect = !engine.composing.isEmpty || YabomishPrefs.suggestPreselect
         panel.show(candidates: candidates, selKeys: engine.selKeys, at: origin, composing: engine.composing,
                    preselectFirst: preselect, fixedOverride: engFixedOverride)
+        suggestionPanelDidShow(composing: !engine.composing.isEmpty)
+    }
+
+    /// 一般聯想（含英文 next-word）面板顯示後，依「建議顯示秒數」自動收起。
+    /// 0=不清除；組字中／AFM ghost 不排程（AFM 由 AFMCompletionCoordinator 自行計時）。
+    func suggestionPanelDidShow(composing: Bool) {
+        cancelSuggestDismiss()
+        guard !composing, !afmCompletion.ghostVisible, YabomishPrefs.suggestEnabled else { return }
+        let timeout = YabomishPrefs.afmDisplayTimeout
+        guard timeout > 0 else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.suggestDismissWork = nil
+            guard Self.activeSession === self, self.panel.isVisible_,
+                  self.engine.composing.isEmpty, self.engPrefix.isEmpty,
+                  !self.afmCompletion.ghostVisible else { return }
+            self.engine.clearCandidates()
+            self.englishSuggestion.resetState()
+            self.panel.hide()
+        }
+        suggestDismissWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
+    }
+
+    func cancelSuggestDismiss() {
+        suggestDismissWork?.cancel()
+        suggestDismissWork = nil
     }
 
     /// 英文候選窗定位解析:englishPanelMode cursor/fixed/inherit -> 是否固定。

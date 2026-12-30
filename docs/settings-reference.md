@@ -139,7 +139,7 @@
 | 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
 |---|---|---|---|---|
 | `afmCandidateCount` | int | `2` | 範圍：1–3；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 候選數（1–3） |
-| `afmDisplayTimeout` | double | `6.0` | 範圍：0.0–10.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 建議顯示秒數（0=不清除；0.5–10 秒） |
+| `afmDisplayTimeout` | double | `6.0` | 範圍：0.0–10.0；依賴：suggestEnabled=True；不含 nano | 聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒） |
 | `afmInEnglishMode` | bool | `false` | 依賴：suggestEnabled=True、afmSuggest=True；不含 nano | 英數模式 AFM 續寫 opt-in |
 | `afmNextSentence` | bool | `false` | 依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 下一句建議模式 |
 | `afmPauseSeconds` | double | `1.2` | 範圍：0.5–10.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 停頓觸發秒數（0.5–10 秒） |
@@ -157,7 +157,7 @@
 | `pendingInputMode` | string | `null` | 內部；不含 nano | 內部：跨進程 pending 模式，讀後即移除 |
 | `prefsSuite` | string | `""` | 內部 | 內部：dev/nano 啟動參數指定 suite |
 | `punctuationPairing` | bool | `false` |  | 標點配對 |
-| `shiftDigitOutput` | string | `"symbol"` | 允許：symbol／digit；不含 nano | Shift+數字輸出符號或數字 |
+| `shiftDigitOutput` | string | `"symbol"` | 允許：symbol／digit | Shift+數字輸出符號或數字 |
 | `syncFolder` | string | （未設定） | 風險鍵 | 同步資料夾路徑（空＝本機 Application Support） |
 | `visualEffects` | string | `"full"` | 允許：full／none | Liquid Glass 效果等級 |
 

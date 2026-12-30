@@ -7,11 +7,8 @@ struct HelpTab: View {
     @State private var collapsedGuides: Set<String> = []
     @State private var depsTreeExpanded = false
 
-    /// dev suite → YabomishDev（與 PrefsStore.dataDirName 同規則）
-    private var dataDirName: String {
-        (UserDefaults.standard.string(forKey: "prefsSuite") ?? "").contains("Dev")
-            ? "YabomishDev" : "Yabomish"
-    }
+    /// dev→YabomishDev、nano→YabomishNano（與 PrefsStore.dataDirName 同規則）
+    private var dataDirName: String { store.dataDirName }
 
     /// 搜尋過濾：(haystack, value) 配對，query 為空全留
     private func helpHits<T>(_ pairs: [(String, T)]) -> [T] {
@@ -61,6 +58,7 @@ struct HelpTab: View {
                     "Tab / 方向鍵翻頁選字",
                 ])
 
+                #if !MINIMAL
                 guide("同音字查詢", icon: "character.phonetic", steps: [
                     "打 ,,TO + Space 進入同音字模式",
                     "進入後每次送字都會列出該字的同音字",
@@ -76,6 +74,7 @@ struct HelpTab: View {
                     "打 ,,PYT + Space → 拼音查碼（繁體）",
                     "拼音模式：輸入拼音字母，按 1–5 選聲調（Space = 一聲）",
                 ])
+                #endif
 
                 guide("中英文切換", icon: "globe", steps: [
                     "單擊 Shift → 切換中／英文",
@@ -96,7 +95,7 @@ struct HelpTab: View {
                 #endif
 
                 guide("擴充表", icon: "doc.text", steps: [
-                    "擴充表放在 ~/Library/Application Support/Yabomish/tables/",
+                    "擴充表放在 ~/Library/Application Support/\(dataDirName)/tables/",
                     "格式：編碼<Tab>內容，一行一筆（# 開頭為註解）",
                     "修改後打 ,,RL + Space 即時重載",
                 ])
@@ -131,30 +130,39 @@ struct HelpTab: View {
                     ("Shift + Space", "全形空白"),
                 ])
 
-                section("命令模式（,, 開頭）", icon: "command", items: [
-                    (",,T", "繁體中文（預設）"),
-                    (",,S", "簡體中文"),
-                    (",,J", "日文假名"),
-                    (",,SP", "速打（僅最短碼）"),
-                    (",,SL", "慢打（僅最長碼）"),
-                    (",,TS", "繁→簡轉換"),
-                    (",,ST", "簡→繁轉換"),
-                    (",,ZH", "注音查碼"),
-                    (",,PYT", "拼音查碼（繁體）"),
-                    (",,PYS", "拼音查碼（簡體）"),
-                    (",,TO", "同音字查詢模式"),
-                    (",,RS", "重置字頻統計"),
-                    (",,RL", "重載字表＋擴充表"),
-                    (",,PIN", "固定同碼字排序"),
-                    (",,UNPINx", "解除碼 x 的固定排序"),
-                    (",,C", "顯示當前模式"),
-                    (",,H", "命令說明"),
-                    (",,LH", "查字歷史（最近 20 筆）"),
-                    (",,RH", "清除查字歷史"),
-                    (",,V", "貼上剪貼簿純文字"),
-                    (",,VT／,,VS", "剪貼簿轉繁（純字形）／轉簡（含台灣用語還原）後貼上"),
-                    (",,VA", "自動判斷簡繁後貼上（簡→繁＋台灣用語，其他原樣）"),
-                ])
+                section("命令模式（,, 開頭）", icon: "command", items: {
+                    var items: [(String, String)] = []
+                    #if !MINIMAL
+                    items += [
+                        (",,T", "繁體中文（預設）"),
+                        (",,S", "簡體中文"),
+                        (",,J", "日文假名"),
+                        (",,SP", "速打（僅最短碼）"),
+                        (",,SL", "慢打（僅最長碼）"),
+                        (",,TS", "繁→簡轉換"),
+                        (",,ST", "簡→繁轉換"),
+                        (",,ZH", "注音查碼"),
+                        (",,PYT", "拼音查碼（繁體）"),
+                        (",,PYS", "拼音查碼（簡體）"),
+                        (",,TO", "同音字查詢模式"),
+                    ]
+                    #endif
+                    items += [
+                        (",,RS", "重置字頻統計"),
+                        (",,RL", "重載字表＋擴充表"),
+                        (",,RP", "固定窗歸位中央"),
+                        (",,PIN", "固定同碼字排序"),
+                        (",,UNPINx", "解除碼 x 的固定排序"),
+                        (",,C", "顯示當前模式"),
+                        (",,H", "命令說明"),
+                        (",,LH", "查字歷史（最近 20 筆）"),
+                        (",,RH", "清除查字歷史"),
+                        (",,V", "貼上剪貼簿純文字"),
+                        (",,VT／,,VS", "剪貼簿轉繁（純字形）／轉簡（含台灣用語還原）後貼上"),
+                        (",,VA", "自動判斷簡繁後貼上（簡→繁＋台灣用語，其他原樣）"),
+                    ]
+                    return items
+                }())
 
                 #if !MINIMAL
                 section("聯想與詞庫", icon: "text.magnifyingglass", items: [
@@ -169,7 +177,7 @@ struct HelpTab: View {
                 #endif
 
                 section("擴充表", icon: "doc.text", items: [
-                    ("路徑", "~/Library/Application Support/Yabomish/tables/*.txt"),
+                    ("路徑", "~/Library/Application Support/\(dataDirName)/tables/*.txt"),
                     ("格式", "編碼<Tab>內容，一行一筆"),
                     ("重載", "修改後打 ,,RL 即時生效"),
                 ])

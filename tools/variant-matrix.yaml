@@ -164,7 +164,7 @@ features:
 
   context-profile:
     name: 前後文情境引擎
-    compile_unit: [Shared/ContextProfileCommands.swift, Shared/ContextProfile.swift, Prefs.swift]
+    compile_unit: [Shared/ContextProfileCommands.swift, Shared/ContextProfile.swift, Prefs.swift, Prefs+Context.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -183,18 +183,23 @@ features:
 
   afm:
     name: AFM 停頓補全
-    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, FreqTracker.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, FreqTracker.swift, AFMCompletionCoordinator.swift, YabomishInputController+AFM.swift]
     stable: in
     nano: out
     guard: if-minimal
     prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence, afmInEnglishMode]
-    notes: 手動 ,,AFM/,,AFMR 與 ,,FM 快速開關派送編譯期剔除(2026-12-16);自動觸發鏈 runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
+    notes: >
+      手動 ,,AFM/,,AFMR 與 ,,FM 快速開關派送編譯期剔除(2026-12-16);自動觸發鏈
+      runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。
+      AFM 本機 Foundation Models 不上網,不違離線承諾。嚴格編譯剔除待收成積壓
       POC(2026-12-16,dev):afmInEnglishMode opt-in——英數模式六閘放行+engPrefix 詞中壓制;
       英文 commit 記帳補語境(混打不再缺字)。驗收中,未入 stable 預設面
+      2026-12-30 協調器化:狀態與流程移至 AFMCompletionCoordinator.swift
+      (+AFM.swift 僅 controller adapter);AFM 仍為 runtime prefs 閘,nano 照編入 inert 碼。
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)
-    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, YabomishInputController.swift, YabomishInputController+LLM.swift]
+    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, YabomishInputController.swift, YabomishInputController+LLM.swift, LLMCommandCoordinator.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -206,6 +211,9 @@ features:
       整檔 #if !MINIMAL;主體僅存 deactivateServer 一處 llmGeneration bump(同閘)。
       LLMPromptPanel 類仍編入但無實例化路徑(inert)。
       2026-12-24 補登:拆分後 compile_unit 漏收 +LLM.swift 成野守衛(issue #32)。
+      2026-12-30 協調器化:LLM 邏輯/static generation 移至 LLMCommandCoordinator.swift
+      (整檔 #if !MINIMAL);主體 llmCommand 屬性與 deactivateServer llmGeneration bump
+      同閘,呼叫端全走 +LLM.swift adapter。
 
   snippets:
     name: 使用者片段
@@ -368,7 +376,7 @@ features:
 
   input-mode-policy:
     name: 啟用時輸入模式政策(三檔+per-app記憶)
-    compile_unit: [YabomishInputController.swift, Prefs.swift]
+    compile_unit: [YabomishInputController.swift, Prefs.swift, Prefs+Mode.swift, Prefs+Migration.swift]
     stable: in
     nano: in
     guard: none

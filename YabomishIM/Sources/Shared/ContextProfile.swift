@@ -27,9 +27,30 @@ struct ContextProfile: Codable, Identifiable {
 
     // MARK: - Paths
 
+    /// 與 IM／設定程式相同規則：dev→YabomishDev、nano→YabomishNano、其餘 Yabomish。
+    private static var dataDirName: String {
+        let suite = UserDefaults.standard.string(forKey: "prefsSuite") ?? ""
+        if suite.contains("Nano") { return "YabomishNano" }
+        if suite.contains("Dev") { return "YabomishDev" }
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        if bundleID.contains("Nano") { return "YabomishNano" }
+        if bundleID.contains("Dev") { return "YabomishDev" }
+        return "Yabomish"
+    }
+
+    private static var suiteName: String {
+        if let suite = UserDefaults.standard.string(forKey: "prefsSuite"), !suite.isEmpty {
+            return suite
+        }
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        if bundleID.contains("Nano") { return "com.yabomishim.inputmethod.YabomishIMNano" }
+        if bundleID.contains("Dev") { return "com.yabomishim.inputmethod.YabomishIMDev" }
+        return "com.yabomishim.inputmethod.YabomishIM"
+    }
+
     static func contextsDir() -> String {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = appSupport.appendingPathComponent("Yabomish/contexts").path
+        let dir = appSupport.appendingPathComponent("\(dataDirName)/contexts").path
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -79,7 +100,7 @@ struct ContextProfile: Codable, Identifiable {
 
     // MARK: - Snapshot current settings
 
-    private static let sharedDefaults = UserDefaults(suiteName: "com.yabomishim.inputmethod.YabomishIM") ?? UserDefaults.standard
+    private static let sharedDefaults = UserDefaults(suiteName: suiteName) ?? UserDefaults.standard
 
     static func snapshotCurrent(name: String = "", icon: String = "", code: String = "") -> ContextProfile {
         let ud = sharedDefaults

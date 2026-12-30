@@ -48,7 +48,7 @@ struct ShortcutTab: View {
                 // 頁面說明併入範例 section 的 inline 註腳——全 app 統一 SettingsSection
                 // 盒式 idiom,不再用平鋪 SettingsHeader(其餘 8 頁早已是盒式)。
                 SettingsSection(title: "範例",
-                                footnote: "把空碼變成你的快捷碼——打 2–4 碼直接輸出整段文字。適合綁定 agent 指令、prompt template、常用片語、簽名檔。點一下範例填入下方新增表單。",
+                                footnote: "把空碼變成你的快捷碼——打 4 碼直接輸出整段文字。適合綁定 agent 指令、prompt template、常用片語、簽名檔。點一下範例填入下方新增表單。",
                                 footnoteInline: true) {
                     VStack(alignment: .leading, spacing: 4) {
                         demoRow("agpt", "請用繁體中文回答，並附上參考來源")
@@ -105,7 +105,7 @@ struct ShortcutTab: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("編碼")
-                TextField("2–4 碼", text: $code)
+                TextField("4 碼", text: $code)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 100)
                     .font(Typo.bodyMono)
@@ -268,15 +268,33 @@ struct ShortcutTab: View {
     /// 寫入 user_shortcuts.txt，回傳是否成功。失敗時顯示訊息，並從磁碟重讀，讓畫面與檔案一致。
     @discardableResult
     private func saveShortcuts() -> Bool {
-        // Preserve comment lines from existing file
-        var comments: [String] = []
+        // 保留既有檔案的註解、空行與非快捷碼行在原位，只替換快捷碼列並把新增列接在檔尾；
+        // 不再把所有註解搬到最上面（會拆散分類標題）或漏掉縮排註解。
+        var lines: [String] = []
+        var remaining = shortcuts
         if let existing = try? String(contentsOfFile: Self.filePath, encoding: .utf8) {
-            comments = existing.split(separator: "\n", omittingEmptySubsequences: false)
-                .map(String.init)
-                .filter { $0.hasPrefix("#") }
+            let existingLines = existing.components(separatedBy: "\n")
+            for line in existingLines {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty || trimmed.hasPrefix("#") {
+                    lines.append(line)
+                    continue
+                }
+                let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+                if parts.count == 2 {
+                    let key = parts[0].trimmingCharacters(in: .whitespaces)
+                    if let idx = remaining.firstIndex(where: { $0.code == key }) {
+                        lines.append("\(remaining[idx].code)\t\(remaining[idx].content)")
+                        remaining.remove(at: idx)
+                    }
+                } else {
+                    lines.append(line)
+                }
+            }
         }
-        var lines = comments
-        lines.append(contentsOf: shortcuts.map { "\($0.code)\t\($0.content)" })
+        lines.append(contentsOf: remaining.map { "\($0.code)\t\($0.content)" })
+        // 移除檔尾多餘空行（現有檔尾換行會造成一個空元素）
+        while lines.last?.isEmpty == true { lines.removeLast() }
         let text = lines.joined(separator: "\n")
         do {
             try FileManager.default.createDirectory(atPath: Self.dir, withIntermediateDirectories: true)
@@ -429,11 +447,10 @@ struct ShortcutTab: View {
         return codes
     }
 
-    /// 與 PrefsStore.dataDirName 同規則：dev 套件用 YabomishDev 目錄，正式版用 Yabomish。
+    /// 與 PrefsStore.dataDirName 同規則：dev→YabomishDev、nano→YabomishNano、正式版→Yabomish。
     static func commandsDataDir() -> String {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let name = (UserDefaults.standard.string(forKey: "prefsSuite") ?? "").contains("Dev") ? "YabomishDev" : "Yabomish"
-        return base.appendingPathComponent(name).path
+        return base.appendingPathComponent(PrefsStore.currentDataDirName).path
     }
 
     // MARK: - Import / Export
@@ -612,12 +629,15 @@ struct ShortcutTab: View {
         guard q.count >= 2 else { return }
         var results: [CorpusHit] = []
 
-        let resDir = "/Library/Input Methods/YabomishIM.app/Contents/Resources"
+        let resDirs = PrefsStore.imResourcesCandidates
         let bins: [(String, String)] = DomainData.allDomains.map { ($0.file, $0.label) } + [
             ("chengyu", "成語"), ("phrases", "萌典詞組"), ("ner_phrases", "NER 詞組"),
             ("word_ngram", "維基詞頻"), ("word_news", "新聞詞頻"), ("yoji", "日本熟語"),
         ]
         for (file, label) in bins {
+            guard let resDir = resDirs.first(where: {
+                FileManager.default.fileExists(atPath: $0 + "/\(file).bin")
+            }) else { continue }
             let path = resDir + "/\(file).bin"
             let words = wbmmMatch(path: path, query: q)
             if !words.isEmpty {

@@ -26,6 +26,8 @@ private struct SettingHit: Identifiable {
     let title: String
     let page: String
     let keywords: String
+    /// 只在 full/stable 出現的區段（MINIMAL 搜尋時過濾掉，避免點了跳到不存在的設定）
+    var fullOnly: Bool = false
     var id: String { "\(page):\(title)" }
 }
 
@@ -34,19 +36,26 @@ private let settingIndex: [SettingHit] = [
     .init(title: "匯入字表",       page: "輸入", keywords: "liu cin 字表 匯入 import"),
     .init(title: "自動送字",       page: "輸入", keywords: "滿碼 auto commit"),
     .init(title: "拆碼提示",       page: "輸入", keywords: "送字顯示碼 code hint"),
-    .init(title: "同音多讀",       page: "輸入", keywords: "讀音 homophone"),
-    .init(title: "同音字選後自動退出", page: "輸入", keywords: "同音字 auto exit"),
+    .init(title: "同音多讀",       page: "輸入", keywords: "讀音 homophone", fullOnly: true),
+    .init(title: "同音字選後自動退出", page: "輸入", keywords: "同音字 auto exit", fullOnly: true),
     .init(title: "鄰鍵容錯",       page: "輸入", keywords: "打錯 fuzzy"),
     .init(title: "標點配對",       page: "輸入", keywords: "括號 quote"),
     .init(title: "Shift＋數字鍵",  page: "輸入", keywords: "符號 數字 shift digit"),
     .init(title: "翻譯目標語言",   page: "輸入", keywords: "翻譯 translation tr 系統 語言 目標"),
+    .init(title: "系統翻譯",       page: "輸入", keywords: "翻譯 translation tr 剪貼簿 目標 語言 系統"),
     .init(title: "自定義翻譯指令", page: "輸入", keywords: "自定義 自訂 翻譯 translation tr 指令 alias 別名 目標 語言"),
     .init(title: "固定同碼字排序", page: "輸入", keywords: "pin 固定 排序"),
-    .init(title: "查字歷史",       page: "輸入", keywords: "反查 歷史 lookup"),
+    .init(title: "查字歷史",       page: "輸入", keywords: "反查 歷史 lookup", fullOnly: true),
     // 切換
     .init(title: "中英切換鍵",     page: "切換", keywords: "shift caps lock 切換 英文 capslock"),
     .init(title: "啟用時的輸入模式", page: "切換", keywords: "記住 全域 共用 重置 中文 英文 remember global 啟用 模式"),
     .init(title: "密碼欄位照打",   page: "切換", keywords: "密碼 安全欄位 secure password"),
+    // 模式提示
+    .init(title: "模式提示",       page: "模式提示", keywords: "提示 toast hud Yabo A abc ABC caps lock 大小寫 切入 炸蝦"),
+    .init(title: "常駐模式指示器", page: "模式提示", keywords: "常駐 指示器 menubar 選單列 狀態列 右下 狀態窗 floating both 複選 同時 炸蝦 圖示 logo 圖示大小 背景 透明度"),
+    .init(title: "重設狀態窗位置", page: "模式提示", keywords: "右下 狀態窗 位置 重設 reset floating"),
+    .init(title: "提示字級",       page: "模式提示", keywords: "字級 大小 font size 提示"),
+    .init(title: "提示透明度",     page: "模式提示", keywords: "透明度 opacity"),
     // 英數
     .init(title: "英文聯想輸入",   page: "英數", keywords: "英文 補全 autocomplete english"),
     .init(title: "英文接續預測",   page: "英數", keywords: "接續 預測 鏈式 next word prediction"),
@@ -77,21 +86,20 @@ private let settingIndex: [SettingHit] = [
     .init(title: "橫向候選",       page: "候選窗", keywords: "橫向 horizontal"),
     .init(title: "高對比",         page: "候選窗", keywords: "對比 contrast"),
     .init(title: "拇指提示",       page: "候選窗", keywords: "拇指 thumb 色點 左右手 space"),
-    // 模式提示
-    .init(title: "模式提示",       page: "模式提示", keywords: "提示 toast hud Yabo A abc ABC caps lock 大小寫 切入 炸蝦"),
-    .init(title: "常駐模式指示器", page: "模式提示", keywords: "常駐 指示器 menubar 選單列 狀態列 右下 狀態窗 floating both 複選 同時 炸蝦 圖示 logo 圖示大小 背景 透明度"),
-    .init(title: "重設狀態窗位置", page: "模式提示", keywords: "右下 狀態窗 位置 重設 reset floating"),
-    .init(title: "提示字級",       page: "模式提示", keywords: "字級 大小 font size 提示"),
-    .init(title: "提示透明度",     page: "模式提示", keywords: "透明度 opacity"),
-    // AI
-    .init(title: "AI 模式／指令",   page: "AI", keywords: "ai llm fm cli command 指令"),
-    .init(title: "AI Provider",    page: "AI", keywords: "ai provider base url model api key openai ollama opencode"),
-    .init(title: "AI Preset",      page: "AI", keywords: "preset 預設 prompt ig th shortcut"),
+    // 介面
     .init(title: "介面外觀",       page: "介面", keywords: "深色 淺色 自動 dark light appearance"),
+    .init(title: "視覺效果",       page: "介面", keywords: "效果 玻璃 liquid glass 材質 visual effects"),
     .init(title: "除錯記錄",       page: "介面", keywords: "debug log 記錄"),
+    // AI
+    .init(title: "AI 來源",         page: "AI", keywords: "ai 來源 provider mode cli http llm fm 指令 本機 端點"),
+    .init(title: "AI 指令",         page: "AI", keywords: "ai 指令 command cli fm prompt clip"),
+    .init(title: "預設 API 連線",   page: "AI", keywords: "api base url model key openai ollama opencode http 連線"),
+    .init(title: "已存端點",        page: "AI", keywords: "endpoint 端點 provider 目錄 儲存 api key"),
+    .init(title: "一鍵指令",        page: "AI", keywords: "preset 預設 prompt ig th shortcut 一鍵指令"),
+    .init(title: "設定包",          page: "AI", keywords: "backup package 設定包 備份 匯入 匯出"),
     // 說明 / 關於
-    .init(title: "設定關聯圖",     page: "說明", keywords: "關聯 依賴 灰階 流程 圖解"),
-    .init(title: "情境 FAQ",       page: "說明", keywords: "faq 常見 問題 疑難 排解"),
+    .init(title: "設定關聯圖",     page: "說明", keywords: "關聯 依賴 灰階 流程 圖解", fullOnly: true),
+    .init(title: "情境 FAQ",       page: "說明", keywords: "faq 常見 問題 疑難 排解", fullOnly: true),
     .init(title: "重新執行啟動精靈", page: "說明", keywords: "精靈 引導 welcome 重看 首次設定"),
     .init(title: "使用方法",       page: "說明", keywords: "說明 教學 help"),
     .init(title: "快捷鍵速查",     page: "說明", keywords: "快捷鍵 shortcut 命令"),
@@ -125,14 +133,27 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(colorScheme)
+        .onAppear { applyInitialPage() }
+        .onReceive(NotificationCenter.default.publisher(for: .selectPrefsTab)) { note in
+            if let idx = note.object as? Int {
+                query = ""   // 選單／-page 跳頁時清掉搜尋過濾，避免側欄停在舊結果
+                selection = idx
+                clampSelection()
+            }
+        }
     }
 
     /// 搜尋命中＋解析出的目標 tag（page 對不到本 build 的 NavItem 就隱藏）
     private var hits: [(SettingHit, Int)] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
+        let terms = q.split(whereSeparator: \.isWhitespace).map(String.init)
         return settingIndex.compactMap { hit in
-            guard (hit.title + " " + hit.keywords).localizedCaseInsensitiveContains(q),
+            #if MINIMAL
+            guard !hit.fullOnly else { return nil }
+            #endif
+            let haystack = hit.title + " " + hit.keywords
+            guard terms.allSatisfy({ haystack.localizedCaseInsensitiveContains($0) }),
                   let tag = PrefsPage.available.first(where: { $0.title == hit.page })?.tag
             else { return nil }
             return (hit, tag)
@@ -195,9 +216,6 @@ struct ContentView: View {
         }
         .frame(minWidth: 920, minHeight: 600)
         .onAppear { clampSelection() }
-        .onReceive(NotificationCenter.default.publisher(for: .selectPrefsTab)) { note in
-            if let idx = note.object as? Int { selection = idx; clampSelection() }
-        }
     }
 
     /// 側邊欄項目：淺色＝系統設定式彩色圓角圖示；深色＝同色描邊圖示無底色
@@ -229,6 +247,14 @@ struct ContentView: View {
         } else {
             AboutTab(store: store)
         }
+    }
+
+    /// `-page N` 視覺驗收掛鉤：ContentView 掛載時即套用，歡迎頁尚未結束也不會遺失。
+    private func applyInitialPage() {
+        guard UserDefaults.standard.object(forKey: "page") != nil else { return }
+        query = ""
+        selection = UserDefaults.standard.integer(forKey: "page")
+        clampSelection()
     }
 
     /// selection 指到不存在的頁時夾回輸入頁。membership 檢查而非上界——

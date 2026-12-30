@@ -40,10 +40,10 @@ struct LookupHistorySection: View {
     @State private var showClearConfirm = false
     @State private var exportedPath: String?
 
-    private static let dbPath: String = {
+    private static var dbPath: String {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return appSupport.appendingPathComponent("Yabomish/freq.db").path
-    }()
+        return appSupport.appendingPathComponent("\(PrefsStore.currentDataDirName)/freq.db").path
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

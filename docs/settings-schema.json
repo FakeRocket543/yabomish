@@ -56,7 +56,7 @@
       "type": "double",
       "default": 6.0,
       "group": "其他",
-      "description": "AFM 建議顯示秒數（0=不清除；0.5–10 秒）",
+      "description": "聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒）",
       "variants": [
         "stable",
         "dev"
@@ -71,10 +71,6 @@
       "depends_on": [
         {
           "key": "suggestEnabled",
-          "equals": true
-        },
-        {
-          "key": "afmSuggest",
           "equals": true
         }
       ]
@@ -1263,7 +1259,8 @@
       "description": "Shift+數字輸出符號或數字",
       "variants": [
         "stable",
-        "dev"
+        "dev",
+        "nano"
       ],
       "sensitive": false,
       "risky": false,

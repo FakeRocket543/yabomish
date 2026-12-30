@@ -26,7 +26,8 @@ struct SuggestionTab: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSection(title: "聯想輸入") {
+            SettingsSection(title: "聯想輸入",
+                            footnote: "「建議顯示秒數」同時套用一般聯想與 AFM：顯示後經過指定秒數自動收起候選窗（0＝不清除）。") {
                 ToggleRow(label: "聯想輸入", icon: "lightbulb",
                           desc: "送字後推薦候選",
                           on: $store.suggestEnabled)
@@ -81,7 +82,7 @@ struct SuggestionTab: View {
                     step: 0.5,
                     presets: [(0.0, "不清除"), (3.0, "3 秒"), (6.0, "6 秒"), (10.0, "10 秒")],
                     format: { $0 <= 0.001 ? "不清除" : String(format: "%.1f 秒", $0) },
-                    disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
+                    disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入")
             }
 
             SettingsSection(title: "語境切換",
@@ -123,14 +124,14 @@ struct SuggestionTab: View {
             }
 
             HStack {
-                Button("重置聯想設定⋯") { showResetConfirm = true }
+                Button("重置聯想策略與語料⋯") { showResetConfirm = true }
                 Spacer()
             }
         }
         .onAppear { loadOrder() }
         // #39：IM 端（,,SG／,,X）改設定時重讀排序；讀 generation 讓通知能驅動重繪
         .onChange(of: store.generation) { _, _ in loadOrder() }
-        .alert("確定重置聯想設定？", isPresented: $showResetConfirm) {
+        .alert("確定重置聯想策略與語料？", isPresented: $showResetConfirm) {
             Button("取消", role: .cancel) {}
             Button("重置", role: .destructive) { resetDefaults() }
         }

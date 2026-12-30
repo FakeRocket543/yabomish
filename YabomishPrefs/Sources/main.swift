@@ -49,13 +49,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         createWindow()
         NSApp.activate(ignoringOtherApps: true)
 
-        // 測試掛鉤：`-page N` 啟動後直接跳第 N 頁（視覺驗收/截圖用）
-        let page = UserDefaults.standard.integer(forKey: "page")
-        if page > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                NotificationCenter.default.post(name: .selectPrefsTab, object: page)
-            }
-        }
+        // 測試掛鉤 `-page N` 由 ContentView.applyInitialPage() 在掛載時直接套用，
+        // 避免 fixed delay 與歡迎頁未掛載 mainView 時通知遺失。
     }
 
     private func createWindow() {
@@ -63,7 +58,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 之後 window setter 再 release 一次 → double-free SIGSEGV
         // （dock 點擊觸發 applicationShouldHandleReopen → createWindow）
         let w = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 920, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false

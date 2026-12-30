@@ -82,7 +82,7 @@ struct WelcomeView: View {
 
     private func detectCin() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let path = dir.appendingPathComponent("Yabomish/liu.cin").path
+        let path = dir.appendingPathComponent("\(store.dataDirName)/liu.cin").path
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
         cinExists = size > 0
     }

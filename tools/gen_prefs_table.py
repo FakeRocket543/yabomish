@@ -8,12 +8,12 @@ Single source of truth for agent tooling (`tools/yabomishctl.py`):
                               ranges, dependencies, variant availability,
                               sensitive/risky flags, suite domains
 
-Key set = union of `forKey:` literals in the IM (`YabomishIM/Sources/Prefs.swift`)
-and the settings app (`YabomishPrefs/Sources/PrefsStore.swift`), plus the
-known optional coordinate keys (`modeIndicatorX/Y`). Defaults come from the IM's
-`loadSnapshot()` (authority) or, for store-only keys, from the store getter.
-Variant availability (`nano` vs `stable/dev`) is derived from `#if !MINIMAL`
-blocks in those two files.
+Key set = union of `forKey:` literals in the IM (`YabomishIM/Sources/Prefs.swift`
+plus `Prefs+*.swift`) and the settings app (`YabomishPrefs/Sources/PrefsStore.swift`
+plus `PrefsStore+*.swift`), plus the known optional coordinate keys
+(`modeIndicatorX/Y`). Defaults come from the IM's `loadSnapshot()` (authority) or,
+for store-only keys, from the store getter. Variant availability (`nano` vs
+`stable/dev`) is derived from `#if !MINIMAL` blocks in those files.
 
 Usage:
     python3 tools/gen_prefs_table.py                 # write docs + schema
@@ -149,7 +149,7 @@ KEY_META = {
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
     "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
-    "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除；0.5–10 秒）"},
+    "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒）"},
     "afmInEnglishMode": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},
     "afmNextSentence": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 下一句建議模式"},
     "afmPauseSeconds": {"min": 0.5, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.5–10 秒）"},
@@ -553,8 +553,14 @@ def main() -> int:
         print(f"unknown argument(s): {' '.join(unknown)} (use --check)", file=sys.stderr)
         return 2
     check = "--check" in args
-    im_src = PREFS.read_text(encoding="utf-8")
-    store_src = STORE.read_text(encoding="utf-8")
+    im_src = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in [PREFS] + sorted(PREFS.parent.glob("Prefs+*.swift"))
+    )
+    store_src = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in [STORE] + sorted(STORE.parent.glob("PrefsStore+*.swift"))
+    )
     entries = build_entries(im_src, store_src)
     md = build_markdown(entries)
     schema_text = json.dumps(build_schema(entries), ensure_ascii=False, indent=2, sort_keys=False) + "\n"

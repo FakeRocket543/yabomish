@@ -14,7 +14,7 @@ struct InterfaceTab: View {
             }
 
             SettingsSection(title: "視覺效果",
-                            footnote: "「完整」啟用 Liquid Glass：HUD 中央提示呈玻璃質感、語境膠囊與搜尋欄帶折射效果（需 macOS 26 以上，舊系統自動回落）。「無」改為純色不透明、不含任何玻璃或材質效果。") {
+                            footnote: "「完整」在 macOS 26 以上為 HUD 中央提示、候選窗與語境膠囊啟用 Liquid Glass；舊系統自動回落。「無」把這些表層改為純色不透明，不含玻璃效果。") {
                 SegmentedRow("效果等級", selection: $store.visualEffects,
                              options: [("full", "完整"), ("none", "無")])
             }

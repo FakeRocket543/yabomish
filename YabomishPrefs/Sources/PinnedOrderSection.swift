@@ -4,15 +4,14 @@ import SQLite3
 
 struct PinnedOrderSection: View {
     @State private var code = ""
+    @State private var lookedUpCode = ""
     @State private var candidates: [String] = []
     @State private var pinned: [String] = []
     @State private var allPinned: [(code: String, chars: String)] = []
 
-    /// dev suite → YabomishDev（與 PrefsStore.dataDirName 同規則）。
-    /// 寫死 stable 會讓 dev IM 讀不到釘選——IM 端 FreqTracker 依 bundle id 解析自己的目錄。
-    private static var dataDirName: String {
-        (UserDefaults.standard.string(forKey: "prefsSuite") ?? "").contains("Dev") ? "YabomishDev" : "Yabomish"
-    }
+    /// dev→YabomishDev、nano→YabomishNano（與 PrefsStore.dataDirName 同規則）。
+    /// 寫死 stable 會讓 dev/nano IM 讀不到釘選——IM 端 FreqTracker 依 bundle id 解析自己的目錄。
+    private static var dataDirName: String { PrefsStore.currentDataDirName }
 
     private static var dbPath: String {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -128,6 +127,7 @@ struct PinnedOrderSection: View {
     private func lookup() {
         let c = code.lowercased().trimmingCharacters(in: .whitespaces)
         guard !c.isEmpty else { return }
+        lookedUpCode = c
         candidates = cinLookup(c)
         pinned = loadPinned(c) ?? []
     }
@@ -135,10 +135,11 @@ struct PinnedOrderSection: View {
     private func cinLookup(_ code: String) -> [String] {
         // 依 suite 解析的資料目錄優先,再退另一變體與 legacy——唯讀查詢,跨變體查無妨
         let dir = Self.dataDirName
-        let other = dir == "YabomishDev" ? "Yabomish" : "YabomishDev"
-        let paths = [
-            NSHomeDirectory() + "/Library/Application Support/\(dir)/liu.bin",
-            NSHomeDirectory() + "/Library/Application Support/\(other)/liu.bin",
+        let fallbacks = ["Yabomish", "YabomishDev", "YabomishNano"]
+            .filter { $0 != dir }
+        let paths = ([dir] + fallbacks).map {
+            NSHomeDirectory() + "/Library/Application Support/\($0)/liu.bin"
+        } + [
             NSHomeDirectory() + "/Library/YabomishIM/liu.bin",
         ]
         guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
@@ -205,7 +206,7 @@ struct PinnedOrderSection: View {
     }
 
     private func save() {
-        let c = code.lowercased().trimmingCharacters(in: .whitespaces)
+        let c = lookedUpCode
         guard !c.isEmpty, !pinned.isEmpty else { return }
         var db: OpaquePointer?
         guard sqlite3_open(Self.dbPath, &db) == SQLITE_OK else { return }
@@ -228,8 +229,8 @@ struct PinnedOrderSection: View {
     }
 
     private func delete() {
-        let c = code.lowercased().trimmingCharacters(in: .whitespaces)
-        deleteCode(c)
+        guard !lookedUpCode.isEmpty else { return }
+        deleteCode(lookedUpCode)
     }
 
     private func deleteCode(_ c: String) {

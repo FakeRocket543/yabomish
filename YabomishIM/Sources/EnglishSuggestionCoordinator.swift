@@ -8,6 +8,7 @@ protocol EnglishSuggestionHost: AnyObject {
     func showCodeHintToast(_ text: String, duration: Double)
     func resolveEnglishPanelFixed() -> Bool?
     func englishCursorRect(for client: NSObjectProtocol & IMKTextInput, markedLength: Int) -> NSRect
+    func suggestionPanelDidShow(composing: Bool)
 }
 
 /// 英文字典聯想／next-word 的狀態與流程（移植自 iOS 版，抽出成獨立協調器）。
@@ -199,5 +200,6 @@ final class EnglishSuggestionCoordinator {
         host.panel.show(candidates: candidates, selKeys: Self.selKeys,
                         at: origin, composing: prefix, preselectFirst: false,
                         fixedOverride: useFixed)
+        host.suggestionPanelDidShow(composing: !prefix.isEmpty)
     }
 }

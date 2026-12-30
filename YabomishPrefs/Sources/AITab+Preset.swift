@@ -231,9 +231,12 @@ extension AITab {
             }
             dict[row.key] = entry
         }
+        let commandsURL = URL(fileURLWithPath: commandsPath)
+        try? FileManager.default.createDirectory(at: commandsURL.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
         guard let data = try? JSONSerialization.data(
             withJSONObject: dict, options: [.prettyPrinted, .sortedKeys]),
-            (try? data.write(to: URL(fileURLWithPath: commandsPath), options: .atomic)) != nil
+            (try? data.write(to: commandsURL, options: .atomic)) != nil
         else { presetStatus = "寫入失敗"; return }
         presetDirty = false
         presetStatus = "已儲存 \(presetRows.count) 筆，IM 端會自動重讀"
