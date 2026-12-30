@@ -6,16 +6,18 @@
 
 父開關關閉時，子項不會消失，而是灰階並在說明前標註原因（例如「需開啟聯想輸入 — …」）；重新開啟父開關即恢復。灰階只是暫時停用，原本的值都保留。遇到某個開關不能按，先順著這棵樹往上找父開關。
 
-- 聯想輸入（聯想頁）— 聯想體系總開關
+- 聯想輸入（聯想頁）— 一般聯想開關（與 AFM 獨立）
   - 方向鍵瀏覽聯想候選（聯想頁）
   - 聯想預先反白（聯想頁）
-  - 建議顯示秒數（聯想頁；一般聯想與 AFM 共用，0＝不清除）
-  - AFM 停頓補全（聯想頁，需 macOS 26，本機小模型）
-    - AFM 下一句建議（聯想頁）
-    - AFM 英文續寫（聯想頁；英數模式停頓且組字已空時才觸發）
-    - AFM 候選數（聯想頁）
-    - AFM 停頓秒數（聯想頁）
+  - 聯想候選窗停留秒數（聯想頁；一般聯想與英文 next-word，0＝不清除；不影響 AFM）
   - 語境切換、聯想層順序、詞級語料來源（聯想頁三個區段，同屬聯想體系）
+
+- AFM 停頓補全（聯想頁，需 macOS 26，本機小模型；獨立於聯想輸入）
+  - AFM 下一句建議（聯想頁）
+  - AFM 英文續寫（聯想頁；英數模式停頓且組字已空時才觸發）
+  - AFM 候選數（聯想頁）
+  - AFM 停頓秒數（聯想頁）
+  - AFM 建議顯示秒數（聯想頁；0＝不清除；只影響 AFM）
 
 - 英文聯想輸入（英數頁）
   - 關閉後英數模式不再顯示英文單字補全；「英文接續預測」「英文候選窗位置」「自訂詞」為獨立設定，不隨它灰階
@@ -44,7 +46,8 @@
 
 ### 聯想／AFM 建議停留太久，擋住畫面
 
-- 解法：聯想頁「建議顯示秒數」改短（0.5–10 秒滑桿，0＝不清除；預設按鈕 3／6／10／不清除；一般聯想與 AFM 共用）
+- 一般聯想：聯想頁「聯想候選窗停留秒數」改短（0.5–10 秒滑桿，0＝不清除；預設按鈕 3／6／10／不清除）
+- AFM：聯想頁「AFM 建議顯示秒數」改短（同一組秒數選項；只影響 AFM）
 - 不必等它自己消失：按任何鍵或空白鍵就會立即跳掉
 - 若只想停用 AFM：也可輸入 `,,FM` + Space 快速關閉／開啟 AFM 停頓補全（不需進設定）
 
@@ -128,4 +131,4 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
-- 完整設定鍵參考（85 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+- 完整設定鍵參考（86 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`

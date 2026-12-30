@@ -64,7 +64,7 @@ killall YabomishIM
 `tools/gen_prefs_table.py` 從 `Prefs.swift` 的 `loadSnapshot()` 與
 `PrefsStore.swift` 的 `forKey:` 字面值同時產生：
 
-- `docs/settings-schema.json`：機器可讀 schema（85 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
+- `docs/settings-schema.json`：機器可讀 schema（86 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
 - `docs/settings-reference.md`：人類表格（含型別、預設、允許值／範圍與說明）
 
 ```bash
@@ -81,7 +81,7 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 |---|---|---|
 | `writing` | 文書／編輯：方向鍵不搶游標、關 AFM | `arrowNavigateSuggest=false`、`suggestPreselect=false`、`afmSuggest=false` |
 | `speed-typing` | 極速打字：游標橫向候選、聯想反白 | `panelPosition=cursor`、`cursorHorizontal=true`、`suggestPreselect=true`、`charSuggest=true`、`afmSuggest=false` |
-| `local-ai` | 本機 AI 補句（macOS 26+） | `suggestEnabled=true`、`afmSuggest=true`、`afmPauseSeconds=1.2`、`afmCandidateCount=2`、`afmDisplayTimeout=6.0` |
+| `local-ai` | 本機 AI 補句（macOS 26+；AFM 可獨立於聯想輸入開啟） | `suggestEnabled=true`、`afmSuggest=true`、`afmPauseSeconds=1.2`、`afmCandidateCount=2`、`afmDisplayTimeout=6.0` |
 | `low-distraction` | 低干擾 | `showActivateToast=false`、`modeIndicatorStyle=off`、`suggestEnabled=false`、`showCodeHint=false` |
 | `english-bilingual` | 英文雙語 | `englishSuggest=true`、`englishNextWord=true`、`englishPanelMode=cursor`、`englishToggleKey=shift` |
 | `debug` | 除錯／開發（建議 `--suite dev`） | `debugMode=true`、`showCodeHint=true`、`composingCodeCase=lower` |
@@ -101,6 +101,7 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「聯想詞擋方向鍵」 | `arrowNavigateSuggest` | `false` |
 | 「關掉全部聯想」 | `suggestEnabled` | `false` |
 | 「中文詞級聯想沒出現」 | `wordCorpus` | `wiki`（預設）/ `news` / `moedict` |
+| 「聯想候選窗停留太久」 | `suggestDisplayTimeout` | `6.0`（0 = 不清除；只影響一般聯想與英文 next-word） |
 | 「AFM 建議停留太久」 | `afmDisplayTimeout` | `6.0`（0 = 不清除） |
 | 「快速關閉／開啟 AFM 補句」 | `afmSuggest`（或輸入法中打 `,,FM` + Space） | `false`／`true` |
 | 「切英文的鍵改 caps lock」 | `englishToggleKey` | `capslock` / `both` / `none` |
@@ -111,7 +112,7 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「一直顯示目前中／英模式（不改系統 menu bar 圖示）」 | `modeIndicatorStyle` | `off`（預設）/ `menubar`（獨立選單列指示器）/ `floating`（右下可拖曳狀態窗）/ `both`（兩者同時顯示）；可複選，只在 Yabomish 是目前 Input Source 時顯示 |
 | 「右下狀態窗想更小／更大或更透明」 | `modeIndicatorFontSize`／`modeIndicatorBgOpacity` | 圖示大小 10–24（預設 13）；背景透明度 0.3–1.0（預設 0.85，只套底色）；右下狀態窗只顯示炸蝦標（彩色＝中文／單色＝英文），不再套用文字字型／字色／描邊 |
 
-完整 85 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
+完整 86 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
 
 ## 排障速查
 

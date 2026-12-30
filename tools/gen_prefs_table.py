@@ -127,6 +127,7 @@ KEY_META = {
     "spaceThumbHintOpacity": {"min": 0.1, "max": 1.0, "description": "拇指提示透明度"},
     "spaceThumbHintRightColor": {"format": "hex_color", "description": "右手拇指提示色（#RRGGBB）"},
     "spaceThumbHintSize": {"min": 4.0, "max": 16.0, "description": "拇指提示大小（pt）"},
+    "suggestDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "一般聯想候選窗停留秒數（0=不清除；0–10 秒）"},
     "suggestEnabled": {"description": "聯想輸入總開關"},
     "suggestPreselect": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想列預先反選第一個候選"},
     "suggestStrategy": {"allowed": ["general", "domain", "char"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想策略：general 一般／domain 專業／char 舊字級策略（SuggestionLayerOrder 舊鍵相容）"},
@@ -148,12 +149,12 @@ KEY_META = {
     },
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
-    "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
-    "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒）"},
-    "afmInEnglishMode": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},
-    "afmNextSentence": {"depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 下一句建議模式"},
-    "afmPauseSeconds": {"min": 0.5, "max": 10.0, "depends_on": [{"key": "suggestEnabled", "equals": True}, {"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.5–10 秒）"},
-    "afmSuggest": {"depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "Apple Foundation Models 停頓補全（macOS 26+）"},
+    "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
+    "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除；0–10 秒）"},
+    "afmInEnglishMode": {"depends_on": [{"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},
+    "afmNextSentence": {"depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 下一句建議模式"},
+    "afmPauseSeconds": {"min": 0.5, "max": 10.0, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.5–10 秒）"},
+    "afmSuggest": {"description": "Apple Foundation Models 停頓補全（macOS 26+；獨立於聯想輸入）"},
 }
 
 

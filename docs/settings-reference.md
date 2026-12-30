@@ -5,7 +5,7 @@
 > IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`
 > 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。
 
-共 85 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
+共 86 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
 `defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發
 `com.yabomish.prefsChanged` 分散式通知。
 
@@ -109,6 +109,7 @@
 | `charSuggest` | bool | `true` | 依賴：suggestEnabled=True；不含 nano | 字級聯想 |
 | `emojiFirst` | bool | `true` | 依賴：suggestEnabled=True；不含 nano | Emoji 聯想優先 |
 | `fuzzyMatch` | bool | `true` | 依賴：suggestEnabled=True；不含 nano | 模糊比對 |
+| `suggestDisplayTimeout` | double | `6.0` | 範圍：0.0–10.0；依賴：suggestEnabled=True；不含 nano | 一般聯想候選窗停留秒數（0=不清除；0–10 秒） |
 | `suggestEnabled` | bool | `true` | 不含 nano | 聯想輸入總開關 |
 | `suggestLayerOrder` | string_array | `[]` | 不含 nano | 聯想層完整順序（字串陣列；空＝依策略推導） |
 | `suggestPreselect` | bool | `false` | 依賴：suggestEnabled=True；不含 nano | 聯想列預先反選第一個候選 |
@@ -138,12 +139,12 @@
 
 | 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
 |---|---|---|---|---|
-| `afmCandidateCount` | int | `2` | 範圍：1–3；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 候選數（1–3） |
-| `afmDisplayTimeout` | double | `6.0` | 範圍：0.0–10.0；依賴：suggestEnabled=True；不含 nano | 聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒） |
-| `afmInEnglishMode` | bool | `false` | 依賴：suggestEnabled=True、afmSuggest=True；不含 nano | 英數模式 AFM 續寫 opt-in |
-| `afmNextSentence` | bool | `false` | 依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 下一句建議模式 |
-| `afmPauseSeconds` | double | `1.2` | 範圍：0.5–10.0；依賴：suggestEnabled=True、afmSuggest=True；不含 nano | AFM 停頓觸發秒數（0.5–10 秒） |
-| `afmSuggest` | bool | `false` | 依賴：suggestEnabled=True；不含 nano | Apple Foundation Models 停頓補全（macOS 26+） |
+| `afmCandidateCount` | int | `2` | 範圍：1–3；依賴：afmSuggest=True；不含 nano | AFM 候選數（1–3） |
+| `afmDisplayTimeout` | double | `6.0` | 範圍：0.0–10.0；依賴：afmSuggest=True；不含 nano | AFM 建議顯示秒數（0=不清除；0–10 秒） |
+| `afmInEnglishMode` | bool | `false` | 依賴：afmSuggest=True；不含 nano | 英數模式 AFM 續寫 opt-in |
+| `afmNextSentence` | bool | `false` | 依賴：afmSuggest=True；不含 nano | AFM 下一句建議模式 |
+| `afmPauseSeconds` | double | `1.2` | 範圍：0.5–10.0；依賴：afmSuggest=True；不含 nano | AFM 停頓觸發秒數（0.5–10 秒） |
+| `afmSuggest` | bool | `false` | 不含 nano | Apple Foundation Models 停頓補全（macOS 26+；獨立於聯想輸入） |
 | `allowSecureInput` | bool | `false` | 風險鍵 | 密碼／安全欄位放行（安全期間 debug 與學習靜音） |
 | `appearanceMode` | string | `"auto"` | 允許：auto／light／dark | 介面外觀 |
 | `autoCommit` | bool | `false` | 不含 nano |  |

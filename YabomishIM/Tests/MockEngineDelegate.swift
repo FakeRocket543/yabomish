@@ -16,6 +16,7 @@ class MockEngineDelegate: InputEngineDelegate {
     var translationTargets: [String] = []
     var ocrRequests = 0
     var proofreadRequests = 0
+    var afmContexts: [String] = []
 
     func engineDidUpdateComposing(_ text: String) { composingUpdates.append(text) }
     func engineDidUpdateCandidates(_ candidates: [String]) { candidateUpdates.append(candidates) }
@@ -36,6 +37,7 @@ class MockEngineDelegate: InputEngineDelegate {
     func engineDidRequestTranslation(target: String) { translationTargets.append(target) }
     func engineDidRequestClipboardOCR() { ocrRequests += 1 }
     func engineDidRequestProofread() { proofreadRequests += 1 }
+    func engineDidAFMSuggest(context: String) { afmContexts.append(context) }
 
     func reset() {
         composingUpdates = []; candidateUpdates = []; commits = []
@@ -44,5 +46,6 @@ class MockEngineDelegate: InputEngineDelegate {
         translationTargets = []
         ocrRequests = 0
         proofreadRequests = 0
+        afmContexts = []
     }
  }

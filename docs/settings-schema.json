@@ -43,10 +43,6 @@
       "max": 3,
       "depends_on": [
         {
-          "key": "suggestEnabled",
-          "equals": true
-        },
-        {
           "key": "afmSuggest",
           "equals": true
         }
@@ -56,7 +52,7 @@
       "type": "double",
       "default": 6.0,
       "group": "其他",
-      "description": "聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒）",
+      "description": "AFM 建議顯示秒數（0=不清除；0–10 秒）",
       "variants": [
         "stable",
         "dev"
@@ -70,7 +66,7 @@
       "max": 10.0,
       "depends_on": [
         {
-          "key": "suggestEnabled",
+          "key": "afmSuggest",
           "equals": true
         }
       ]
@@ -90,10 +86,6 @@
       "internal": false,
       "deprecated": false,
       "depends_on": [
-        {
-          "key": "suggestEnabled",
-          "equals": true
-        },
         {
           "key": "afmSuggest",
           "equals": true
@@ -115,10 +107,6 @@
       "internal": false,
       "deprecated": false,
       "depends_on": [
-        {
-          "key": "suggestEnabled",
-          "equals": true
-        },
         {
           "key": "afmSuggest",
           "equals": true
@@ -143,10 +131,6 @@
       "max": 10.0,
       "depends_on": [
         {
-          "key": "suggestEnabled",
-          "equals": true
-        },
-        {
           "key": "afmSuggest",
           "equals": true
         }
@@ -156,7 +140,7 @@
       "type": "bool",
       "default": false,
       "group": "其他",
-      "description": "Apple Foundation Models 停頓補全（macOS 26+）",
+      "description": "Apple Foundation Models 停頓補全（macOS 26+；獨立於聯想輸入）",
       "variants": [
         "stable",
         "dev"
@@ -165,13 +149,7 @@
       "risky": false,
       "writable": true,
       "internal": false,
-      "deprecated": false,
-      "depends_on": [
-        {
-          "key": "suggestEnabled",
-          "equals": true
-        }
-      ]
+      "deprecated": false
     },
     "aiAPIKey": {
       "type": "string",
@@ -1409,6 +1387,29 @@
       "deprecated": false,
       "min": 4.0,
       "max": 16.0
+    },
+    "suggestDisplayTimeout": {
+      "type": "double",
+      "default": 6.0,
+      "group": "聯想",
+      "description": "一般聯想候選窗停留秒數（0=不清除；0–10 秒）",
+      "variants": [
+        "stable",
+        "dev"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 10.0,
+      "depends_on": [
+        {
+          "key": "suggestEnabled",
+          "equals": true
+        }
+      ]
     },
     "suggestEnabled": {
       "type": "bool",

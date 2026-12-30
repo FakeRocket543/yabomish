@@ -27,7 +27,7 @@ struct SuggestionTab: View {
     var body: some View {
         SettingsPage {
             SettingsSection(title: "聯想輸入",
-                            footnote: "「建議顯示秒數」同時套用一般聯想與 AFM：顯示後經過指定秒數自動收起候選窗（0＝不清除）。") {
+                            footnote: "「聯想候選窗停留秒數」套用一般聯想與英文 next-word：候選窗顯示後經過指定秒數自動收起（0＝不清除）；不影響 AFM。") {
                 ToggleRow(label: "聯想輸入", icon: "lightbulb",
                           desc: "送字後推薦候選",
                           on: $store.suggestEnabled)
@@ -45,26 +45,37 @@ struct SuggestionTab: View {
                           disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入",
                           on: $store.suggestPreselect)
                 InsetDivider()
+                timedSliderRow(
+                    label: "聯想候選窗停留秒數",
+                    value: $store.suggestDisplayTimeout,
+                    range: 0.0...10.0,
+                    step: 0.5,
+                    presets: [(0.0, "不清除"), (3.0, "3 秒"), (6.0, "6 秒"), (10.0, "10 秒")],
+                    format: { $0 <= 0.001 ? "不清除" : String(format: "%.1f 秒", $0) },
+                    disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入")
+            }
+
+            SettingsSection(title: "AFM 停頓補全",
+                            footnote: "獨立於「聯想輸入」的停頓補全開關：停頓指定秒數後由系統小模型續寫／建議下一句（需 macOS 26，僅本機）。「AFM 建議顯示秒數」只影響 AFM（0＝不清除）。") {
                 ToggleRow(label: "AFM 停頓補全", icon: "sparkles",
                           desc: "停頓指定秒數後由系統小模型續寫（預設關；需 macOS 26，僅本機）",
-                          disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入",
                           on: $store.afmSuggest)
                 InsetDivider()
                 ToggleRow(label: "AFM 下一句建議", icon: "text.append",
                           desc: "改建議下一句開頭（與續寫互斥，同開時優先）",
-                          disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"),
+                          disabledReason: store.afmSuggest ? nil : "需開啟 AFM 停頓補全",
                           on: $store.afmNextSentence)
                 InsetDivider()
                 ToggleRow(label: "AFM 英文續寫", icon: "character.cursor.ibeam",
                           desc: "英數模式停頓後以英文續寫（預設關；打字中不搶候選窗，停頓且組字已空才觸發）",
-                          disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"),
+                          disabledReason: store.afmSuggest ? nil : "需開啟 AFM 停頓補全",
                           on: $store.afmInEnglishMode)
                 InsetDivider()
                 SegmentedRow("AFM 候選數", selection: Binding(
                     get: { String(store.afmCandidateCount) },
                     set: { store.afmCandidateCount = Int($0) ?? 2 }),
                     options: [("1", "1 條"), ("2", "2 條"), ("3", "3 條")],
-                    disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
+                    disabledReason: store.afmSuggest ? nil : "需開啟 AFM 停頓補全")
                 InsetDivider()
                 timedSliderRow(
                     label: "AFM 停頓秒數",
@@ -73,16 +84,16 @@ struct SuggestionTab: View {
                     step: 0.1,
                     presets: [(0.6, "0.6 秒"), (1.2, "1.2 秒"), (2.0, "2.0 秒")],
                     format: { String(format: "%.1f 秒", $0) },
-                    disabledReason: !store.suggestEnabled ? "需開啟聯想輸入" : (store.afmSuggest ? nil : "需開啟 AFM 停頓補全"))
+                    disabledReason: store.afmSuggest ? nil : "需開啟 AFM 停頓補全")
                 InsetDivider()
                 timedSliderRow(
-                    label: "建議顯示秒數",
+                    label: "AFM 建議顯示秒數",
                     value: $store.afmDisplayTimeout,
                     range: 0.0...10.0,
                     step: 0.5,
                     presets: [(0.0, "不清除"), (3.0, "3 秒"), (6.0, "6 秒"), (10.0, "10 秒")],
                     format: { $0 <= 0.001 ? "不清除" : String(format: "%.1f 秒", $0) },
-                    disabledReason: store.suggestEnabled ? nil : "需開啟聯想輸入")
+                    disabledReason: store.afmSuggest ? nil : "需開啟 AFM 停頓補全")
             }
 
             SettingsSection(title: "語境切換",
