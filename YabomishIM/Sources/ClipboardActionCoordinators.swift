@@ -2,13 +2,30 @@ import Carbon
 import Cocoa
 import InputMethodKit
 
+/// Serializes async clipboard actions across translation and OCR because both
+/// use the single status HUD slot and clipboard fallback. All access is from
+/// the IM main thread.
+private enum ClipboardActionRequestGate {
+    private static var token = 0
+
+    static func next() -> Int {
+        token += 1
+        return token
+    }
+
+    static var current: Int { token }
+}
+
 /// 剪貼簿非同步操作（翻譯／OCR）與 IMK controller 之間的最小介面。
 /// 協調器只持有弱 host，不直接依賴 controller 的其餘狀態。
 protocol ClipboardActionHost: AnyObject {
     var clipboardActionClient: (NSObjectProtocol & IMKTextInput)? { get }
+    var clipboardActionSelectedRange: NSRange? { get }
     var clipboardActionComposing: Bool { get }
     var clipboardActionSessionActive: Bool { get }
-    func clipboardActionShowToast(_ text: String)
+    func clipboardActionShowProgressToast(_ text: String)
+    func clipboardActionShowStatusToast(_ text: String, duration: TimeInterval)
+    func clipboardActionDismissStatusToast()
     func clipboardActionPasteText(_ text: String)
 }
 
@@ -19,27 +36,38 @@ protocol ClipboardActionHost: AnyObject {
 private final class TranslationCompletionBox: @unchecked Sendable {
     weak var host: (any ClipboardActionHost)?
     let client: (NSObjectProtocol & IMKTextInput)?
+    let selectedRange: NSRange?
     let changeCount: Int
     let sessionGeneration: Int
     let requestToken: Int
+    let sourceLength: Int
+    let startedAt: Date
+    /// Set on the main thread when the detached task completes; guards against
+    /// a late progress update overwriting the final status toast.
+    var finalized = false
 
     init(host: ClipboardActionHost,
          client: (NSObjectProtocol & IMKTextInput)?,
+         selectedRange: NSRange?,
          changeCount: Int,
          sessionGeneration: Int,
-         requestToken: Int) {
+         requestToken: Int,
+         sourceLength: Int,
+         startedAt: Date) {
         self.host = host
         self.client = client
+        self.selectedRange = selectedRange
         self.changeCount = changeCount
         self.sessionGeneration = sessionGeneration
         self.requestToken = requestToken
+        self.sourceLength = sourceLength
+        self.startedAt = startedAt
     }
 }
 
 /// `,,TR`: on-device Translation.framework flow, extracted from the IMK controller.
 final class ClipboardTranslationCoordinator: @unchecked Sendable {
     private static var sessionGeneration = 0
-    private static var requestToken = 0
 
     /// Bumped when the IM session changes (activate/deactivate). Results may
     /// paste only while the session generation and initiating client still match.
@@ -48,31 +76,31 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
     }
 
     func request(target: String, host: ClipboardActionHost) {
-        Self.requestToken += 1
-        let requestToken = Self.requestToken
+        let requestToken = ClipboardActionRequestGate.next()
+        host.clipboardActionDismissStatusToast()
         guard !IsSecureEventInputEnabled() else {
-            host.clipboardActionShowToast("安全輸入期間不翻譯")
+            showStatus("安全輸入期間不翻譯", host: host)
             return
         }
         guard SystemTranslationService.isAvailable else {
-            host.clipboardActionShowToast(TranslationError.runtimeUnavailable.toastMessage)
+            showStatus(TranslationError.runtimeUnavailable.toastMessage, host: host)
             return
         }
         guard let normalizedTarget = TranslationSupport.normalizedResolvedTarget(target) else {
-            host.clipboardActionShowToast("未知翻譯目標：\(target)")
+            showStatus("未知翻譯目標：\(target)", host: host)
             return
         }
         guard let text = ClipboardProcessor.plainText(),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            host.clipboardActionShowToast(TranslationError.emptyClipboard.toastMessage)
+            showStatus(TranslationError.emptyClipboard.toastMessage, host: host)
             return
         }
         guard TranslationSupport.validateTranslatableText(text) else {
-            host.clipboardActionShowToast(TranslationError.noTranslatableText.toastMessage)
+            showStatus(TranslationError.noTranslatableText.toastMessage, host: host)
             return
         }
         if let lengthError = TranslationSupport.lengthError(for: text) {
-            host.clipboardActionShowToast(lengthError.toastMessage)
+            showStatus(lengthError.toastMessage, host: host)
             return
         }
         let source: String
@@ -80,33 +108,56 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
         case .success(let detection):
             source = detection.source
         case .failure(let error):
-            host.clipboardActionShowToast(error.toastMessage)
+            showStatus(error.toastMessage, host: host)
             return
         }
         if TranslationSupport.sameLanguage(source, normalizedTarget) {
-            host.clipboardActionShowToast(TranslationError.sameLanguage(normalizedTarget).toastMessage)
+            showStatus(TranslationError.sameLanguage(normalizedTarget).toastMessage, host: host)
             return
         }
         startTranslation(text: text, source: source, target: normalizedTarget,
                          requestToken: requestToken, host: host)
     }
 
+    private func showStatus(_ text: String, host: ClipboardActionHost) {
+        host.clipboardActionShowStatusToast(text, duration: ClipboardDeliveryPolicy.statusToastDuration)
+    }
+
     private func startTranslation(text: String, source: String, target: String,
                                   requestToken: Int, host: ClipboardActionHost) {
+        let sourceLabel = TranslationSupport.displayName(for: source)
+        let targetLabel = TranslationSupport.displayName(for: target)
         let box = TranslationCompletionBox(
             host: host,
             client: host.clipboardActionClient,
+            selectedRange: host.clipboardActionSelectedRange,
             changeCount: NSPasteboard.general.changeCount,
             sessionGeneration: Self.sessionGeneration,
-            requestToken: requestToken
+            requestToken: requestToken,
+            sourceLength: text.count,
+            startedAt: Date()
         )
-        host.clipboardActionShowToast(
-            "翻譯中… \(TranslationSupport.displayName(for: source)) → \(TranslationSupport.displayName(for: target))")
+        host.clipboardActionShowProgressToast(
+            "翻譯中… \(sourceLabel) → \(targetLabel)（\(text.count) 字）")
 
         Task.detached(priority: .userInitiated) { [self] in
-            let result = await SystemTranslationService.translate(text: text, source: source, target: target)
+            let result = await SystemTranslationService.translate(
+                text: text, source: source, target: target,
+                onProgress: { done, total in
+                    guard total > 1 else { return }
+                    DispatchQueue.main.async {
+                        guard ClipboardActionRequestGate.current == box.requestToken,
+                              !box.finalized,
+                              Self.sessionGeneration == box.sessionGeneration,
+                              let host = box.host,
+                              host.clipboardActionSessionActive else { return }
+                        host.clipboardActionShowProgressToast(
+                            "翻譯中… \(sourceLabel) → \(targetLabel)（第 \(done)/\(total) 段）")
+                    }
+                })
             DispatchQueue.main.async { [self] in
-                let superseded = Self.requestToken != box.requestToken
+                box.finalized = true
+                let superseded = ClipboardActionRequestGate.current != box.requestToken
                 guard let host = box.host else {
                     // Host released while translating: only write the clipboard
                     // if nobody superseded the request and the user has not
@@ -128,32 +179,62 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
                                    host: ClipboardActionHost,
                                    source: String,
                                    target: String) {
-        // A newer ,,TR request owns the result slot; drop this result silently.
-        guard Self.requestToken == box.requestToken else { return }
+        // A newer clipboard action owns the result slot; drop this result silently.
+        guard ClipboardActionRequestGate.current == box.requestToken else { return }
         // Secure input can begin while translation is in flight; never insert
         // or overwrite anything in that state.
-        guard !IsSecureEventInputEnabled() else { return }
+        guard !IsSecureEventInputEnabled() else {
+            showStatus("安全輸入期間不貼上翻譯結果", host: host)
+            return
+        }
         switch result {
         case .failure(let error):
-            host.clipboardActionShowToast(error.toastMessage)
+            showStatus(error.toastMessage, host: host)
         case .success(let text):
             let sameClient = box.client.map { host.clipboardActionClient === $0 } ?? false
-            let stale = Self.sessionGeneration != box.sessionGeneration
-                || !host.clipboardActionSessionActive
-                || !sameClient
-            if stale || host.clipboardActionComposing {
-                if NSPasteboard.general.changeCount == box.changeCount {
+            let focusUnchanged = Self.sessionGeneration == box.sessionGeneration
+                && host.clipboardActionSessionActive
+                && sameClient
+            let clipboardUnchanged = NSPasteboard.general.changeCount == box.changeCount
+            let selectionUnchanged = focusUnchanged
+                && host.clipboardActionSelectedRange == box.selectedRange
+            let decision = ClipboardDeliveryPolicy.decide(
+                sourceLength: box.sourceLength,
+                elapsed: Date().timeIntervalSince(box.startedAt),
+                clipboardUnchanged: clipboardUnchanged,
+                focusUnchanged: focusUnchanged,
+                composing: host.clipboardActionComposing,
+                selectionUnchanged: selectionUnchanged
+            )
+            switch decision {
+            case .autoPaste:
+                showStatus(
+                    "已翻譯：\(TranslationSupport.displayName(for: source)) → \(TranslationSupport.displayName(for: target))",
+                    host: host)
+                host.clipboardActionPasteText(text)
+            case .clipboardOnly(let reason):
+                switch reason {
+                case .clipboardChanged:
+                    showStatus("翻譯完成，但剪貼簿已變更，未貼上", host: host)
+                case .focusChanged, .composing, .selectionChanged, .longText, .slow:
                     Self.putTranslationOnClipboard(text)
-                    host.clipboardActionShowToast(stale ? "焦點已切換：翻譯結果已放入剪貼簿"
-                                                       : "組字中：翻譯結果已放入剪貼簿")
-                } else {
-                    host.clipboardActionShowToast("翻譯完成，但剪貼簿已變更，未貼上")
+                    let count = text.count
+                    let message: String
+                    switch reason {
+                    case .focusChanged:
+                        message = "焦點已切換：翻譯結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                    case .composing:
+                        message = "組字中：翻譯結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                    case .selectionChanged:
+                        message = "游標已變更：翻譯結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                    case .longText, .slow:
+                        message = "翻譯完成（\(count) 字）：已放入剪貼簿，按 ,,V 貼上"
+                    case .clipboardChanged:
+                        message = ""
+                    }
+                    showStatus(message, host: host)
                 }
-                return
             }
-            host.clipboardActionShowToast(
-                "已翻譯：\(TranslationSupport.displayName(for: source)) → \(TranslationSupport.displayName(for: target))")
-            host.clipboardActionPasteText(text)
         }
     }
 
@@ -175,20 +256,26 @@ private enum ClipboardOCROutcome: Sendable {
 private final class OCRCompletionBox: @unchecked Sendable {
     weak var host: (any ClipboardActionHost)?
     let client: (NSObjectProtocol & IMKTextInput)?
+    let selectedRange: NSRange?
     let changeCount: Int
     let sessionGeneration: Int
     let requestToken: Int
+    let startedAt: Date
 
     init(host: ClipboardActionHost,
          client: (NSObjectProtocol & IMKTextInput)?,
+         selectedRange: NSRange?,
          changeCount: Int,
          sessionGeneration: Int,
-         requestToken: Int) {
+         requestToken: Int,
+         startedAt: Date) {
         self.host = host
         self.client = client
+        self.selectedRange = selectedRange
         self.changeCount = changeCount
         self.sessionGeneration = sessionGeneration
         self.requestToken = requestToken
+        self.startedAt = startedAt
     }
 }
 #endif
@@ -196,33 +283,34 @@ private final class OCRCompletionBox: @unchecked Sendable {
 /// `,,VA` image fallback: Vision OCR flow, extracted from the IMK controller.
 final class ClipboardOCRCoordinator: @unchecked Sendable {
     private static var sessionGeneration = 0
-    private static var requestToken = 0
 
     func sessionChanged() {
         Self.sessionGeneration += 1
     }
 
     func request(host: ClipboardActionHost) {
+        let requestToken = ClipboardActionRequestGate.next()
+        host.clipboardActionDismissStatusToast()
         #if os(macOS)
-        Self.requestToken += 1
-        let requestToken = Self.requestToken
         guard !IsSecureEventInputEnabled() else {
-            host.clipboardActionShowToast("安全輸入期間不辨識圖片")
+            showStatus("安全輸入期間不辨識圖片", host: host)
             return
         }
         let changeCount = NSPasteboard.general.changeCount
         guard let image = ClipboardProcessor.clipboardImage() else {
-            host.clipboardActionShowToast("剪貼簿沒有可辨識的圖片")
+            showStatus("剪貼簿沒有可辨識的圖片", host: host)
             return
         }
         let box = OCRCompletionBox(
             host: host,
             client: host.clipboardActionClient,
+            selectedRange: host.clipboardActionSelectedRange,
             changeCount: changeCount,
             sessionGeneration: Self.sessionGeneration,
-            requestToken: requestToken
+            requestToken: requestToken,
+            startedAt: Date()
         )
-        host.clipboardActionShowToast("圖片文字辨識中…")
+        host.clipboardActionShowProgressToast("圖片文字辨識中…")
 
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             let outcome: ClipboardOCROutcome
@@ -231,7 +319,7 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
             case .failure(let error): outcome = .failure(error.localizedDescription)
             }
             DispatchQueue.main.async { [self] in
-                let superseded = Self.requestToken != box.requestToken
+                let superseded = ClipboardActionRequestGate.current != box.requestToken
                 guard let host = box.host else {
                     if !superseded, !IsSecureEventInputEnabled(),
                        case .success(let raw) = outcome {
@@ -248,43 +336,76 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
             }
         }
         #else
-        host.clipboardActionShowToast("圖片文字辨識僅支援 macOS")
+        host.clipboardActionShowStatusToast("圖片文字辨識僅支援 macOS",
+                                           duration: ClipboardDeliveryPolicy.statusToastDuration)
         #endif
+    }
+
+    private func showStatus(_ text: String, host: ClipboardActionHost) {
+        host.clipboardActionShowStatusToast(text, duration: ClipboardDeliveryPolicy.statusToastDuration)
     }
 
     #if os(macOS)
     private func finishOCR(_ outcome: ClipboardOCROutcome,
                            box: OCRCompletionBox,
                            host: ClipboardActionHost) {
-        guard Self.requestToken == box.requestToken else { return }
-        guard !IsSecureEventInputEnabled() else { return }
+        guard ClipboardActionRequestGate.current == box.requestToken else { return }
+        guard !IsSecureEventInputEnabled() else {
+            showStatus("安全輸入期間不貼上 OCR 結果", host: host)
+            return
+        }
         switch outcome {
         case .failure(let message):
-            host.clipboardActionShowToast("OCR 失敗：\(message)")
+            showStatus("OCR 失敗：\(message)", host: host)
         case .success(let raw):
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
-                host.clipboardActionShowToast("圖片中沒有辨識到文字")
+                showStatus("圖片中沒有辨識到文字", host: host)
                 return
             }
             let auto = ClipboardProcessor.autoConvert(trimmed)
             let sameClient = box.client.map { host.clipboardActionClient === $0 } ?? false
-            let stale = Self.sessionGeneration != box.sessionGeneration
-                || !host.clipboardActionSessionActive
-                || !sameClient
-            let clipboardChanged = NSPasteboard.general.changeCount != box.changeCount
-            if stale || clipboardChanged || host.clipboardActionComposing {
-                if clipboardChanged {
-                    host.clipboardActionShowToast("OCR 完成，但剪貼簿已變更，未貼上")
-                } else {
+            let focusUnchanged = Self.sessionGeneration == box.sessionGeneration
+                && host.clipboardActionSessionActive
+                && sameClient
+            let clipboardUnchanged = NSPasteboard.general.changeCount == box.changeCount
+            let selectionUnchanged = focusUnchanged
+                && host.clipboardActionSelectedRange == box.selectedRange
+            let decision = ClipboardDeliveryPolicy.decide(
+                sourceLength: auto.text.count,
+                elapsed: Date().timeIntervalSince(box.startedAt),
+                clipboardUnchanged: clipboardUnchanged,
+                focusUnchanged: focusUnchanged,
+                composing: host.clipboardActionComposing,
+                selectionUnchanged: selectionUnchanged
+            )
+            switch decision {
+            case .autoPaste:
+                showStatus("OCR：\(auto.action.toast)", host: host)
+                host.clipboardActionPasteText(auto.text)
+            case .clipboardOnly(let reason):
+                switch reason {
+                case .clipboardChanged:
+                    showStatus("OCR 完成，但剪貼簿已變更，未貼上", host: host)
+                case .focusChanged, .composing, .selectionChanged, .longText, .slow:
                     Self.putOCRTextOnClipboard(auto.text)
-                    host.clipboardActionShowToast(stale ? "焦點已切換：OCR 結果已放入剪貼簿"
-                                                        : "組字中：OCR 結果已放入剪貼簿")
+                    let count = auto.text.count
+                    let message: String
+                    switch reason {
+                    case .focusChanged:
+                        message = "焦點已切換：OCR 結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                    case .composing:
+                        message = "組字中：OCR 結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                    case .selectionChanged:
+                        message = "游標已變更：OCR 結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                    case .longText, .slow:
+                        message = "OCR 完成（\(count) 字）：已放入剪貼簿，按 ,,V 貼上"
+                    case .clipboardChanged:
+                        message = ""
+                    }
+                    showStatus(message, host: host)
                 }
-                return
             }
-            host.clipboardActionShowToast("OCR：\(auto.action.toast)")
-            host.clipboardActionPasteText(auto.text)
         }
     }
 
@@ -299,9 +420,18 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
 
 extension YabomishInputController: ClipboardActionHost {
     var clipboardActionClient: (NSObjectProtocol & IMKTextInput)? { engineClient }
+    var clipboardActionSelectedRange: NSRange? { engineClient?.selectedRange() }
     var clipboardActionComposing: Bool { !engine.composing.isEmpty }
     var clipboardActionSessionActive: Bool { Self.activeSession === self }
-    func clipboardActionShowToast(_ text: String) { showModeToast(text) }
+    func clipboardActionShowProgressToast(_ text: String) {
+        HUDToastPresenter.shared.showStatusToast(text, duration: nil)
+    }
+    func clipboardActionShowStatusToast(_ text: String, duration: TimeInterval) {
+        HUDToastPresenter.shared.showStatusToast(text, duration: duration)
+    }
+    func clipboardActionDismissStatusToast() {
+        HUDToastPresenter.shared.dismissStatusToast()
+    }
     func clipboardActionPasteText(_ text: String) { engineDidPasteText(text) }
 
     func engineDidRequestTranslation(target: String) {

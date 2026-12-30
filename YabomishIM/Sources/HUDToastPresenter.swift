@@ -1,16 +1,18 @@
 import Cocoa
 
-/// 中央 HUD 提示（模式提示與拆碼提示）的呈現器。
+/// 中央 HUD 提示（模式提示、任務狀態與拆碼提示）的呈現器。
 /// 從 `YabomishInputController` 抽出的 UI 協調器：控制器只決定文字與顯示時機。
 final class HUDToastPresenter {
     static let shared = HUDToastPresenter()
 
     private var modeWindow: NSPanel?
+    private var statusWindow: NSPanel?
     private var codeHintWindow: NSPanel?
 
-    /// 提示視窗的獨立槽位：模式提示與查碼提示互不覆蓋。
+    /// 提示視窗的獨立槽位：模式提示、任務狀態與查碼提示互不覆蓋。
     private enum ToastSlot {
         case mode
+        case status
         case codeHint
     }
 
@@ -20,7 +22,7 @@ final class HUDToastPresenter {
         case fixedOffset(CGFloat)
     }
 
-    /// 兩種提示僅以下外觀參數不同（對應原 showModeToast / showCodeHintToast）。
+    /// 三種提示僅以下外觀參數不同（模式／狀態沿用中央樣式，查碼提示為固定偏移）。
     private struct Style {
         let font: NSFont
         let horizontalPadding: CGFloat
@@ -34,6 +36,7 @@ final class HUDToastPresenter {
     private func toastPanel(for slot: ToastSlot) -> NSPanel? {
         switch slot {
         case .mode: return modeWindow
+        case .status: return statusWindow
         case .codeHint: return codeHintWindow
         }
     }
@@ -41,6 +44,7 @@ final class HUDToastPresenter {
     private func storeToastPanel(_ win: NSPanel?, for slot: ToastSlot) {
         switch slot {
         case .mode: modeWindow = win
+        case .status: statusWindow = win
         case .codeHint: codeHintWindow = win
         }
     }
@@ -70,7 +74,7 @@ final class HUDToastPresenter {
     }
 
     /// 建立並顯示 HUD 提示：先收起同槽位舊窗，淡出後僅在仍是同窗時清空槽位。
-    private func showToast(_ text: String, style: Style, duration: Double, slot: ToastSlot) {
+    private func showToast(_ text: String, style: Style, duration: Double?, slot: ToastSlot) {
         toastPanel(for: slot)?.orderOut(nil)
         guard let screen = NSScreen.main else { return }
         let label = OutlinedLabel(labelWithString: text)
@@ -130,6 +134,7 @@ final class HUDToastPresenter {
         }
         win.orderFront(nil)
         storeToastPanel(win, for: slot)
+        guard let duration else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
             NSAnimationContext.runAnimationGroup({ ctx in ctx.duration = 0.3; win.animator().alphaValue = 0 }) {
                 win.orderOut(nil)
@@ -138,12 +143,28 @@ final class HUDToastPresenter {
         }
     }
 
-    func showModeToast(_ text: String) {
-        showToast(text, style: Style(
+    /// 中央模式提示使用的字體／間距；任務狀態沿用同一視覺語言。
+    private var centeredStyle: Style {
+        Style(
             font: labelFont(size: YabomishPrefs.toastFontSize),
             horizontalPadding: 32, minWidth: 56, verticalPadding: 20,
             vertical: .centered, cornerRadius: 12, labelYOffset: 10
-        ), duration: 0.6, slot: .mode)
+        )
+    }
+
+    func showModeToast(_ text: String) {
+        showToast(text, style: centeredStyle, duration: 0.6, slot: .mode)
+    }
+
+    /// 非同步剪貼簿動作的進度／結果提示（`duration == nil` 表示持續顯示，
+    /// 直到下一次 `showStatusToast` 或 `dismissStatusToast` 取代）。
+    func showStatusToast(_ text: String, duration: Double? = nil) {
+        showToast(text, style: centeredStyle, duration: duration, slot: .status)
+    }
+
+    func dismissStatusToast() {
+        statusWindow?.orderOut(nil)
+        statusWindow = nil
     }
 
     func showCodeHintToast(_ text: String, duration: Double = 1.2) {

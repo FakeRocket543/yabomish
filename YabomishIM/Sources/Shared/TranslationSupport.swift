@@ -9,6 +9,7 @@ enum TranslationSupport {
     static let defaultTarget = "zh-Hant"
     static let maxTextLength = 1500
     static let timeoutSeconds: Double = 30
+    static let chunkCharacterLimit = 400
     static let customCommandAliasLength = 1...16
     static let maxCustomCommandCount = 64
 
@@ -231,6 +232,49 @@ enum TranslationSupport {
     static func lengthError(for text: String, limit: Int = maxTextLength) -> TranslationError? {
         guard text.count <= limit else { return .tooLong(actual: text.count, limit: limit) }
         return nil
+    }
+
+    /// Split long text into deterministic, order-preserving chunks.
+    ///
+    /// Every chunk is at most `limit` Characters (never splits a grapheme
+    /// cluster) and `chunks.joined() == text`. When possible, cut after a
+    /// newline, sentence terminator, or whitespace so each chunk translates as
+    /// a natural span; otherwise fall back to a hard character boundary.
+    static func splitIntoChunks(_ text: String, limit: Int = chunkCharacterLimit) -> [String] {
+        guard limit > 0, text.count > limit else { return [text] }
+        var chunks: [String] = []
+        var start = text.startIndex
+        while start < text.endIndex {
+            let remaining = text[start...]
+            if remaining.count <= limit {
+                chunks.append(String(remaining))
+                break
+            }
+            let hardEnd = text.index(start, offsetBy: limit)
+            let preferredStart = text.index(start, offsetBy: max(1, limit / 2))
+            var scan = start
+            var lastNewline: String.Index?
+            var lastSentence: String.Index?
+            var lastWhitespace: String.Index?
+            while scan < hardEnd {
+                let next = text.index(after: scan)
+                let ch = text[scan]
+                if next >= preferredStart {
+                    if ch == "\n" {
+                        lastNewline = next
+                    } else if "。！？.!?；;".contains(ch) {
+                        lastSentence = next
+                    } else if ch == " " || ch == "\t" || ch == "　" {
+                        lastWhitespace = next
+                    }
+                }
+                scan = next
+            }
+            let cut = lastNewline ?? lastSentence ?? lastWhitespace ?? hardEnd
+            chunks.append(String(text[start..<cut]))
+            start = cut
+        }
+        return chunks
     }
 
     struct SourceDetectionResult: Equatable, Sendable {

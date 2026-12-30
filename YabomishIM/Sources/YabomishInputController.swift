@@ -508,6 +508,7 @@ class YabomishInputController: IMKInputController {
         #endif
         translationCoordinator.sessionChanged()
         ocrCoordinator.sessionChanged()
+        HUDToastPresenter.shared.dismissStatusToast()  // 進度 HUD 不跨 app session 殘留
         resetEnglishSuggestState()
         panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
         cancelSuggestDismiss()

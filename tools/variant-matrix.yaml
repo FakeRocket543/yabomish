@@ -326,7 +326,7 @@ features:
   # ── 系統與自訂層 ─────────────────────────────────
   system-translation:
     name: 剪貼簿系統翻譯（,,TR）
-    compile_unit: [Shared/TranslationSupport.swift, Shared/SystemTranslationService.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
+    compile_unit: [Shared/TranslationSupport.swift, Shared/ClipboardDeliveryPolicy.swift, Shared/SystemTranslationService.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
     stable: in
     nano: in
     guard: none
@@ -337,18 +337,21 @@ features:
       可單次指定目標（如 ,,TRen／,,TRus／,,TRtw／,,TRcn），不改設定，不自動下載語言包、
       不上傳。translationCustomCommands（JSON 物件 alias → BCP-47）提供自定義
       `,,TR<alias>` 翻譯指令，設定程式翻譯頁可編輯；使用者別名優先於內建別名。
-      macOS 14+ 以 weak link 編譯，舊系統顯示「翻譯需 macOS 26 以上」。
+      長文（>400 字）分段翻譯並顯示持續進度；長文／耗時 >1 秒或游標、剪貼簿已變更時
+      不自動貼上，結果放剪貼簿並提示按 ,,V 貼上。macOS 14+ 以 weak link 編譯，舊系統
+      顯示「翻譯需 macOS 26 以上」。
 
   clipboard-image-ocr:
     name: 剪貼簿圖片 OCR（,,VA fallback）
-    compile_unit: [Shared/ClipboardOCR.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
+    compile_unit: [Shared/ClipboardOCR.swift, Shared/ClipboardDeliveryPolicy.swift, ClipboardActionCoordinators.swift, Shared/InputEngine.swift]
     stable: in
     nano: in
     guard: none
     notes: >
       issue #65 phase 1：,,VA 在剪貼簿沒有純文字但有圖片時，以 Apple Vision
       VNRecognizeTextRequest（zh-Hant/en-US，accurate）辨識，再套用既有簡繁／
-      台灣用語自動轉換與貼上流程。純本機、無 TCC 權限；進度與錯誤以 toast 回報。
+      台灣用語自動轉換與貼上流程。純本機、無 TCC 權限；辨識期間持續顯示進度 HUD，
+      長文／耗時 >1 秒或焦點、游標、剪貼簿已變更時結果放剪貼簿並提示按 ,,V 貼上。
 
   text-replace:
     name: 剪貼簿貼上家族(,,V/,,VT/,,VS/,,VA)

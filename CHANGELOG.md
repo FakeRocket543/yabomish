@@ -11,6 +11,10 @@
 - **聯想與 AFM 顯示秒數拆分**：設定 → 聯想分為「聯想輸入」與「AFM 停頓補全」兩個獨立區塊；`afmSuggest` 不再依賴 `suggestEnabled`，可只開 AFM 不開聯想，或只開聯想不開 AFM。AFM 使用既有 `afmDisplayTimeout`（標籤改為「AFM 建議顯示秒數」）；一般聯想使用新 `suggestDisplayTimeout`。升級時若未設定新 key，fallback 沿用既有 `afmDisplayTimeout` 值。schema／settings reference 同步至 86 鍵。
 - **AFM 保守校對 POC（`,,FIX`，issue #68）**：需先開啟 AFM；對目前 AFM 語境呼叫本機 Foundation Model，候選窗先預覽校正文字與差異摘要，按 `1`／點擊才取代原文、`Esc` 取消。輸出驗證要求單行、保留 URL／email／數字、限制長度差異與編輯距離、拒收風格／人稱／同義詞改寫與說明文字；沿用 activeSession／Secure Input／generation 作廢與組字中不顯示的護欄。僅 stable/dev 編譯；nano 編譯期剔除。
 
+### 修正
+
+- **翻譯／OCR 長文進度與安全交付**：`,,TR` 與 `,,VA` 進度改為持續狀態 HUD（完成／錯誤訊息停留 3 秒），不再沿用 0.6 秒模式提示；長文（>400 字）以每段 400 字分段翻譯並回報段數進度。短句且 1 秒內完成、焦點／游標／剪貼簿未變才自動貼上；長文、慢速、焦點／游標／組字中變更時改放剪貼簿並提示按 `,,V` 貼上；中途剪貼簿已變更則保留新內容、不覆寫也不貼上。翻譯與 OCR 共用 request token，避免舊動作的結果或進度覆蓋新動作 HUD。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
+
 ### 文件與工程
 
 - **God class 重構**：`YabomishInputController` 抽出 `HUDToastPresenter`、`ClipboardTranslationCoordinator`／`ClipboardOCRCoordinator`、`EnglishSuggestionCoordinator`（controller family 2,655 → 2,043 行）；`InputEngine` 抽出 `CommaCommandDispatcher` 與 `ReverseLookupModes`（1,233 → 804 行）；`FreqTracker` 拆成 `FreqStore`（SQLite）／`FreqSync`（JSON 遷移與同步）／`FreqTracker` facade（668 → 377 行）。詳見 `docs/audits/20261230-god-class-refactor.md`。
@@ -18,7 +22,8 @@
 - **一般聯想逾時測試**：隔離 controller harness 驗證一般聯想 0.3 秒後清除候選並隱藏面板、0 秒不清除（6/6）；`suggestDisplayTimeout` metadata 依賴 `suggestEnabled`（AFM 的 `afmDisplayTimeout` 依賴 `afmSuggest`），schema／settings reference 同步。
 - 設定鍵由 84 增至 **85 鍵**（新增 `translationCustomCommands`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
 - **翻譯設定頁**：設定程式新增獨立「翻譯」分頁（tag 13），集中系統翻譯目標語言、自定義翻譯指令與指令後綴速查；輸入頁移除原重複區塊。設定程式、App 說明、README、`docs/usage.md`、網站手冊、variant matrix 與 `yabomish-settings` skill 的頁面路徑統一為 設定 → 翻譯；`docs/settings-schema.json`／`docs/settings-reference.md` 補上 UI 位置。14 頁 GUI（nano 10 頁）。
-- 驗證：`./yabomish.sh test` **870 passed, 0 failed**（新增 `AFMProofread`、`,,FIX` 派送與顯示秒數拆分測試）；`tools/test_yabomishctl.py` 22 tests OK；`tools/test_skill_workflow.py` 6 tests OK；`gen_prefs_table.py --check`、`check-variant-matrix.rb`、full／nano build、panel e2e（35 passed）、翻譯設定頁視覺驗收與 CLI 設定 round-trip 通過。
+- **翻譯／OCR 長文交付測試**：新增 `ClipboardDeliveryPolicy` 決策測試（短句快速自動貼上、剪貼簿變更優先、焦點／組字／選取／長文／慢速）與 `TranslationSupport.splitIntoChunks` 測試（段落、emoji grapheme、1500 字上限）；實測 Translation.framework 790 字分 2 段、progress 1/2→2/2、耗時 10.28 秒。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
+- 驗證：`./yabomish.sh test` **897 passed, 0 failed**（含 CLI 22 tests、skill workflow 6 tests）；`gen_prefs_table.py --check`（86 鍵）、`check-variant-matrix.rb`（38 rows）、full／nano build、panel e2e（35 passed）、`cd site && npm run build`（13 pages）與 `git diff --check` 全部通過。
 
 ## [0.5.9-beta] - 2026-12-29
 

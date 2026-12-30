@@ -21,10 +21,12 @@ enum SystemTranslationService {
     static func translate(text: String,
                           source: String,
                           target: String,
-                          timeout: Double = TranslationSupport.timeoutSeconds) async -> Result<String, TranslationError> {
+                          timeout: Double = TranslationSupport.timeoutSeconds,
+                          onProgress: (@Sendable (Int, Int) -> Void)? = nil) async -> Result<String, TranslationError> {
         #if canImport(Translation)
         if #available(macOS 26.0, *) {
-            return await translateInstalled(text: text, source: source, target: target, timeout: timeout)
+            return await translateInstalled(text: text, source: source, target: target,
+                                             timeout: timeout, onProgress: onProgress)
         }
         #endif
         return .failure(.runtimeUnavailable)
@@ -35,7 +37,8 @@ enum SystemTranslationService {
     private static func translateInstalled(text: String,
                                            source: String,
                                            target: String,
-                                           timeout: Double) async -> Result<String, TranslationError> {
+                                           timeout: Double,
+                                           onProgress: (@Sendable (Int, Int) -> Void)?) async -> Result<String, TranslationError> {
         let src = Locale.Language(identifier: source)
         let tgt = Locale.Language(identifier: target)
         let status = await LanguageAvailability().status(from: src, to: tgt)
@@ -55,18 +58,37 @@ enum SystemTranslationService {
             return .failure(.notInstalled(from: source, to: target))
         }
         let box = TranslationSessionBox(session)
+        let chunks = TranslationSupport.splitIntoChunks(text)
         let boundedTimeout = min(max(timeout, 0.1), 3_600)
         let timeoutNanos = UInt64(boundedTimeout * 1_000_000_000)
         let gate = TranslationRaceGate()
         let race: TranslationRace = await withCheckedContinuation { continuation in
             gate.install(continuation)
             let worker = Task {
-                do {
-                    let response = try await box.session.translate(text)
-                    gate.finish(.success(response.targetText))
-                } catch {
-                    gate.finish(.failure(error.localizedDescription))
+                var pieces: [String] = []
+                for (index, chunk) in chunks.enumerated() {
+                    if Task.isCancelled { return }
+                    if !TranslationSupport.validateTranslatableText(chunk) {
+                        pieces.append(chunk)
+                        onProgress?(index + 1, chunks.count)
+                        continue
+                    }
+                    do {
+                        let response = try await box.session.translate(chunk)
+                        guard !Task.isCancelled else { return }
+                        guard !response.targetText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                            gate.finish(.failure(.emptyResult))
+                            return
+                        }
+                        pieces.append(response.targetText)
+                        onProgress?(index + 1, chunks.count)
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        gate.finish(.failure(.failed(error.localizedDescription)))
+                        return
+                    }
                 }
+                gate.finish(.success(pieces.joined()))
             }
             let timer = Task {
                 do {
@@ -87,9 +109,8 @@ enum SystemTranslationService {
             return .success(translated)
         case .timeout:
             return .failure(.timeout(seconds: Int(boundedTimeout.rounded(.up))))
-        case .failure(let message):
-            if message == "cancelled" { return .failure(.failed("已取消")) }
-            return .failure(.failed(message))
+        case .failure(let error):
+            return .failure(error)
         }
     }
     #endif
@@ -159,7 +180,7 @@ private final class TranslationRaceGate: @unchecked Sendable {
 @available(macOS 26.0, *)
 private enum TranslationRace: Sendable {
     case success(String)
-    case failure(String)
+    case failure(TranslationError)
     case timeout
 }
 #endif

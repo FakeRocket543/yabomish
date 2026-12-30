@@ -1697,6 +1697,97 @@ func testTranslationSupport() {
     check(!TranslationSupport.sameLanguage("sr-Latn", "sr-Cyrl"), "different scripts are not same language")
 }
 
+func testClipboardDeliveryPolicy() {
+    let ok = ClipboardDeliveryPolicy.decide(
+        sourceLength: 20, elapsed: 0.3, clipboardUnchanged: true,
+        focusUnchanged: true, composing: false, selectionUnchanged: true)
+    checkEqual(ok, .autoPaste, "short fast result auto-pastes")
+    let atLimit = ClipboardDeliveryPolicy.decide(
+        sourceLength: ClipboardDeliveryPolicy.autoPasteMaxCharacters,
+        elapsed: ClipboardDeliveryPolicy.autoPasteMaxLatency,
+        clipboardUnchanged: true, focusUnchanged: true,
+        composing: false, selectionUnchanged: true)
+    checkEqual(atLimit, .autoPaste, "at threshold still auto-pastes")
+
+    let clipboardChanged = ClipboardDeliveryPolicy.decide(
+        sourceLength: 10, elapsed: 0.1, clipboardUnchanged: false,
+        focusUnchanged: false, composing: true, selectionUnchanged: false)
+    checkEqual(clipboardChanged, .clipboardOnly(.clipboardChanged),
+               "clipboardChanged takes priority and preserves newer clipboard")
+
+    let focusChanged = ClipboardDeliveryPolicy.decide(
+        sourceLength: 10, elapsed: 0.1, clipboardUnchanged: true,
+        focusUnchanged: false, composing: false, selectionUnchanged: false)
+    checkEqual(focusChanged, .clipboardOnly(.focusChanged), "focus change uses clipboard fallback")
+
+    let composing = ClipboardDeliveryPolicy.decide(
+        sourceLength: 10, elapsed: 0.1, clipboardUnchanged: true,
+        focusUnchanged: true, composing: true, selectionUnchanged: true)
+    checkEqual(composing, .clipboardOnly(.composing), "composing uses clipboard fallback")
+
+    let selectionChanged = ClipboardDeliveryPolicy.decide(
+        sourceLength: 10, elapsed: 0.1, clipboardUnchanged: true,
+        focusUnchanged: true, composing: false, selectionUnchanged: false)
+    checkEqual(selectionChanged, .clipboardOnly(.selectionChanged), "cursor/selection change uses clipboard fallback")
+
+    let longText = ClipboardDeliveryPolicy.decide(
+        sourceLength: ClipboardDeliveryPolicy.autoPasteMaxCharacters + 1,
+        elapsed: 0.1, clipboardUnchanged: true, focusUnchanged: true,
+        composing: false, selectionUnchanged: true)
+    checkEqual(longText, .clipboardOnly(.longText), "long text never auto-pastes")
+
+    let slow = ClipboardDeliveryPolicy.decide(
+        sourceLength: 10, elapsed: ClipboardDeliveryPolicy.autoPasteMaxLatency + 0.01,
+        clipboardUnchanged: true, focusUnchanged: true,
+        composing: false, selectionUnchanged: true)
+    checkEqual(slow, .clipboardOnly(.slow), "slow result never auto-pastes")
+}
+
+func testTranslationChunking() {
+    checkEqual(TranslationSupport.splitIntoChunks("你好世界"), ["你好世界"],
+               "short text stays one chunk")
+    checkEqual(TranslationSupport.splitIntoChunks("abc", limit: 0), ["abc"],
+               "non-positive limit falls back to whole text")
+    check(TranslationSupport.splitIntoChunks("").joined().isEmpty, "empty text chunking is safe")
+
+    let long = String(repeating: "這是一段很長的中文句子。", count: 60)
+    let chunks = TranslationSupport.splitIntoChunks(long, limit: 100)
+    check(chunks.count > 1, "long text splits into multiple chunks")
+    check(chunks.allSatisfy { $0.count <= 100 }, "every chunk respects character limit")
+    checkEqual(chunks.joined(), long, "chunks preserve original text order and content")
+
+    let paragraphs = "第一段文字。\n第二段文字。\n第三段文字，內容比較長比較長比較長。"
+    let pchunks = TranslationSupport.splitIntoChunks(paragraphs, limit: 16)
+    check(pchunks.count > 1, "paragraph text splits")
+    check(pchunks.allSatisfy { $0.count <= 16 }, "paragraph chunks respect limit")
+    checkEqual(pchunks.joined(), paragraphs, "paragraph chunks reconstruct exactly")
+    check(pchunks.first?.hasSuffix("\n") == true, "prefers newline boundary when available")
+
+    let emoji = String(repeating: "👨‍👩‍👧‍👦", count: 30)
+    let echunks = TranslationSupport.splitIntoChunks(emoji, limit: 5)
+    checkEqual(echunks.joined(), emoji, "chunking preserves grapheme clusters")
+    check(echunks.allSatisfy { $0.count <= 5 }, "emoji chunks respect character limit")
+
+    let maxText = String(repeating: "字", count: TranslationSupport.maxTextLength)
+    let maxChunks = TranslationSupport.splitIntoChunks(maxText)
+    checkEqual(maxChunks.count, 4, "uniform 1500-char max text uses four default chunks")
+    check(maxChunks.allSatisfy { $0.count <= TranslationSupport.chunkCharacterLimit },
+          "default chunks respect limit")
+    checkEqual(maxChunks.joined(), maxText, "default chunking reconstructs max text")
+
+    let boundaryText = String(repeating: "字", count: 199) + "\n"
+        + String(repeating: "字", count: 399) + "\n"
+        + String(repeating: "字", count: 199) + "\n"
+        + String(repeating: "字", count: 399) + "\n"
+        + String(repeating: "字", count: 300)
+    checkEqual(boundaryText.count, 1500, "boundary fixture is max length")
+    let boundaryChunks = TranslationSupport.splitIntoChunks(boundaryText)
+    check(boundaryChunks.count >= 4, "boundary-heavy text exercises multiple chunks")
+    check(boundaryChunks.allSatisfy { $0.count <= TranslationSupport.chunkCharacterLimit },
+          "boundary-heavy chunks respect limit")
+    checkEqual(boundaryChunks.joined(), boundaryText, "boundary-heavy chunks reconstruct exactly")
+}
+
 func testTranslationTargetPref() {
     let prev = YabomishPrefs.defaults.object(forKey: "translationTargetLanguage")
     defer {
@@ -1934,6 +2025,8 @@ testCapForPromptLimit()
 testClipboardAutoConvert()
 testTaiwanTermsConversion()
 testTranslationSupport()
+testClipboardDeliveryPolicy()
+testTranslationChunking()
 testTranslationTargetPref()
 testTranslationCommand()
 testClipboardOCRAssembly()
