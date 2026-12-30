@@ -42,7 +42,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_schema_has_constraints_and_profiles(self):
         keys = self.schema["keys"]
-        self.assertGreaterEqual(len(keys), 83)
+        self.assertEqual(len(keys), 90)
         self.assertTrue(keys["aiAPIKey"]["sensitive"])
         self.assertFalse(keys["aiAPIKey"]["writable"])
         self.assertTrue(keys["aiCommand"]["risky"])

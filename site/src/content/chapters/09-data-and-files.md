@@ -123,6 +123,7 @@ Yabomish 的語料分為四層，由底層到高層依序為：
 | 英文常用詞表（前綴補全） | Tatoeba eng_sentences.tsv 頻率統計 | CC BY 2.0 |
 | Emoji | [Unicode CLDR](https://cldr.unicode.org/) | Unicode License |
 | App 圖示（icns） | [Twemoji](https://twemoji.twitter.com/) fried-shrimp（鏡像・加深底改作） | CC-BY 4.0（署名見 `NOTICE`） |
+| 音效（打字機／錯誤提示） | BigSoundBank（Joseph SARDIN）、Freesound 801118（nvmbky）、OpenGameArt（EZduzziteh）；SoundType 前處理 | CC0 1.0；SoundType MIT（見 `docs/licenses/sounds.md`） |
 
 明碼語料及各自的授權、格式、build 指令詳見 `yabomish_data/README.md`。
 

@@ -330,9 +330,13 @@ enum CommaCommandRunner {
     /// 讓呼叫端的「未知命令」fallback 接手。
     static func tryExecute(_ cmd: String,
                            toast: @escaping (String) -> Void,
+                           error: ((String) -> Void)? = nil,
                            deliver: @escaping (String) -> Void = { _ in }) -> Bool {
         #if os(macOS)
         guard let command = commands[cmd] else { return false }
+        let fail: (String) -> Void = { message in
+            if let error { error(message) } else { toast(message) }
+        }
         switch command.type {
         case "open":
             // Process+argv，不經 shell：commands.json 為同步來源，app 名含引號
@@ -340,19 +344,19 @@ enum CommaCommandRunner {
             // bundle（open -b）比 app 名稱（open -a）穩：不受系統語系影響。
             if let bundle = command.bundle {
                 _runProcessAsync(executable: "/usr/bin/open", args: ["-b", bundle],
-                                 toast: toast, reportExit: true)
+                                 toast: fail, reportExit: true)
             } else if let app = command.app {
                 _runProcessAsync(executable: "/usr/bin/open", args: ["-a", app],
-                                 toast: toast, reportExit: true)
+                                 toast: fail, reportExit: true)
             } else {
                 return false
             }
         case "shell":
             guard let script = command.run else { return false }
-            _runShellAsync(script, toast: toast)
+            _runShellAsync(script, toast: fail)
         case "hermes":
             guard let payload = command.send else { return false }
-            _askHermes(payload: payload, url: command.url, toast: toast, deliver: deliver)
+            _askHermes(payload: payload, url: command.url, toast: toast, onError: fail, deliver: deliver)
         default:
             return false // "text" 由 expandText 處理；未知型別交回未知命令 fallback
         }
@@ -370,9 +374,10 @@ enum CommaCommandRunner {
     /// telemetry of any kind.
     private static func _askHermes(payload: String, url: String?,
                                    toast: @escaping (String) -> Void,
+                                   onError: @escaping (String) -> Void,
                                    deliver: @escaping (String) -> Void) {
         guard let endpoint = Self.hermesEndpoint(url) else {
-            toast("Hermes 僅允許本機位址（127.0.0.1 / localhost / ::1）"); return
+            onError("Hermes 僅允許本機位址（127.0.0.1 / localhost / ::1）"); return
         }
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
@@ -383,13 +388,13 @@ enum CommaCommandRunner {
         URLSession.shared.dataTask(with: req) { data, response, error in
             DispatchQueue.main.async {
                 if let error {
-                    toast("Hermes 失敗: \(error.localizedDescription)")
+                    onError("Hermes 失敗: \(error.localizedDescription)")
                     return
                 }
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200,
                       let data, let body = String(data: data, encoding: .utf8),
                       !body.isEmpty else {
-                    toast("Hermes 無回應"); return
+                    onError("Hermes 無回應"); return
                 }
                 deliver(Self._hermesReplyText(body))
             }
@@ -499,7 +504,7 @@ enum CommaCommandRunner {
     }
 
     private static func _runShellAsync(_ script: String, toast: @escaping (String) -> Void) {
-        _runProcessAsync(executable: "/bin/zsh", args: ["-c", script], toast: toast)
+        _runProcessAsync(executable: "/bin/zsh", args: ["-c", script], toast: toast, reportExit: true)
     }
     #endif
 }

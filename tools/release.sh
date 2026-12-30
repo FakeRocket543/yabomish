@@ -40,6 +40,7 @@ check_xcode() {
 # 與 yabomish.sh 的核心複製清單保持一致；build_im 複製後、create_installer 打包前
 # 由 verify_core_resources 逐項核驗，缺任一項即中止——避免再次出現單邊漏抄（#26）。
 CORE_RES="icon.tiff icon_en.tiff icon.icns mode_indicator_shrimp.png zhuyin_data.json pinyin_data.json t2s.json s2t.json tw_terms.json char_freq.json corpus_manifest.json english_10k.txt"
+SOUND_RES="key-01.m4a key-02.m4a key-03.m4a key-04.m4a key-05.m4a key-06.m4a key-07.m4a key-08.m4a space.m4a backspace.m4a return.m4a bell.m4a error.m4a"
 
 # 資源完整性檢查：$IM_APP/Contents/Resources 須含 CORE_RES 每項（nano 複製後
 # 已刻意移除 icon.tiff/icon.icns，故 nano variant 豁免這兩項；其餘含 english_10k.txt 一律必備）
@@ -54,6 +55,13 @@ verify_core_resources() {
         [ -s "$IM_APP/Contents/Resources/$f" ] || missing="$missing $f"
     done
     [ -d "$IM_APP/Contents/Resources/tables" ] || missing="$missing tables/"
+    if [ -d "$IM_APP/Contents/Resources/Sounds" ]; then
+        for f in $SOUND_RES; do
+            [ -s "$IM_APP/Contents/Resources/Sounds/$f" ] || missing="$missing Sounds/$f"
+        done
+    else
+        missing="$missing Sounds/"
+    fi
     if [ -n "$missing" ]; then
         err "核心資源缺失，略過打包（$mode）：$missing"
     fi
@@ -104,6 +112,7 @@ build_im() {
     for f in $CORE_RES; do
         [ -f "$ROOT/YabomishIM/Resources/$f" ] && cp "$ROOT/YabomishIM/Resources/$f" "$IM_APP/Contents/Resources/"
     done
+    [ -d "$ROOT/YabomishIM/Resources/Sounds" ] && cp -R "$ROOT/YabomishIM/Resources/Sounds" "$IM_APP/Contents/Resources/"
     [ -d "$ROOT/YabomishIM/Resources/tables" ] && cp -R "$ROOT/YabomishIM/Resources/tables" "$IM_APP/Contents/Resources/"
     [ -d "$ROOT/YabomishIM/Resources/Plugins" ] && cp -R "$ROOT/YabomishIM/Resources/Plugins" "$IM_APP/Contents/Resources/"
 
@@ -167,6 +176,7 @@ build_im() {
     swiftc_universal "$IM_APP/Contents/MacOS/$exe" \
         -module-name YabomishIM \
         -sdk "$(xcrun --show-sdk-path)" -O $flags \
+        -framework AVFoundation -framework Carbon \
         "${srcs[@]}"
     ok "YabomishIM.app [$mode] build ${STAMP}.${HASH}"
 }
@@ -182,6 +192,10 @@ build_prefs() {
     # 說明頁的共用文件與設定關聯圖（HelpTab 從 bundle Resources 讀取）
     cp "$PREFS_DIR/Resources/help.md" "$PREFS_APP/Contents/Resources/"
     cp "$PREFS_DIR/Resources/help-deps.png" "$PREFS_APP/Contents/Resources/"
+    [ -d "$ROOT/YabomishIM/Resources/Sounds" ] && cp -R "$ROOT/YabomishIM/Resources/Sounds" "$PREFS_APP/Contents/Resources/"
+    for f in $SOUND_RES; do
+        [ -s "$PREFS_APP/Contents/Resources/Sounds/$f" ] || err "偏好設定音效資源缺失：Sounds/$f"
+    done
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" "$PREFS_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VER}.${STAMP}.${HASH}" "$PREFS_APP/Contents/Info.plist"
 
@@ -197,6 +211,7 @@ build_prefs() {
         -module-name YabomishPrefs \
         -sdk "$(xcrun --show-sdk-path)" -O $prefs_flags \
         -framework SwiftUI -framework AppKit -framework UniformTypeIdentifiers \
+        -framework AVFoundation \
         "${PLUGIN_FLAGS[@]}" \
         "$PREFS_DIR"/Sources/*.swift \
         "$ROOT/YabomishIM/Sources/Shared/ContextProfile.swift" \
@@ -206,6 +221,7 @@ build_prefs() {
         "$ROOT/YabomishIM/Sources/Shared/SuggestionLayerOrder.swift" \
         "$ROOT/YabomishIM/Sources/Shared/StatusIndicatorPolicy.swift" \
         "$ROOT/YabomishIM/Sources/Shared/TranslationSupport.swift" \
+        "$ROOT/YabomishIM/Sources/Shared/SoundEffectPolicy.swift" \
         "$ROOT/YabomishIM/Sources/Shared/OutlinedLabel.swift"
     # Shared/ 下的 UserEnglishDict、AIKeychain、AIConfigValidation、OutlinedLabel 與 IM 共用，
     # 須與 yabomish.sh build_prefs 同步（單獨編 Prefs/Sources 會缺型別）

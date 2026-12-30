@@ -35,6 +35,15 @@
 - 顯示模式提示（模式提示頁）不是灰階依賴，而是執行期 HUD 總開關：關閉只停用中英切換／特殊模式進出／英文 Caps Lock `abc`／`ABC`／切入提示，指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載與 LLM 結果仍會顯示
 - 常駐模式指示器（模式提示頁）與「顯示模式提示」相互獨立：兩個位置可獨立勾選（選單列獨立炸蝦標；右下可拖曳狀態窗炸蝦標；彩色＝中文、單色＝英文；右下可調圖示大小、背景透明度），可單開或同時開啟；預設皆關。只反映 Yabomish 內部模式，不改系統 menu bar 圖示；切到 ABC／其他輸入法自動隱藏
 - 候選窗「組字顯示」只影響中文組字字碼顯示（游標模式底線組字與固定窗 `[abc]` 前綴），不影響查表、選字、學習或英文大小寫
+- 打字機音效（分頁：介面）預設關；開啟後按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵；字母 8 take 輪播＋微隨機、空白、退格、換行、行尾鈴為每行累計 60 個字母／空白、退格減一、換行歸零）；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放
+- 錯誤提示音（分頁：介面）預設關；只在需要提醒的失敗（翻譯／OCR、`,,V` 系列剪貼簿無文字或圖片、`,,AI`／一鍵指令／commands.json 自訂指令）播放，一般打字錯誤、未知命令與組字中按鍵不響；同一錯誤 0.9 秒內不重複；安全輸入與系統靜音不出聲
+
+## 本機 skill 與 AI 助手
+
+- repo 內附 `skills/yabomish-settings/SKILL.md` 與 `tools/yabomishctl.py`（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把該目錄複製／連結到 agent 的 skills 目錄
+- 載入後可直接請 agent：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」；agent 會先讀 schema、驗證，再用 `python3 tools/yabomishctl.py` 寫入並廣播 `com.yabomish.prefsChanged`
+- 也可自行操作：`python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable`、`set typewriterSoundEnabled true`；支援 `schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`，`--suite dev|nano` 可指定變體
+- CLI 與設定程式共用同一個 UserDefaults suite，寫入前驗證、失敗 rollback、成功自動廣播；直接 `defaults write` 不會通知 IM，需重啟或補發通知。完整 90 鍵見 `docs/settings-reference.md`
 
 ## 情境 FAQ
 
@@ -83,6 +92,12 @@
 - 解法：候選窗頁「組字顯示」→「字碼大小寫」選「大寫 ABC」
 - 只改顯示（游標模式底線組字與固定窗 `[ABC]` 前綴），不影響輸入、選字、查表或英文大小寫；`,,` 指令、`PIN:`、注音與同音字括號維持原樣
 
+### 打字機音效要怎麼開？會影響打字嗎？
+- 設定程式 →「介面」→ 開啟「打字機按鍵音」，可調音量並按「試聽」。預設關閉；開啟後在按鍵落下即播放（每個按鍵一次，包含組字碼與選字鍵），與輸入流程無關；關閉時不會建立或解碼 `AVAudioPlayer`。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不響。
+
+### 錯誤提示音為什麼不是每個打錯都響？
+- 設定程式 →「介面」→ 開啟「錯誤提示音」。它只針對需要提醒的失敗（翻譯／OCR、`,,V` 系列剪貼簿無文字或圖片、`,,AI`／一鍵指令與 `commands.json` 自訂指令），不針對一般錯字、未知命令或組字中按鍵；同一錯誤 0.9 秒內不重複。
+
 ### 打錯中英模式，剛打的字會不會不見？
 
 - 不會一律丟掉：切換中英時會把尚未送出的組字緩衝交接給新模式
@@ -130,4 +145,4 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
-- 完整設定鍵參考（86 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+- 完整設定鍵參考（90 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`

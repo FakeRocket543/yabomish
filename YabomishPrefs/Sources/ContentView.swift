@@ -91,6 +91,8 @@ private let settingIndex: [SettingHit] = [
     // 介面
     .init(title: "介面外觀",       page: "介面", keywords: "深色 淺色 自動 dark light appearance"),
     .init(title: "視覺效果",       page: "介面", keywords: "效果 玻璃 liquid glass 材質 visual effects"),
+    .init(title: "打字機音效",     page: "介面", keywords: "音效 聲音 sound typewriter 打字機 keyboard 打字 音量 試聽"),
+    .init(title: "錯誤提示音",     page: "介面", keywords: "音效 聲音 sound error 錯誤 失敗 提示 音量 試聽"),
     .init(title: "除錯記錄",       page: "介面", keywords: "debug log 記錄"),
     // AI
     .init(title: "AI 來源",         page: "AI", keywords: "ai 來源 provider mode cli http llm fm 指令 本機 端點"),
@@ -104,6 +106,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "情境 FAQ",       page: "說明", keywords: "faq 常見 問題 疑難 排解", fullOnly: true),
     .init(title: "重新執行啟動精靈", page: "說明", keywords: "精靈 引導 welcome 重看 首次設定"),
     .init(title: "使用方法",       page: "說明", keywords: "說明 教學 help"),
+    .init(title: "AI 助手與本機 skill", page: "說明", keywords: "skill agent ai 助手 開關 設定 cli yabomishctl omp 自動化"),
     .init(title: "快捷鍵速查",     page: "說明", keywords: "快捷鍵 shortcut 命令"),
     .init(title: "版本與授權",     page: "關於", keywords: "版本 授權 license about"),
     .init(title: "同步資料夾",     page: "關於", keywords: "同步 sync icloud dropbox 資料夾"),

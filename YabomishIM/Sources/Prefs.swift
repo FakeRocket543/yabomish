@@ -61,6 +61,10 @@ struct YabomishPrefs {
         var toastStrokeColor = "#000000"
         var toastStrokeWidth = 1.0
         var showActivateToast = true
+        var typewriterSoundEnabled = false   // 打字機按鍵音（預設關）
+        var typewriterSoundVolume = 0.7       // 0...1
+        var errorSoundEnabled = false        // 需要提醒的失敗提示音（預設關）
+        var errorSoundVolume = 0.7            // 0...1
         var modeIndicatorStyle = "off"   // off/menubar/floating/both（#50/#51 常駐模式指示器；兩個位置可複選）
         var modeIndicatorFontSize: CGFloat = 13.0
         var modeIndicatorBgOpacity: CGFloat = 0.85
@@ -163,6 +167,10 @@ struct YabomishPrefs {
         s.toastStrokeColor = defaults.string(forKey: "toastStrokeColor") ?? "#000000"
         s.toastStrokeWidth = defaults.object(forKey: "toastStrokeWidth") as? Double ?? 1.0
         s.showActivateToast = defaults.object(forKey: "showActivateToast") as? Bool ?? true
+        s.typewriterSoundEnabled = defaults.object(forKey: "typewriterSoundEnabled") as? Bool ?? false
+        s.typewriterSoundVolume = min(1.0, max(0.0, defaults.object(forKey: "typewriterSoundVolume") as? Double ?? 0.7))
+        s.errorSoundEnabled = defaults.object(forKey: "errorSoundEnabled") as? Bool ?? false
+        s.errorSoundVolume = min(1.0, max(0.0, defaults.object(forKey: "errorSoundVolume") as? Double ?? 0.7))
         s.modeIndicatorStyle = ModeIndicatorPolicy.normalizedStyle(defaults.string(forKey: "modeIndicatorStyle") ?? "off")
         s.modeIndicatorFontSize = min(24, max(10, CGFloat(defaults.object(forKey: "modeIndicatorFontSize") as? Double ?? 13.0)))
         s.modeIndicatorBgOpacity = min(1.0, max(0.3, CGFloat(defaults.object(forKey: "modeIndicatorBgOpacity") as? Double ?? 0.85)))

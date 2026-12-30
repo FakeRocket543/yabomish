@@ -5,7 +5,7 @@ description: Help configure or troubleshoot the Yabomish macOS input method (嘸
 
 # Yabomish 設定協助
 
-適用版本：**≥ 0.5.7-beta.2**（`tools/yabomishctl.py`／`docs/settings-schema.json` 隨此版加入；0.5.10 起 schema 為 86 鍵，新增 `translationTargetLanguage`／`translationCustomCommands` 與 `suggestDisplayTimeout`）。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）這些鍵，以及 0.5.10 的翻譯／聯想秒數鍵——先確認使用者版本再套表。
+適用版本：**≥ 0.5.7-beta.2**（`tools/yabomishctl.py`／`docs/settings-schema.json` 隨此版加入；0.5.10 起新增翻譯／聯想秒數鍵，0.5.15-beta-1 起 schema 為 90 鍵，再加入四個可選音效鍵 `typewriterSoundEnabled`／`typewriterSoundVolume`／`errorSoundEnabled`／`errorSoundVolume`）。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）、0.5.10 的翻譯／聯想秒數鍵，以及 0.5.15 的音效鍵——先確認使用者版本再套表。
 
 載入方式：此 skill 位於 repo `skills/yabomish-settings/SKILL.md`；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把此目錄複製／連結到 agent 的 skills 目錄。
 
@@ -64,7 +64,7 @@ killall YabomishIM
 `tools/gen_prefs_table.py` 從 `Prefs.swift` 的 `loadSnapshot()` 與
 `PrefsStore.swift` 的 `forKey:` 字面值同時產生：
 
-- `docs/settings-schema.json`：機器可讀 schema（86 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
+- `docs/settings-schema.json`：機器可讀 schema（90 鍵，含 allowed／min-max／pattern／depends_on／variants／sensitive／risky，及 6 組 profiles）；`yabomishctl.py` 直接讀這份
 - `docs/settings-reference.md`：人類表格（含型別、預設、允許值／範圍與說明）
 
 ```bash
@@ -111,8 +111,10 @@ python3 tools/gen_prefs_table.py --check   # CI/發版前確認沒 drift
 | 「關掉模式切換／Caps 大小寫提示」 | `showActivateToast` | `false`（統一模式 HUD 閘門；指令回饋／錯誤／拆碼／密碼欄位／首次提示／語料下載／LLM 結果不受影響） |
 | 「一直顯示目前中／英模式（不改系統 menu bar 圖示）」 | `modeIndicatorStyle` | `off`（預設）/ `menubar`（獨立選單列指示器）/ `floating`（右下可拖曳狀態窗）/ `both`（兩者同時顯示）；可複選，只在 Yabomish 是目前 Input Source 時顯示 |
 | 「右下狀態窗想更小／更大或更透明」 | `modeIndicatorFontSize`／`modeIndicatorBgOpacity` | 圖示大小 10–24（預設 13）；背景透明度 0.3–1.0（預設 0.85，只套底色）；右下狀態窗只顯示炸蝦標（彩色＝中文／單色＝英文），不再套用文字字型／字色／描邊 |
+| 「想開打字機按鍵音」 | `typewriterSoundEnabled`／`typewriterSoundVolume` | 布林（預設 `false`）＋音量 0–1（預設 0.7）；UI 在 設定 → 介面，含試聽 |
+| 「需要提醒的失敗想有提示音」 | `errorSoundEnabled`／`errorSoundVolume` | 布林（預設 `false`）＋音量 0–1（預設 0.7）；只針對翻譯／OCR、剪貼簿無文字／無圖片、AI／一鍵指令／`commands.json` 自訂指令失敗，不針對一般打字錯誤；UI 在 設定 → 介面 |
 
-完整 86 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
+完整 90 鍵與允許值見 `docs/settings-reference.md`／`docs/settings-schema.json`。設定前先 `yabomishctl.py get <key>` 或 `schema --json` 確認型別，不要猜。
 
 ## 排障速查
 

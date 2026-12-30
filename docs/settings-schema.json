@@ -711,6 +711,46 @@
         "none"
       ]
     },
+    "errorSoundEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "需要提醒的失敗提示音（設定 → 介面；預設關；不針對一般打字錯誤）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "errorSoundVolume": {
+      "type": "double",
+      "default": 0.7,
+      "group": "其他",
+      "description": "錯誤提示音音量（0–1，預設 0.7；設定 → 介面）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 1.0,
+      "depends_on": [
+        {
+          "key": "errorSoundEnabled",
+          "equals": true
+        }
+      ]
+    },
     "fixedAlignment": {
       "type": "string",
       "default": "center",
@@ -1689,6 +1729,46 @@
         "vi",
         "th",
         "id"
+      ]
+    },
+    "typewriterSoundEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "打字機按鍵音（設定 → 介面；預設關）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "typewriterSoundVolume": {
+      "type": "double",
+      "default": 0.7,
+      "group": "其他",
+      "description": "打字機音效音量（0–1，預設 0.7；系統靜音仍生效；設定 → 介面）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 0.0,
+      "max": 1.0,
+      "depends_on": [
+        {
+          "key": "typewriterSoundEnabled",
+          "equals": true
+        }
       ]
     },
     "visualEffects": {

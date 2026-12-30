@@ -12,7 +12,7 @@ swiftc \
   -module-name PanelE2E \
   -target "$(uname -m)-apple-macos14.0" \
   -sdk "$(xcrun --show-sdk-path)" \
-  -framework Foundation -framework AppKit -framework Cocoa -lsqlite3 \
+  -framework Foundation -framework AppKit -framework Cocoa -framework AVFoundation -framework Carbon -lsqlite3 \
   -o "$BIN" \
   $SOURCES Sources/DebugLog.swift Sources/CandidatePanel.swift Tests/Stubs.swift Tests/test_horizontal_panel.swift
 echo "Running panel e2e..."

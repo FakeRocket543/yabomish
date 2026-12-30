@@ -13,6 +13,15 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 - **手動改設定**：優先用 repo 的 `python3 tools/yabomishctl.py`（schema／get／set／apply／profile／backup／restore，驗證＋自動廣播＋rollback）；直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」是執行期 HUD 總開關，關閉後不影響指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果。
 
+### 本機 skill 與 AI 助手
+
+想在 GUI 之外請 AI 助手幫忙開關功能時，repo 附有 `skills/yabomish-settings/SKILL.md` 與 `tools/yabomishctl.py`（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）：
+
+- **omp**：以 `omp --skill=skills/yabomish-settings` 載入；omp 不會自動掃描 repo 的 `skills/`。
+- **其他 agent**：把 `skills/yabomish-settings/` 複製或連結到該 agent 的 skills 目錄，或直接提供 `SKILL.md`。
+- **使用方式**：可直接說「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」；agent 會先讀 schema、驗證，再以 `tools/yabomishctl.py` 寫入並廣播 `com.yabomish.prefsChanged`。
+- **手動 CLI**：`python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable`、`python3 tools/yabomishctl.py set typewriterSoundEnabled true --suite stable`；支援 `schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`。設定程式「說明」頁也內建同名引導與搜尋項目。
+
 ---
 
 ## 開啟方式
@@ -411,7 +420,11 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 |------|------|
 | **介面外觀** | 三態：自動（跟隨系統深淺色，預設）／淺色／深色——套用於候選字窗、固定模式列與切換提示，設定視窗同步切換方便預覽 |
 | **視覺效果** | 「完整」啟用 Liquid Glass：HUD 中央提示呈玻璃質感、語境膠囊與搜尋欄帶折射效果（需 macOS 26 以上，舊系統自動回落）；「無」改為純色不透明 |
+| **打字機音效**（預設關，`typewriterSoundEnabled`／`typewriterSoundVolume`） | 按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵）；依鍵種分字母、空白、退格、換行與行尾鈴（每行累計 60 個字母／空白、退格減一、換行歸零）；字母 8 個 take 洗牌輪播與 ±3% 音量／速度微隨機；可調 0–100% 音量並按「試聽」示範。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放 |
+| **錯誤提示音**（預設關，`errorSoundEnabled`／`errorSoundVolume`） | 只在需要提醒的失敗時播放（翻譯／OCR、`,,V` 系列剪貼簿無文字或圖片、`,,AI`／一鍵指令／`commands.json` 自訂指令）；不針對一般打字錯誤、未知命令或組字中按鍵；同一錯誤 0.9 秒內不重複；可調音量並試聽。安全輸入與系統靜音不出聲，HUD 文字仍保留 |
 | **除錯記錄** | 記錄操作日誌到 `~/Library/Application Support/Yabomish/debug.log`（安全輸入期間一律靜音）；旁有「打開 debug.log⋯」按鈕 |
+
+音效素材為 CC0 錄音並轉成 AAC-LC（13 個 `.m4a`，約 53 KB），出處與雜湊見 `docs/licenses/sounds.md`；關閉音效時不建立或解碼任何 `AVAudioPlayer`。
 
 輸入法在 fn 切換器與選單中的名稱固定為 **Yabo**（TIS 註冊資料，不可由偏好變更）。
 
@@ -462,6 +475,7 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 - **一般詞庫** — 成語、歇後語、台灣俗諺、客語辭典（六腔）、台灣地名、台語學科、韓語漢字詞、兩岸用詞對照
 - **專業詞典** — 專業詞典 ×28（樂詞網 NAER）、外國地名（國教院譯名）
 - **圖示** — App 圖示炸蝦（Twemoji CC-BY 4.0，鏡像加深底改作）；menubar／input-source 圖示（含 A・dev β 徽章）為建置期生成；menu bar 圖示固定代表輸入方式，不隨 Yabomish 內部中英模式切換
+- **音效** — 打字機（BigSoundBank／Freesound 801118，CC0）與錯誤提示（OpenGameArt，CC0）；SoundType 前處理為 MIT（見 `docs/licenses/sounds.md` 與 `NOTICE`）
 - 頁首顯示版本與建置編號、回報問題連結；頁尾有原始碼連結與授權聲明
 
 頁尾標註「本程式碼以 MIT 授權釋出，各語料依其原始授權條款使用」。

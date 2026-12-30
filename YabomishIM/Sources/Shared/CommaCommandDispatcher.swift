@@ -215,7 +215,7 @@ final class CommaCommandDispatcher {
                     return
                 }
                 #endif
-                delegate?.engineDidShowToast("剪貼簿為空"); return
+                delegate?.engineDidShowErrorToast("剪貼簿為空"); return
             }
             let result: String
             switch cmd {
@@ -360,6 +360,11 @@ final class CommaCommandDispatcher {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.host.delegate?.engineDidShowToast(msg)
+            }
+        }, error: { [weak self] msg in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.host.delegate?.engineDidShowErrorToast(msg)
             }
         }, deliver: { [weak self] text in
             DispatchQueue.main.async {

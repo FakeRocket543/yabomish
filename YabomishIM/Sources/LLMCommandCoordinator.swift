@@ -11,6 +11,7 @@ protocol LLMCommandHost: AnyObject {
     var engineClient: (NSObjectProtocol & IMKTextInput)? { get }
     func showModeToast(_ text: String)
     func engineDidShowToast(_ text: String)
+    func llmCommandPlayErrorSound()
 }
 
 final class LLMCommandCoordinator {
@@ -109,6 +110,7 @@ final class LLMCommandCoordinator {
                 case .failure(let msg):
                     // stale 時失敗訊息仍要給——使用者至少知道為什麼沒結果。
                     host.showModeToast("LLM 失敗：\(msg)")
+                    host.llmCommandPlayErrorSound()
                 }
             }
         }

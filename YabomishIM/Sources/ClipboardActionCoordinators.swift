@@ -27,6 +27,7 @@ protocol ClipboardActionHost: AnyObject {
     func clipboardActionShowStatusToast(_ text: String, duration: TimeInterval)
     func clipboardActionDismissStatusToast()
     func clipboardActionPasteText(_ text: String)
+    func clipboardActionPlayErrorSound()
 }
 
 // MARK: - Translation
@@ -89,11 +90,11 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
             return
         }
         guard SystemTranslationService.isAvailable else {
-            showStatus(TranslationError.runtimeUnavailable.toastMessage, host: host)
+            showError(TranslationError.runtimeUnavailable.toastMessage, host: host)
             return
         }
         guard let normalizedTarget = TranslationSupport.normalizedResolvedTarget(target) else {
-            showStatus("未知翻譯目標：\(target)", host: host)
+            showError("未知翻譯目標：\(target)", host: host)
             return
         }
         let hasImage: Bool
@@ -116,7 +117,7 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
                                   host: host)
             #endif
         case .empty:
-            showStatus(TranslationError.emptyClipboard.toastMessage, host: host)
+            showError(TranslationError.emptyClipboard.toastMessage, host: host)
         }
     }
 
@@ -142,11 +143,11 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
                                target: String,
                                host: ClipboardActionHost) -> String? {
         guard TranslationSupport.validateTranslatableText(text) else {
-            showStatus(TranslationError.noTranslatableText.toastMessage, host: host)
+            showError(TranslationError.noTranslatableText.toastMessage, host: host)
             return nil
         }
         if let lengthError = TranslationSupport.lengthError(for: text) {
-            showStatus(lengthError.toastMessage, host: host)
+            showError(lengthError.toastMessage, host: host)
             return nil
         }
         let source: String
@@ -154,11 +155,11 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
         case .success(let detection):
             source = detection.source
         case .failure(let error):
-            showStatus(error.toastMessage, host: host)
+            showError(error.toastMessage, host: host)
             return nil
         }
         if TranslationSupport.sameLanguage(source, target) {
-            showStatus(TranslationError.sameLanguage(target).toastMessage, host: host)
+            showError(TranslationError.sameLanguage(target).toastMessage, host: host)
             return nil
         }
         return source
@@ -166,6 +167,12 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
 
     private func showStatus(_ text: String, host: ClipboardActionHost) {
         host.clipboardActionShowStatusToast(text, duration: ClipboardDeliveryPolicy.statusToastDuration)
+    }
+
+    /// 明確失敗：保留 HUD 文字，另請求可選提示音（設定關閉／安全輸入由播放器擋下）。
+    private func showError(_ text: String, host: ClipboardActionHost) {
+        showStatus(text, host: host)
+        host.clipboardActionPlayErrorSound()
     }
 
     private func startTranslation(text: String, source: String, target: String,
@@ -226,7 +233,7 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
         }
         switch result {
         case .failure(let error):
-            showStatus(error.toastMessage, host: host)
+            showError(error.toastMessage, host: host)
         case .success(let text):
             let sameClient = box.client.map { host.clipboardActionClient === $0 } ?? false
             let focusUnchanged = Self.sessionGeneration == box.sessionGeneration
@@ -287,7 +294,7 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
     private func startImageTranslation(target: String, requestToken: Int, host: ClipboardActionHost) {
         let box = makeCompletionBox(host: host, requestToken: requestToken, sourceLength: 0)
         guard let image = ClipboardProcessor.clipboardImage() else {
-            showStatus("剪貼簿沒有可辨識的圖片", host: host)
+            showError("剪貼簿沒有可辨識的圖片", host: host)
             return
         }
         host.clipboardActionShowProgressToast("圖片文字辨識中…（完成後翻譯）")
@@ -307,11 +314,11 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
                 }
                 switch outcome {
                 case .failure(let message):
-                    showStatus("OCR 失敗：\(message)", host: host)
+                    showError("OCR 失敗：\(message)", host: host)
                 case .success(let raw):
                     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty else {
-                        showStatus("圖片中沒有辨識到文字", host: host)
+                        showError("圖片中沒有辨識到文字", host: host)
                         return
                     }
                     guard NSPasteboard.general.changeCount == box.changeCount else {
@@ -390,7 +397,7 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
         }
         let changeCount = NSPasteboard.general.changeCount
         guard let image = ClipboardProcessor.clipboardImage() else {
-            showStatus("剪貼簿沒有可辨識的圖片", host: host)
+            showError("剪貼簿沒有可辨識的圖片", host: host)
             return
         }
         let box = OCRCompletionBox(
@@ -437,6 +444,11 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
         host.clipboardActionShowStatusToast(text, duration: ClipboardDeliveryPolicy.statusToastDuration)
     }
 
+    private func showError(_ text: String, host: ClipboardActionHost) {
+        showStatus(text, host: host)
+        host.clipboardActionPlayErrorSound()
+    }
+
     #if os(macOS)
     private func finishOCR(_ outcome: ClipboardOCROutcome,
                            box: OCRCompletionBox,
@@ -448,11 +460,11 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
         }
         switch outcome {
         case .failure(let message):
-            showStatus("OCR 失敗：\(message)", host: host)
+            showError("OCR 失敗：\(message)", host: host)
         case .success(let raw):
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
-                showStatus("圖片中沒有辨識到文字", host: host)
+                showError("圖片中沒有辨識到文字", host: host)
                 return
             }
             let auto = ClipboardProcessor.autoConvert(trimmed)
@@ -525,6 +537,7 @@ extension YabomishInputController: ClipboardActionHost {
         HUDToastPresenter.shared.dismissStatusToast()
     }
     func clipboardActionPasteText(_ text: String) { engineDidPasteText(text) }
+    func clipboardActionPlayErrorSound() { SoundEffectPlayer.shared.playError() }
 
     func engineDidRequestTranslation(target: String) {
         translationCoordinator.request(target: target, host: self)

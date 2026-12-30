@@ -9,6 +9,9 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidCommitPair(_ left: String, _ right: String)
     func engineDidClearComposing()
     func engineDidShowToast(_ text: String)
+    /// 明確失敗提示：與 engineDidShowToast 相同文字，平台可額外播放可選錯誤音效。
+    /// 預設轉呼叫 engineDidShowToast，保持 mock／其他平台相容。
+    func engineDidShowErrorToast(_ text: String)
     /// 模式切換／進出特殊模式的 HUD 提示；平台端可另行以「顯示模式提示」開關 gating。
     /// 預設轉呼叫 engineDidShowToast，保持既有平台與測試相容。
     func engineDidShowModeHint(_ text: String)
@@ -42,6 +45,7 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidOpenPrefs()
 }
 extension InputEngineDelegate {
+    func engineDidShowErrorToast(_ text: String) { engineDidShowToast(text) }
     func engineDidShowModeHint(_ text: String) { engineDidShowToast(text) }
     func engineDidAFMSuggest(context: String) {}
     func engineDidAFMSetStyle(_ text: String) {}

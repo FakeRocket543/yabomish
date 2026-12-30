@@ -110,6 +110,20 @@ struct HelpTab: View {
                     "也可在設定程式 →「輸入」→「固定同碼字排序」中操作",
                 ])
 
+                guide("音效", icon: "speaker.wave.2", steps: [
+                    "設定程式 →「介面」可分別開啟「打字機按鍵音」與「錯誤提示音」，兩者預設關閉",
+                    "打字機音效：按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵）；字母 8 個 take 輪播＋微隨機、空白、退格、換行與行尾鈴（每行累計 60 個字母／空白、退格減一、換行歸零）；可調音量並按「試聽」",
+                    "錯誤提示音：只在需要提醒的失敗（翻譯／OCR、剪貼簿無文字或圖片、AI／一鍵指令與 commands.json 自訂指令）播放；一般打錯、未知命令不響；同一錯誤 0.9 秒內不重複；安全輸入與系統靜音不出聲",
+                ])
+
+                guide("AI 助手與本機 skill", icon: "sparkles", steps: [
+                    "repo 內附 skills/yabomish-settings/SKILL.md 與 tools/yabomishctl.py（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）",
+                    "omp 不會自動掃描 repo 的 skills，需以 omp --skill=skills/yabomish-settings 載入，或把該目錄複製／連結到 agent 的 skills 目錄",
+                    "載入後直接對 agent 說：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」。agent 會先讀 schema、驗證，再用 tools/yabomishctl.py 寫入並廣播 com.yabomish.prefsChanged",
+                    "也可自己執行：python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable；set typewriterSoundEnabled true（schema／get／validate／set／apply／profile／backup／restore）",
+                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 90 鍵見 docs/settings-reference.md",
+                ])
+
                 guide("翻譯", icon: "translate", steps: [
                     "先複製文字，打 ,,TR + Space 翻譯剪貼簿文字；剪貼簿只有圖片時會先以 Apple Vision OCR 辨識再翻譯",
                     "設定程式 →「翻譯」可選目標語言、新增自定義 ,,TR<別名>，頁面內附「使用說明」與指令後綴速查",

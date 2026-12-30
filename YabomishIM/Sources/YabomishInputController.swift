@@ -156,7 +156,17 @@ class YabomishInputController: IMKInputController {
                 return false
             }
         }
+        if !secure { playTypewriterSound(for: event) }
         return handleWithNewEngine(event, client: client)
+    }
+
+    /// 打字機音效跟隨實體 keyDown：字母、空白、退格、換行各走自己的聲音；
+    /// 快捷鍵、修飾鍵、自動重複與安全輸入欄位不播（細部判定在 SoundEffectPolicy）。
+    private func playTypewriterSound(for event: NSEvent) {
+        guard event.type == .keyDown, !event.isARepeat else { return }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard !flags.contains(.command), !flags.contains(.control), !flags.contains(.option) else { return }
+        SoundEffectPlayer.shared.playTypewriter(keyCode: event.keyCode)
     }
 
     func showModeToast(_ text: String) {
@@ -500,6 +510,7 @@ class YabomishInputController: IMKInputController {
         panel.avoidanceCaretRect = nil  // 插入點矩形是 session 物件——跨 session 留存會讓下次迴避拿他 app 的座標誤判
         cancelSuggestDismiss()
         panel.hide()
+        SoundEffectPlayer.shared.resetTypewriterLine()
         Self.freqTracker.flushAll()
         Self.activeSession = nil
         ModeIndicatorController.shared.sessionEnded()
@@ -1092,6 +1103,12 @@ extension YabomishInputController: InputEngineDelegate {
         // 不在原 client，靜音避免彈到別的 app 畫面上。指令回饋不受模式提示開關影響。
         guard !isDeactivating else { return }
         showModeToast(text)
+    }
+
+    func engineDidShowErrorToast(_ text: String) {
+        engineDidShowToast(text)
+        guard !isDeactivating else { return }
+        SoundEffectPlayer.shared.playError()
     }
 
     func engineDidShowCodeHint(_ text: String, duration: Double) {

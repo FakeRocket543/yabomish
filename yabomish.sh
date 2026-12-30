@@ -154,6 +154,8 @@ build_im() {
              char_freq.json corpus_manifest.json english_10k.txt; do
         [ -f "$IM_RES/$f" ] && cp "$IM_RES/$f" "$IM_APP/Contents/Resources/"
     done
+    # 可選回饋音效（AAC；CC0 素材，明細見 docs/licenses/sounds.md）
+    [ -d "$IM_RES/Sounds" ] && cp -R "$IM_RES/Sounds" "$IM_APP/Contents/Resources/"
     # variant-matrix: MINIMAL 編譯剔除注音/拼音模式後,三份 JSON 成死重(610KB)——與 release.sh 同步豁免
     if [ "$MODE" = "min" ]; then
         rm -f "$IM_APP/Contents/Resources/zhuyin_data.json" "$IM_APP/Contents/Resources/pinyin_data.json" "$IM_APP/Contents/Resources/char_freq.json"
@@ -202,6 +204,7 @@ build_im() {
     swiftc -module-name YabomishIM \
         -target "$ARCH-apple-macos14.0" \
         -sdk "$(xcrun --show-sdk-path)" -O $FLAGS \
+        -framework AVFoundation -framework Carbon \
         -o "$IM_APP/Contents/MacOS/$IM_APP_NAME" \
         "${SRCS[@]}"
 
@@ -229,6 +232,7 @@ build_prefs() {
     fi
     [ -f "$PREFS_DIR/Resources/help.md" ] && cp "$PREFS_DIR/Resources/help.md" "$PREFS_APP/Contents/Resources/"
     [ -f "$PREFS_DIR/Resources/help-deps.png" ] && cp "$PREFS_DIR/Resources/help-deps.png" "$PREFS_APP/Contents/Resources/"
+    [ -d "$IM_RES/Sounds" ] && cp -R "$IM_RES/Sounds" "$PREFS_APP/Contents/Resources/"
 
     local HASH; HASH=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
     local STAMP; STAMP=$(date +%Y%m%d.%H%M)
@@ -264,6 +268,7 @@ build_prefs() {
         -target "$ARCH-apple-macos14.0" \
         -sdk "$(xcrun --show-sdk-path)" -O $FLAGS \
         -framework SwiftUI -framework AppKit -framework UniformTypeIdentifiers \
+        -framework AVFoundation \
         "${PLUGIN_FLAGS[@]}" \
         -o "$PREFS_APP/Contents/MacOS/YabomishPrefs" \
         "$PREFS_DIR"/Sources/*.swift \
@@ -274,6 +279,7 @@ build_prefs() {
         "$IM_SRC/Shared/SuggestionLayerOrder.swift" \
         "$IM_SRC/Shared/StatusIndicatorPolicy.swift" \
         "$IM_SRC/Shared/TranslationSupport.swift" \
+        "$IM_SRC/Shared/SoundEffectPolicy.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     if [ "$MODE" != "min" ]; then

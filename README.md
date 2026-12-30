@@ -24,7 +24,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.13-beta-1.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.15-beta-1.dmg`）：
 
 | 安裝包 | 內容 | 聯想語料 |
 |--------|------|------------|
@@ -126,6 +126,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **系統翻譯 `,,TR`** — 使用 macOS 26+ 的系統本機翻譯（Translation.framework）翻譯剪貼簿文字；剪貼簿只有圖片時會先以本機 Apple Vision OCR 辨識再翻譯，文字與圖片同時存在時文字優先。支援 12 種常用目標語言與自定義 `,,TR<別名>`，可加語言後綴單次指定；不自動下載語言包、不上傳；上限 1500 字、逾時 30 秒，長文（超過 400 字）自動分段翻譯並持續顯示進度
 - **圖片 OCR `,,VA`** — 剪貼簿沒有文字但有圖片時，以 Apple Vision 辨識繁中／簡中／英文，再套用簡繁與台灣用語轉換；辨識期間持續顯示進度 HUD，完成／失敗提示停留 3 秒
 - **安全交付** — 來源文字／辨識結果 **≤200 字且 1 秒內完成**、焦點／游標（選取範圍）／剪貼簿未變且不在組字中，才自動貼上；超過 200 字、耗時超過 1 秒或任一狀態變更時結果放入剪貼簿，按 `Cmd+V` 貼上（或 `,,V`）；中途剪貼簿已變更則保留新內容、不覆寫也不貼上
+
+### 音效
+- **可選打字機按鍵音（#71）與錯誤提示音（#72）** — 設定 → 介面可分別開啟：打字機音效在按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵；字母敲擊 8 take 輪播＋微隨機、空白、退格、換行、行尾鈴每行累計 60 個字母／空白、退格減一、換行歸零）；錯誤提示音只在需要提醒的失敗（翻譯／OCR、`,,V` 系列無文字／無圖片、`,,AI`／一鍵指令／`commands.json` 自訂指令）播放，不針對一般打錯、未知命令或組字中按鍵。兩者預設關閉、可調音量與試聽；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複、安全輸入欄位與系統靜音不出聲；AAC 素材全部源自 CC0 錄音（約 53 KB），出處見 `docs/licenses/sounds.md`
 
 ### 輸入模式（`,,` 命令系統）
 
@@ -240,9 +243,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **快捷碼**：空碼綁定自訂文字／指令，固定 4 碼；新增與匯入時自動檢查碼長度、字表、一鍵指令與其他指令的衝突
 - **候選窗** — 選字窗位置（含 demo 預覽）、字型大小（游標／固定各一家）、字體（系統／圓體／明體／黑體／楷體）、字色、描邊與描邊色（與中央模式提示共用）、英文候選（中英樣式一致鎖定與逐項覆寫）、組字顯示（字碼大小寫小寫 abc／大寫 ABC，僅顯示＋即時預覽）、固定窗背景（透明度／對齊／垂直偏移／碰撞迴避／抬升間隙，貼底輸入不再被遮住）、橫向候選、高對比、拇指提示
 - **模式提示** — 顯示模式提示總開關（中英切換、特殊模式進出、英文 Caps Lock 大小寫 abc／ABC、切入提示；指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載與 LLM 結果不受影響）、中央 HUD 字級與透明度、常駐模式指示器（選單列獨立炸蝦標與右下狀態窗可獨立勾選、也可同時開啟；炸蝦標以彩色／單色區分中文／英文，右下可調圖示大小與背景透明度，並可重設位置）
-- **介面** — 介面外觀三態（自動/淺色/深色）、視覺效果等級（Liquid Glass 完整／無）、除錯記錄開關
+- **介面** — 介面外觀三態（自動/淺色/深色）、視覺效果等級（Liquid Glass 完整／無）、可選打字機按鍵音（音量／試聽）、可選錯誤提示音（音量／試聽）、除錯記錄開關
 - **說明** — 設定關聯圖（圖解＋可折疊文字樹，父開關關閉時子項灰階）、情境 FAQ、快速模版對照、使用方法、快捷鍵速查、重新執行啟動精靈
-- **關於** — 版本與建置編號、回報問題、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名）、同步資料夾、原始碼連結
+- **關於** — 版本與建置編號、回報問題、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名與 CC0 音效素材）、同步資料夾、原始碼連結
 - **AI**：一鍵指令（觸發碼、名稱、樣板、AI 來源）、預設 API 連線、已存端點、設定精靈、設定包匯入匯出。設定程式把 API key 存在 macOS 鑰匙圈，不寫入 ai-endpoints.json。觸發碼與空碼規則見 [docs/usage.md](docs/usage.md)
 
 | 輸入 | 翻譯 | 切換 |
@@ -340,7 +343,8 @@ cd yabomish && ./yabomish.sh
 | 英文詞組聯想 | Leipzig Corpora Collection（© Universität Leipzig / Sächsische Akademie der Wissenschaften / InfAI;Goldhahn et al. LREC 2012）+ Tatoeba 口語句 | CC BY 4.0 + CC BY 2.0 |
 | 英文常用詞表（前綴補全） | Tatoeba eng_sentences.tsv 頻率統計 | CC BY 2.0 |
 | Emoji | [Unicode CLDR](https://cldr.unicode.org/) | Unicode License |
-| App 圖示（icns） | [Twemoji](https://twemoji.twitter.com/) fried-shrimp（鏡像・加深底改作） | CC-BY 4.0（署名見 `NOTICE`） |
+ | App 圖示（icns） | [Twemoji](https://twemoji.twitter.com/) fried-shrimp（鏡像・加深底改作） | CC-BY 4.0（署名見 `NOTICE`） |
+ | 音效（打字機／錯誤提示） | BigSoundBank（Joseph SARDIN）、Freesound 801118（nvmbky）、OpenGameArt（EZduzziteh）；SoundType 前處理 | CC0 1.0；SoundType MIT（見 `docs/licenses/sounds.md`） |
 
 明碼語料及各自的授權、格式、build 指令詳見 [`yabomish_data/README.md`](yabomish_data/README.md)。
 
@@ -365,6 +369,7 @@ YabomishIM/Sources/
 ├── LLMCommandCoordinator.swift    # ,,AI／LLM 指令流程
 ├── EnglishSuggestionCoordinator.swift # 英文聯想與 next-word
 ├── ClipboardActionCoordinators.swift  # ,,TR 翻譯／,,VA OCR 非同步流程
+├── SoundEffectPlayer.swift        # 打字機／錯誤提示音播放（AAC）
 ├── HUDToastPresenter.swift        # 模式／進度／結果 HUD
 ├── ModeIndicatorUI.swift          # 選單列／右下常駐模式指示器
 ├── CINImportCoordinator.swift     # 字表匯入流程
@@ -384,6 +389,7 @@ YabomishIM/Sources/
     ├── CommaCommandDispatcher.swift # ,, 指令派送與優先序
     ├── ReverseLookupModes.swift   # 注音／拼音／同音字模式
     ├── TranslationSupport.swift   # 翻譯目標／自定義指令／分段
+    ├── SoundEffectPolicy.swift    # 音效按鍵對應／debounce／round-robin／行尾鈴
     ├── SystemTranslationService.swift # macOS Translation.framework
     ├── ClipboardDeliveryPolicy.swift # 翻譯／OCR 交付決策
     ├── ClipboardOCR.swift         # Apple Vision 圖片 OCR
@@ -409,11 +415,12 @@ YabomishPrefs/Sources/             # 獨立設定程式（SwiftUI）
 ├── SuggestionTab.swift            # 聯想開關、AFM、層序、語境（#if !MINIMAL）
 ├── ShortcutTab.swift              # 空碼快捷碼綁定、匯入匯出
 ├── CandidateTab.swift             # 選字窗位置/字型/英文候選/拇指提示
-├── InterfaceTab.swift             # 外觀三態、視覺效果、除錯記錄
+├── InterfaceTab.swift             # 外觀三態、視覺效果、音效（打字機／錯誤）、除錯記錄
 ├── ToastTab.swift                 # 模式提示與常駐模式指示器
 ├── DomainsTab.swift               # 一般/專業詞庫管理（#if !MINIMAL）
 ├── AITab.swift（＋AITab+*.swift） # AI 設定、端點、preset、精靈
-├── HelpTab.swift                  # 使用方法＋快捷鍵速查＋語料授權
+├── HelpTab.swift                  # 使用方法＋快捷鍵速查＋語料授權＋AI 助手 skill 引導
+├── SoundPreviewPlayer.swift       # 設定程式音效試聽（AAC）
 ├── WelcomeView.swift              # 首次使用引導
 ├── Typo.swift                     # 設計 token（字型、色彩、SectionDivider）
 ├── PinnedOrderSection.swift       # 固定同碼字排序 UI
@@ -496,9 +503,9 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 想自己調設定或請 AI 助手幫忙改？
 
-- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 86 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
+- **設定參考表**：[docs/settings-reference.md](docs/settings-reference.md)（人類表格）與 [docs/settings-schema.json](docs/settings-schema.json)（機器可讀 schema）——全部 90 個設定鍵、型別、預設、允許值／範圍、依賴與敏感／風險標記（由 `tools/gen_prefs_table.py` 從原始碼生成，勿手改）
 - **本機設定 CLI**：`python3 tools/yabomishctl.py schema --json`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`——寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`；手動 `defaults write` 仍需補發通知或重啟 IM
-- **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——說明 CLI／schema 用法、三個 variant 的 domain 差異、6 組情境模版與常見排障；repo skill 不會自動被 omp 掃描，需以 `omp --skill=skills/yabomish-settings` 載入（或安裝到 agent skills 目錄）
+- **AI 助手技能**：[skills/yabomish-settings/SKILL.md](skills/yabomish-settings/SKILL.md)——說明 CLI／schema 用法、三個 variant 的 domain 差異、6 組情境模版與常見排障；repo skill 不會自動被 omp 掃描，需以 `omp --skill=skills/yabomish-settings` 載入（或把目錄複製／連結到 agent skills 目錄）。載入後可說「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」；agent 會先讀 schema、驗證，再以 `tools/yabomishctl.py` 寫入並廣播。設定程式「說明」頁也內建「AI 助手與本機 skill」引導。
 
 **一般使用者不需要看這些**——設定程式（14 頁 GUI；nano 10 頁）、啟動精靈、說明頁的情境 FAQ 已覆蓋日常需求。
 

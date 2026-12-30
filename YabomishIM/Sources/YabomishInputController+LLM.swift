@@ -7,6 +7,9 @@ import InputMethodKit
 
 #if !MINIMAL
 extension YabomishInputController: LLMCommandHost {
+    func llmCommandPlayErrorSound() {
+        SoundEffectPlayer.shared.playError()
+    }
     // variant-matrix llm-commands: LLM 浮窗/preset/runFM/runAI 家族整區編譯期剔除——
     // nano 離線承諾,不編入可達網路或 spawn 行程的 LLM 路徑(protocol 有預設 no-op)。
     var llmGeneration: Int {

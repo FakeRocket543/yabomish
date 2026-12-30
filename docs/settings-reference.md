@@ -5,7 +5,7 @@
 > IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`
 > 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。
 
-共 86 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
+共 90 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
 `defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發
 `com.yabomish.prefsChanged` 分散式通知。
 
@@ -153,6 +153,8 @@
 | `currentContext` | string | （未設定） | 格式：^([a-z]{2})?$；風險鍵；不含 nano | 目前語境碼（兩個小寫字母或空） |
 | `debugMode` | bool | `false` |  | 寫 debug.log |
 | `emojiSuggest` | bool | `true` | 依賴：suggestEnabled=True；不含 nano | Emoji 聯想 |
+| `errorSoundEnabled` | bool | `false` |  | 需要提醒的失敗提示音（設定 → 介面；預設關；不針對一般打字錯誤） |
+| `errorSoundVolume` | double | `0.7` | 範圍：0.0–1.0；依賴：errorSoundEnabled=True | 錯誤提示音音量（0–1，預設 0.7；設定 → 介面） |
 | `hasSeenWelcome` | bool | `false` |  | 精靈是否已看過（設定程式本地） |
 | `highContrast` | bool | `false` |  | 高對比模式 |
 | `pendingInputMode` | string | `null` | 內部；不含 nano | 內部：跨進程 pending 模式，讀後即移除 |
@@ -160,5 +162,7 @@
 | `punctuationPairing` | bool | `false` |  | 標點配對 |
 | `shiftDigitOutput` | string | `"symbol"` | 允許：symbol／digit | Shift+數字輸出符號或數字 |
 | `syncFolder` | string | （未設定） | 風險鍵 | 同步資料夾路徑（空＝本機 Application Support） |
+| `typewriterSoundEnabled` | bool | `false` |  | 打字機按鍵音（設定 → 介面；預設關） |
+| `typewriterSoundVolume` | double | `0.7` | 範圍：0.0–1.0；依賴：typewriterSoundEnabled=True | 打字機音效音量（0–1，預設 0.7；系統靜音仍生效；設定 → 介面） |
 | `visualEffects` | string | `"full"` | 允許：full／none | Liquid Glass 效果等級 |
 

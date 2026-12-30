@@ -235,8 +235,24 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **單一來源**：設定程式直接讀寫與輸入法共用的 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立），不另存設定副本。三種 variant 的 suite 不同，調錯版本會看起來「沒生效」。
 - **即時套用**：設定程式每個 setter 寫入後呼叫 `postChange()`，透過 `DistributedNotificationCenter` 廣播 `com.yabomish.prefsChanged`；IM 收到立刻重讀偏好快照（`refreshSnapshot()`），AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令。匯入字表／快捷碼則廣播 `com.yabomish.reloadTables`。
 - **反向同步**：IM 端 `,,SG`、`,,FM`、語境等修改也會廣播 `com.yabomish.prefsChanged`，開著的設定視窗收到後重讀並重繪。
-- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 86 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
+- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 90 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」不是灰階依賴，而是執行期 HUD 總開關（見〈模式提示〉）。候選窗「組字顯示」只影響中文組字顯示，不影響查表或英文大小寫。
+
+### AI 助手與本機 skill
+
+想在設定程式 GUI 之外，請 AI 助手幫忙開關功能時，repo 內附本機 skill `skills/yabomish-settings/SKILL.md` 與 `tools/yabomishctl.py`（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）：
+
+- **omp**：`omp --skill=skills/yabomish-settings` 載入；omp 不會自動掃描 repo 的 `skills/`。
+- **其他 agent**：把 `skills/yabomish-settings/` 複製或連結到該 agent 的 skills 目錄，或在對話中提供 `SKILL.md`。
+- **直接下指令**：例如「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」。agent 會先讀 `docs/settings-schema.json`，以 `tools/yabomishctl.py` 驗證／寫入並廣播 `com.yabomish.prefsChanged`，GUI 立即同步。
+- **手動 CLI**：
+  ```bash
+  python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable
+  python3 tools/yabomishctl.py set typewriterSoundEnabled true --suite stable
+  python3 tools/yabomishctl.py set typewriterSoundVolume 0.6 --suite stable
+  python3 tools/yabomishctl.py schema --json
+  ```
+- CLI 支援 `schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`；`--suite` 可選 `stable`／`dev`／`nano`。寫入前驗證、失敗 rollback、成功自動通知 IM；直接 `defaults write` 不會通知，需重啟或補發通知。設定程式「說明」頁也有相同引導與「AI 助手與本機 skill」搜尋項目。
 
 ### 輸入
 
@@ -342,7 +358,10 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 
 - **介面外觀** — 自動／淺色／深色
 - **視覺效果** — 「完整」（macOS 26+ 啟用 Liquid Glass）／「無」（純色不透明）
+- **打字機音效**（預設關）— 按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵；不是送字才播）；字母 8 take 洗牌輪播＋微隨機、空白、退格、換行、行尾鈴（每行累計 60 個字母／空白、退格減一、換行歸零）；可調 0–100% 音量與「試聽」。Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放
+- **錯誤提示音**（預設關）— 只在需要提醒的失敗時播放（翻譯／OCR、`,,V` 系列剪貼簿無文字或無圖片、`,,AI`／一鍵指令／`commands.json` 自訂指令）；同錯誤 0.9 秒內不重複；可調音量與試聽。一般打字錯誤、未知命令與組字中按鍵不響；安全輸入與系統靜音不出聲，HUD 文字仍有
 - **除錯記錄** — 記錄操作日誌到 `debug.log`，供除錯使用（安全輸入期間一律靜音）
+- 音效素材為 CC0 錄音、AAC-LC（約 53 KB），出處與雜湊見 `docs/licenses/sounds.md`
 
 ### 說明
 
@@ -356,7 +375,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 
 ![關於](images/prefs-about.webp)
 
-- 版本與建置編號、回報問題、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名）、同步資料夾、原始碼連結
+- 版本與建置編號、回報問題、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名、CC0 音效與 SoundType MIT）、同步資料夾、原始碼連結
 
 ### AI（設定程式 → AI）
 
@@ -467,6 +486,12 @@ A: 看目的：`,,VA` 是圖片 OCR 後套用簡繁／台灣用語轉換並貼�
 
 **Q: 翻譯或 OCR 貼上後，剪貼簿內容會變嗎？**
 A: 自動貼上時，`,,TR` 與 `,,VA` 都沿用 `,,V` 的流程：暫存並寫入結果、模擬 `Cmd+V`，0.55 秒後還原原剪貼簿（期間若剪貼簿已被其他動作變更則不還原）。只有需要手動貼上時（長文、較慢、焦點／游標變更或組字中），翻譯／OCR 結果會留在剪貼簿等你按 `Cmd+V` 或 `,,V`。翻譯／OCR 途中若剪貼簿已變更，保留新內容、不覆寫也不貼上。
+
+**Q: 打字機音效與錯誤提示音怎麼開？會拖慢打字嗎？**
+A: 到 **設定 → 介面** 開啟「打字機按鍵音」或「錯誤提示音」，兩者預設關閉，各自有音量滑桿與「試聽」。打字機音效跟隨實體 keyDown（每個按鍵一次，包含組字碼、選字鍵與 `,,` 指令字元；不是送字才播）；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放。錯誤提示音只對需要提醒的失敗播放，不針對一般打錯，同一錯誤 0.9 秒內不重複。關閉時不建立或解碼任何 `AVAudioPlayer`，首次播放才解碼並快取 AAC 素材；解碼失敗靜默不影響打字。安全輸入與系統靜音下不出聲，HUD 文字仍保留。
+
+**Q: 為什麼錯誤提示音不是每個打錯都響？**
+A: 依 #72 設計，只對翻譯／OCR 失敗、`,,V` 系列剪貼簿無文字或無圖片、`,,AI`／一鍵指令與 `commands.json` 自訂指令失敗等需要提醒的情況播放；一般錯字、未知命令與組字按鍵不響，避免吵雜。
 
 **Q: 記憶體佔用多少？**
 A: 約 70MB，大部分是 mmap 虛擬記憶體（OS 按需載入，不佔實體 RAM）。
