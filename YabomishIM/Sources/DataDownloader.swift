@@ -75,6 +75,26 @@ enum DataDownloader {
     static let supportDir = AppConstants.sharedDir
     private static let marker = "bigram.bin"
 
+    /// Exact top-level files shipped by `tools/build_corpus_zips.sh` (lite set).
+    private static let allowedCorpusFiles: Set<String> = [
+        "bigram.bin", "trigram.bin", "word_ngram.bin", "english_bigram.bin",
+        "word_news.bin", "chengyu.bin", "phrases.bin", "ner_phrases.bin",
+        "yoji.bin", "emoji_char_map.json", "region_tw.txt", "region_cn.txt",
+    ]
+
+    /// Corpus zip entries must be known flat data files. In particular, never let
+    /// a downloaded archive overwrite `commands.json`, `ai-endpoints.json`, snippets,
+    /// plugin files, or any other user/security configuration.
+    static func isAllowedCorpusFile(_ name: String) -> Bool {
+        if allowedCorpusFiles.contains(name) { return true }
+        guard name.hasPrefix("terms_"), name.hasSuffix(".bin") else { return false }
+        let mid = name.dropFirst("terms_".count).dropLast(".bin".count)
+        guard !mid.isEmpty else { return false }
+        return mid.allSatisfy { c in
+            c.isASCII && (c.isLetter || c.isNumber || c == "_")
+        }
+    }
+
     /// 下載進行中旗標（含鎖）：activateServer 每次切換視窗都會觸發 ensureData
     private static let downloadLock = NSLock()
     private static var isDownloading = false
@@ -193,7 +213,7 @@ enum DataDownloader {
     }
 
     /// Validate that no zip entry escapes the target directory via path traversal
-    private static func safeUnzip(zipPath: String, destDir: String) -> Bool {
+    static func safeUnzip(zipPath: String, destDir: String) -> Bool {
         // `zipinfo -l` prints an attributes column: "-rwxr-xr-x" for files,
         // "drwxr-xr-x" for dirs, "lrwxr-xr-x" for symlinks. Reject symlinks —
         // classic zip-slip variant: an "l" entry pointing at /etc/... followed
@@ -205,6 +225,10 @@ enum DataDownloader {
         proc.standardOutput = pipe
         do { try proc.run() } catch { return false }
         proc.waitUntilExit()
+        guard proc.terminationStatus == 0 else {
+            DebugLog.log("DataDownloader: zipinfo failed (exit \(proc.terminationStatus))")
+            return false
+        }
         let output = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         // zipinfo -l row: perms ver OS size type-method cmp-size method date time name
         // name = everything after the 9th column (names may contain spaces).
@@ -221,8 +245,12 @@ enum DataDownloader {
                 DebugLog.log("DataDownloader: rejected symlink entry: \(name)")
                 return false
             }
-            if name.contains("..") || name.hasPrefix("/") {
+            if name.contains("..") || name.hasPrefix("/") || name.contains("\\") {
                 DebugLog.log("DataDownloader: rejected unsafe zip entry: \(name)")
+                return false
+            }
+            guard isAllowedCorpusFile(name) else {
+                DebugLog.log("DataDownloader: rejected unexpected corpus entry: \(name)")
                 return false
             }
         }
@@ -336,6 +364,13 @@ enum DataDownloader {
                         if b == marker { return true }
                         return a < b
                     }
+                let unexpected = files.filter { !isAllowedCorpusFile($0) }
+                guard unexpected.isEmpty else {
+                    DebugLog.log("DataDownloader: staging contains unexpected files: \(unexpected.joined(separator: ", "))")
+                    try? fm.removeItem(atPath: zipPath)
+                    try? fm.removeItem(atPath: staging)
+                    finish(false); return
+                }
                 for f in files {
                     let dst = supportDir + "/" + f
                     if fm.fileExists(atPath: dst) { try fm.removeItem(atPath: dst) }

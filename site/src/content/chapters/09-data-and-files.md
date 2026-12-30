@@ -43,6 +43,8 @@ Yabomish 的使用者資料存放於 `~/Library/Application Support/Yabomish/`�
 
 > **提示**：修改擴充表後，輸入 `,,RL` + 空白鍵即可即時重載，不需重新啟動。`freq.json` 字頻快照只在 `syncFolder` 同步目錄讀寫，不在上述 Application Support 樹內。
 
+**隱私與安全**：Application Support 目錄與敏感檔（`freq.db`、`commands.json`、`ai-endpoints.json`、`liu.cin`、`debug.log` 等）會在輸入法啟動時收緊為 `0700`／`0600`；`debugMode` 會記錄部分輸入文字與語境，僅供除錯且安全輸入期間靜音。CIN 字表只當資料解析（不會執行程式碼），有 100 MB／500,000 行上限；語料下載使用 HTTPS + SHA-256 且只接受白名單資料檔，不會覆寫設定檔。`commands.json` 的 shell/open/hermes 只在使用者設定並輸入對應 `,,` 指令時執行，風險鍵需 `--allow-risky`，`aiAPIKey` 只存 Keychain。
+
 ---
 
 ## 語料架構

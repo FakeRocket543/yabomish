@@ -385,7 +385,7 @@ final class CINTable {
         // 檔案大小限制
         let attrs = try? FileManager.default.attributesOfItem(atPath: path)
         let fileSize = attrs?[.size] as? UInt64 ?? 0
-        guard fileSize <= 100_000_000 else {
+        guard fileSize <= CINImportLimits.maxFileBytes else {
             DebugLog.log("CIN file too large: \(fileSize) bytes, skipped")
             return
         }
@@ -393,7 +393,7 @@ final class CINTable {
               let content = CINCompiler.decodeCINText(data) else { return }
         var inChardef = false
         var lineCount = 0
-        let maxLines = 500_000
+        let maxLines = CINImportLimits.maxLines
         content.enumerateLines { line, stop in
             lineCount += 1
             if lineCount > maxLines { stop = true; return }

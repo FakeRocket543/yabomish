@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### 安全性
+
+- 語料下載解壓改為白名單：只接受 `*.bin`、`terms_*.bin`、`emoji_char_map.json`、`region_*.txt`，拒絕 `commands.json`、`ai-endpoints.json`、snippets、Plugins 等非語料檔，避免壓縮檔覆寫設定或注入指令。
+- CIN 匯入與編譯統一限制 100 MB／500,000 行，超大或畸形字表直接拒絕，不讀入整檔；字表內容永遠只當資料解析，不執行。
+- Application Support 目錄與 `freq.db`、`commands.json`、`ai-endpoints.json`、`user_snippets.json`、`liu.cin`、`debug.log` 等敏感檔收緊為 `0700`／`0600`。
+- `yabomish-settings` skill 改為固定版本安裝並新增安全規則（不得自行 `--allow-risky`、不得修改 `commands.json`／AI／Plugins／skill 檔）；新增 skill 文件危險指令掃描測試。
+- 文件補充隱私與安全邊界、debug log 敏感性與 input method 信任邊界；完成 CIN／skill／debug log／SQLite 隱私與簽章測試，詳見 `docs/audits/20261231-ime-security-tests.md`。
+
 ## [0.5.16] - 2026-12-30
 
 ### 新增

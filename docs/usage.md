@@ -453,6 +453,16 @@ Layer 3: 詞庫（12 一般 + 28 專業）+ 兩岸標記 + 晶晶體
 
 （`freq.json` 字頻快照只在 syncFolder 同步目錄讀寫——以設定程式「關於」頁或 `python3 tools/yabomishctl.py set syncFolder <路徑> --allow-risky` 設定，不在上述 Application Support 樹內。）
 
+## 隱私與安全
+
+- **安全輸入**：macOS Secure Event Input（密碼欄、Keychain 對話框）預設讓 Yabomish 暫停；安全期間不寫 `debug.log`、不學習字頻。`allowSecureInput` 是風險選項，僅在 app 卡住安全輸入時由使用者明確開啟。
+- **除錯模式**：`debugMode=true` 會記錄操作與部分輸入文字（例如 commit、AFM 語境、自訂 prompt 前段）到 `debug.log`（安全輸入期間靜音）。只在除錯時短暫開啟，完成後關閉並刪除日誌。
+- **本機檔案權限**：Application Support 目錄會在輸入法啟動時收緊為 `0700`；`freq.db`、`commands.json`、`ai-endpoints.json`、`user_snippets.json`、`liu.cin`、`debug.log` 等敏感檔收緊為 `0600`。`freq.db` 只存本機字頻與查字歷史，不參與雲端同步；只有明確設定 `syncFolder` 才會匯出 `freq.json`。
+- **CIN 字表**：`.cin` 只被當作文字/資料解析，不會執行內容；編譯與 fallback 解析上限為 100 MB、500,000 行，超限或格式錯誤會拒絕載入。仍請只匯入可信來源的授權字表。
+- **語料下載**：使用 HTTPS 與 manifest SHA-256 驗證；解壓只接受語料白名單檔案（`*.bin`、`terms_*.bin`、`emoji_char_map.json`、`region_*.txt`），不會覆寫 `commands.json`、`ai-endpoints.json`、snippets 或 Plugins。
+- **自訂指令與 skill**：`commands.json` 的 `shell`／`open`／`hermes` 只在使用者設定並輸入對應 `,,` 指令時執行，不會由下載內容或 `yabomishctl.py` 自動執行；風險鍵（`aiCommand`、`aiBaseURL`、`syncFolder`、`currentContext`、`allowSecureInput`）需要明確 `--allow-risky`。`aiAPIKey` 只由設定程式寫入 Keychain，CLI 與備份不輸出。`yabomish-settings` skill 只能透過 `yabomishctl.py` 管理偏好，不應改寫設定檔或執行網路/shell 指令；不要把不可信的 skill 目錄連結進 agent skills 目錄。
+- **輸入法信任邊界**：Yabomish 作為 active input method 本來就看得到你輸入的文字；請只從簽章/公證的發行包安裝，不要安裝來源不明的輸入法或讓不可信程式控制你的 agent 工具權限。
+
 ## YabomishDev 實驗變體
 
 ```bash

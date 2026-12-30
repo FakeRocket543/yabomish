@@ -102,6 +102,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **硬體 keyCode 對應** — Dvorak、Colemak、AZERTY 等非 QWERTY 鍵盤正常運作
 - **CIN 字表裝置端編譯** — `.cin` 匯入後在裝置上編譯為 `.bin` 二進位格式（mmap zero-copy 載入）
 - **安全輸入偵測** — 密碼欄位自動停用（設定 → 切換 可放行；安全期間一律不寫 log、不學習字頻）
+- **安全下載與設定邊界** — 語料以 HTTPS + SHA-256 驗證，解壓只接受語料白名單檔，不覆寫 `commands.json`/AI/skill 設定；CIN 僅作資料解析並限制 100 MB／50 萬行；自訂指令風險鍵需明確 `--allow-risky`，`aiAPIKey` 只存 Keychain。`debugMode` 會記錄部分輸入文字，僅供除錯且安全輸入期間靜音
 - **模糊匹配** — 鄰鍵容錯，打錯一碼也能找到候選字
 - **中英切換鍵可配置** — Shift（預設）／Caps Lock／兩者皆可／關閉；選 ⇪ 時系統大寫鎖定自動壓回不殘留
 - **英文 Caps Lock 大小寫 HUD** — 英文模式且 Caps Lock 真正控制大寫（切換鍵為 Shift 或全都不用）時，Caps Lock 狀態變化中央顯示 `ABC`／`abc`；Shift 暫時大寫與 Caps Lock 當切換鍵時不顯示（設定 → 模式提示可關閉）

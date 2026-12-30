@@ -55,6 +55,18 @@ final class FreqStore {
         prepare("INSERT INTO bigram(prev,char,n) VALUES(?1,?2,1) ON CONFLICT(prev,char) DO UPDATE SET n=n+1", &stmtUpsertBigram)
         prepare("INSERT OR REPLACE INTO pinned(code,chars) VALUES(?1,?2)", &stmtUpsertPinned)
         prepare("DELETE FROM pinned WHERE code=?1", &stmtDeletePinned)
+        secureDBPermissions()
+    }
+
+    /// SQLite may create WAL/SHM next to the DB after open; keep sensitive learning data 0600.
+    private func secureDBPermissions() {
+        let fm = FileManager.default
+        for suffix in ["", "-wal", "-shm"] {
+            let p = path + suffix
+            if fm.fileExists(atPath: p) {
+                try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: p)
+            }
+        }
     }
 
     /// Load freq/bigram/pinned into memory cache snapshots.

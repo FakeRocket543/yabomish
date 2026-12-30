@@ -11,7 +11,7 @@ enum AppConstants {
             ?? NSHomeDirectory() + "/Documents"
     }
     #else
-    static var sharedDir: String {
+    static let sharedDir: String = {
         // 依 bundle ID 尾碼取目錄：stable=Yabomish、dev 變體（YabomishDev）各自獨立，
         // 實驗不會弄髒正式版字頻/語料。不用 CFBundleName：build script 會把它設成
         // app 名（YabomishIM / YabomishDev），顯示名不該決定資料目錄。
@@ -21,12 +21,33 @@ enum AppConstants {
         // YabomishIMDev→YabomishDev、YabomishIME2E→YabomishE2E（YABOMISH_BID 變體沿用）
         if comp.hasPrefix("YabomishIM") { comp = "Yabomish" + comp.dropFirst("YabomishIM".count) }
         let dirName = comp.hasPrefix("Yabomish") ? comp : "Yabomish"
-        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return NSHomeDirectory() + "/Library/Application Support/\(dirName)"
+        let dir: URL
+        if let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            dir = appSupport.appendingPathComponent(dirName)
+        } else {
+            dir = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/\(dirName)")
         }
-        let dir = appSupport.appendingPathComponent(dirName)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        hardenDirectory(at: dir.path)
         return dir.path
+    }()
+
+    /// 收緊本機 Application Support 權限：目錄 0700、敏感檔 0600。
+    /// internal 供安全回歸測試以臨時目錄驗證。
+    static func hardenDirectory(at path: String) {
+        let fm = FileManager.default
+        try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+        for name in [
+            "freq.db", "freq.db-wal", "freq.db-shm",
+            "commands.json", "ai-endpoints.json",
+            "user_snippets.json", "tables/user_shortcuts.txt",
+            "liu.cin", "liu.bin", "debug.log", "debug.log.old",
+        ] {
+            let p = path + "/" + name
+            if fm.fileExists(atPath: p) {
+                try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: p)
+            }
+        }
     }
     #endif
 

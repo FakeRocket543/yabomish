@@ -1,5 +1,11 @@
 import Foundation
 
+/// CIN import limits shared by compiler, fallback parser and import UI.
+enum CINImportLimits {
+    static let maxFileBytes: UInt64 = 100_000_000
+    static let maxLines = 500_000
+}
+
 /// Compiles a .cin text file into CINM binary format for mmap loading.
 /// Called from App side after user imports a .cin file.
 ///
@@ -23,6 +29,12 @@ enum CINCompiler {
     /// Compile cin at `srcPath` → write bin to `dstPath`. Returns entry count or 0 on failure.
     @discardableResult
     static func compile(src srcPath: String, dst dstPath: String) -> Int {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: srcPath)
+        let fileSize = attrs?[.size] as? UInt64 ?? 0
+        guard fileSize <= CINImportLimits.maxFileBytes else {
+            DebugLog.log("CINCompiler: CIN file too large: \(fileSize) bytes, skipped")
+            return 0
+        }
         guard let data = FileManager.default.contents(atPath: srcPath),
               let content = decodeCINText(data) else { return 0 }
 
@@ -31,8 +43,16 @@ enum CINCompiler {
         var selkeys = "0123456789"
         var cname = ""
         var inChardef = false
+        var lineCount = 0
+        var tooManyLines = false
 
-        content.enumerateLines { line, _ in
+        content.enumerateLines { line, stop in
+            lineCount += 1
+            if lineCount > CINImportLimits.maxLines {
+                tooManyLines = true
+                stop = true
+                return
+            }
             let t = line.trimmingCharacters(in: .whitespaces)
             if t.hasPrefix("%selkey ") {
                 selkeys = String(t.dropFirst(8)).trimmingCharacters(in: .whitespaces); return
@@ -55,6 +75,10 @@ enum CINCompiler {
                 codeMap[code] = entries.count
                 entries.append((code, [char]))
             }
+        }
+        guard !tooManyLines else {
+            DebugLog.log("CINCompiler: CIN file has too many lines (>\(CINImportLimits.maxLines)), skipped")
+            return 0
         }
 
         // Sort by code (ASCII order)

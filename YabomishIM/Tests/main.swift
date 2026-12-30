@@ -2653,5 +2653,11 @@ func testWikiWordNgramLiveBin() {
           "未知值回落 cursor(安全預設)")
 }
 
+// Security regressions
+testSecurityCINScriptInjectionIsInert()
+testSecurityCINCompilerLimits()
+testSecurityCorpusZipAllowlist()
+testSecurityPrivateFilePermissions()
+
 print("\n\(passed) passed, \(failed) failed")
 exit(failed > 0 ? 1 : 0)

@@ -38,6 +38,14 @@
 - 打字機音效（分頁：介面）預設關；開啟後按鍵落下即播放（每按鍵一次，包含組字碼與選字鍵）；同一鍵固定音色（字母與數字依實體鍵碼固定對應，標點有獨立短音；空白、退格、換行各有獨立聲音，不計數、不播行尾鈴）；音效以背景預載低延遲引擎播放，但啟用期間引擎常駐（實測約 2–3% 單核 CPU）且輸出裝置有延遲；音效是附加回饋，高速打字者或追求最低延遲者建議關閉；Cmd／Control／Option 組合鍵、修飾鍵、功能鍵、Esc／Tab／方向鍵、自動重複與安全輸入欄位不播放
 - 錯誤提示音（分頁：介面）預設關；只在需要提醒的失敗（翻譯／OCR、`,,V` 系列剪貼簿無文字或圖片、`,,AI`／一鍵指令／commands.json 自訂指令）播放，一般打字錯誤、未知命令與組字中按鍵不響；同一錯誤 0.9 秒內不重複；安全輸入與系統靜音不出聲
 
+## 安全與隱私
+
+- 密碼／安全欄位（Secure Event Input）預設暫停輸入；安全期間不寫 `debug.log`、不學習字頻。`allowSecureInput` 只在 app 卡住安全輸入時明確開啟
+- `debugMode` 會記錄部分輸入文字與語境到 `debug.log`（安全輸入期間除外）；除錯完請關閉並刪除日誌
+- Application Support 目錄與 `freq.db`／`commands.json`／`liu.cin`／`debug.log` 等敏感檔會收緊為 `0700`／`0600`；`freq.db` 只在本機，除非明確設定 `syncFolder`
+- CIN 字表只當資料解析（不會執行內容），上限 100 MB／500,000 行；語料下載只接受白名單資料檔，不會覆寫設定檔
+- `commands.json` 的 shell/open/hermes 只在你設定並輸入對應 `,,` 指令時執行；風險鍵需 `--allow-risky`，`aiAPIKey` 只存 Keychain
+
 ## 本機 skill 與 AI 助手
 
 - repo 內附 `skills/yabomish-settings/SKILL.md` 與 `tools/yabomishctl.py`（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把該目錄複製／連結到 agent 的 skills 目錄

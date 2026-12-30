@@ -145,7 +145,7 @@ menu bar 圖示顯示的是 macOS 的**輸入方式（Input Source）**，不是
 ~/Library/Application Support/Yabomish/debug.log
 ```
 
-回報問題時，請附上此日誌檔的相關片段。
+> **注意**：除錯模式會記錄部分輸入文字與語境（密碼／安全輸入期間除外），只在除錯時短暫開啟，完成後關閉並刪除日誌；回報問題時請只附上必要片段。
 
 ### Q：如何完全移除 Yabomish？
 

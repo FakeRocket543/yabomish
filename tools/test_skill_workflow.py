@@ -614,6 +614,32 @@ class SkillExamplesTest(IsolatedDomainTestCase):
             )
 
 
+class SkillSafetyTest(unittest.TestCase):
+    """Guard against accidental malicious instructions in the skill file."""
+
+    def test_skill_has_no_network_shell_or_risky_execution_examples(self):
+        text = SKILL_PATH.read_text(encoding="utf-8")
+        # Code fences are checked separately from prose so explanatory Chinese can mention risks.
+        blocks = re.findall(r"```(?:bash|sh)?\n(.*?)```", text, flags=re.DOTALL)
+        for block in blocks:
+            for raw in block.splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                for token in ("curl ", "wget ", "nc ", "ssh ", "scp ", "rsync ",
+                              "eval ", "base64 -d", "rm -rf", "defaults write "):
+                    self.assertNotIn(token, line, f"dangerous token {token!r} in skill example: {line}")
+                if line.startswith("python3 tools/yabomishctl.py "):
+                    self.assertNotIn("--allow-risky", line,
+                                     f"skill must not provide a risky write example: {line}")
+        # The only osascript block must be the exact distributed-notification snippet.
+        osa = [b.strip() for b in blocks if "osascript" in b]
+        self.assertEqual(len(osa), 1, "expected exactly one notification osascript snippet")
+        self.assertIn("com.yabomish.prefsChanged", osa[0])
+        self.assertIn("NSDistributedNotificationCenter", osa[0])
+        self.assertNotIn("do shell script", osa[0].lower())
+
+
 class SkillDiscoverabilityTest(unittest.TestCase):
     """Read-only checks: repo skill frontmatter and discovery/registration facts."""
 

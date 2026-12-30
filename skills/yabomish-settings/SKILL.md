@@ -37,6 +37,7 @@ python3 tools/yabomishctl.py restore before.json --dry-run
 - 預設 suite 是 `stable`；使用者說是 dev／nano 時務必加 `--suite dev`／`--suite nano`。`--domain` 僅供測試／進階覆寫。
 - `--json` 給機器讀；`--dry-run` 先看 diff（`+` 新增、`~` 改值、`-` unset）。
 - 鍵值 `null` 代表刪除以回預設（例：`set modeIndicatorStyle null`）。
+- **安全邊界**：不得自行加 `--allow-risky`；若使用者要求改風險鍵，必須先說明風險並取得明確同意。此 skill 只用 `yabomishctl.py` 管理偏好，不得改寫 `commands.json`、`ai-endpoints.json`、Plugins、skill 檔或執行任何網路下載／shell 腳本。`debugMode=true` 會把輸入文字寫入 `debug.log`（安全輸入期間除外），除錯完畢應關閉並清除日誌。
 
 ### 三件事沒搞對，改了一定沒效
 

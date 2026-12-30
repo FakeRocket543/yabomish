@@ -69,12 +69,24 @@ enum CINImportCoordinator {
     }
 
     private static func importSelectedCIN(from src: URL, attachedTo window: NSWindow?) {
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: src.path),
+           let fileSize = attrs[.size] as? UInt64,
+           fileSize > CINImportLimits.maxFileBytes {
+            showImportAlert(
+                messageText: "字表檔案過大",
+                informativeText: "字表上限為 \(CINImportLimits.maxFileBytes / 1_000_000) MB；目前檔案 \(fileSize) bytes，未匯入。",
+                style: .critical,
+                attachedTo: window
+            )
+            return
+        }
         let dir = AppConstants.sharedDir
         let dst = dir + "/liu.cin"
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(atPath: dst)
         do {
             try FileManager.default.copyItem(at: src, to: URL(fileURLWithPath: dst))
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dst)
             try? FileManager.default.removeItem(atPath: dst + ".cache")
             cinTable.reload()
             // Pre-build lazy caches now to avoid lag on first keystroke
