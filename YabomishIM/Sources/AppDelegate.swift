@@ -29,6 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 不在此觸碰 WikiCorpus.shared——其 init 會同步載入全部語料，避免拉慢啟動
         DebugLog.log("YabomishIM: build=\(ver)")
         YabomishPrefs.migrateLegacyPrefs()
+        SoundEffectPlayer.shared.refreshEnabledState()
         ModeIndicatorController.shared.start()
         YabomishInputController.startBackgroundTasks()
         // ,,B/,,F 的 app 切換歷史：越早開始記錄越完整
@@ -40,6 +41,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("com.yabomish.prefsChanged"), object: nil, queue: .main
         ) { _ in
+            // 音效開關可能在偏好設定開啟；等 snapshot 更新後在背景預載，不阻塞通知處理
+            DispatchQueue.main.async {
+                YabomishPrefs.refreshSnapshot()
+                SoundEffectPlayer.shared.refreshEnabledState()
+            }
             // 去抖 0.5s：連續 prefsChanged（如拖曳字級）只重載一次網域詞庫
             Self.reloadDomainsWork?.cancel()
             let work = DispatchWorkItem {

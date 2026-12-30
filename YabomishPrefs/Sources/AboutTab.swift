@@ -69,7 +69,7 @@ struct AboutTab: View {
                 ("App 圖示・炸蝦", "Twemoji（鏡像・加深底改作）", "CC-BY 4.0"),
             ])
             creditSection("音效", items: [
-                ("打字機（BigSoundBank／Freesound 801118）", "Joseph SARDIN／nvmbky", "CC0 1.0"),
+                ("打字機（BigSoundBank／Freesound／Chosic）", "Joseph SARDIN／nvmbky／Chosic", "CC0 1.0"),
                 ("音效前處理（SoundType）", "M3RCU3Y", "MIT"),
                 ("錯誤提示（OpenGameArt）", "EZduzziteh", "CC0 1.0"),
             ])

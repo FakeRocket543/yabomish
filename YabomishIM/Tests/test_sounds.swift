@@ -4,7 +4,10 @@ import Foundation
 
 func testSoundEffectPolicy() {
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 0) == .key, "A key -> typewriter key")
-    check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 43) == .key, "Comma -> typewriter key")
+    check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 18) == .key, "Digit 1 -> typewriter key")
+    check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 43) == .punctuation, "Comma -> typewriter punctuation")
+    check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 24) == .punctuation, "Equals -> typewriter punctuation")
+    check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 65) == .punctuation, "Keypad period -> typewriter punctuation")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 49) == .space, "Space -> typewriter space")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 51) == .backspace, "Delete -> typewriter backspace")
     check(SoundTriggerPolicy.typewriterEvent(forKeyCode: 36) == .enter, "Return -> typewriter enter")
@@ -19,6 +22,7 @@ func testSoundEffectPolicy() {
     checkEqual(Set(SoundEffectEvent.allCases.flatMap(\.assetNames)).count,
                SoundEffectEvent.allCases.flatMap(\.assetNames).count,
                "sound asset names are unique")
+    checkEqual(SoundEffectEvent.punctuation.primaryAssetName, "punctuation", "punctuation asset name")
     checkEqual(SoundEffectEvent.space.primaryAssetName, "space", "space asset name")
     checkEqual(SoundEffectEvent.enter.primaryAssetName, "return", "enter asset is return.m4a")
     checkEqual(SoundEffectEvent.error.primaryAssetName, "error", "error asset name")
@@ -73,7 +77,7 @@ func testSoundAssets() {
     // cwd = YabomishIM/(run_tests.sh)
     let directory = URL(fileURLWithPath: "Resources/Sounds")
     let names = SoundEffectEvent.allCases.flatMap(\.assetNames)
-    checkEqual(names.count, 12, "12 AAC sound assets are declared")
+    checkEqual(names.count, 13, "13 AAC sound assets are declared")
     var allPresent = true
     var allAAC = true
     for name in names {
@@ -88,7 +92,7 @@ func testSoundAssets() {
     check(allAAC, "all sound assets use AAC m4a extension")
 
     let player = SoundEffectPlayer(resourceDirectory: directory, secureInputEnabled: { false })
-    check(player.preload(), "all sound AAC assets decode with AVAudioPlayer")
+    check(player.preload(), "all sound AAC assets decode for the audio engine")
     let missing = SoundEffectPlayer(resourceDirectory: URL(fileURLWithPath: "/tmp/no-such-yabomish-sounds"),
                                     secureInputEnabled: { false })
     check(!missing.preload(), "missing sound directory fails preload without crashing")

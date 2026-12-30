@@ -156,8 +156,9 @@ class YabomishInputController: IMKInputController {
                 return false
             }
         }
+        let handled = handleWithNewEngine(event, client: client)
         if !secure { playTypewriterSound(for: event) }
-        return handleWithNewEngine(event, client: client)
+        return handled
     }
 
     /// 打字機音效跟隨實體 keyDown：字母／標點、空白、退格、換行各走自己的聲音；
@@ -313,6 +314,7 @@ class YabomishInputController: IMKInputController {
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
         _ = Self.inputSourceObserver
+        SoundEffectPlayer.shared.refreshEnabledState()
         let targetLayout = "com.apple.keylayout.ABC"
         activationModeWindow = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in

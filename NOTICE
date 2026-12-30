@@ -22,12 +22,13 @@ Taiwan terminology table (YabomishIM/Resources/tw_terms.json)
   Source: https://github.com/BYVoid/OpenCC
 
 Sound effects (YabomishIM/Resources/Sounds/*.m4a)
-  Typewriter keys/space: recordings by Joseph SARDIN, BigSoundBank
-  (CC0 1.0); backspace/return: Freesound 801118 by nvmbky (CC0 1.0);
-  one-shot WAV preparation by SoundType (MIT, Copyright (c) 2026 Brandon
-  Deonarine) — MIT text in docs/licenses/SoundType-MIT.txt; error: OpenGameArt
-  "Error" by EZduzziteh (CC0 1.0). Trimmed, peak-normalized and converted to
-  AAC-LC. Full provenance and hashes: docs/licenses/sounds.md and
+  Typewriter keys/space/punctuation: recordings by Joseph SARDIN, BigSoundBank
+  (CC0 1.0); backspace: Freesound 801118 by nvmbky (CC0 1.0); return:
+  "Typewriter Desk" by Sound Effects / Chosic (CC0 1.0); one-shot WAV
+  preparation by SoundType (MIT, Copyright (c) 2026 Brandon Deonarine) — MIT
+  text in docs/licenses/SoundType-MIT.txt; error: OpenGameArt "Error" by
+  EZduzziteh (CC0 1.0). Trimmed, peak-normalized and converted to AAC-LC.
+  Full provenance and hashes: docs/licenses/sounds.md and
   YabomishIM/Resources/Sounds/ATTRIBUTION.md.
 
 AI provider catalog

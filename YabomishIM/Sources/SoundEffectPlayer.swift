@@ -3,15 +3,48 @@ import Carbon
 import Foundation
 
 /// 輸入法端音效播放器。素材為 `Contents/Resources/Sounds/*.m4a`（AAC）。
-/// 所有播放都在主執行緒（controller keyDown、HUD/coordinator 完成回呼）。
+/// 以預載的 `AVAudioEngine` 播放：解碼與引擎啟動移到背景準備階段，
+/// 按鍵路徑只做 `scheduleBuffer`（sub-millisecond），避免 `AVAudioPlayer.play()`
+/// 每次按鍵在主執行緒阻塞約 20–25 ms；所有 playback 呼叫仍在主執行緒。
 final class SoundEffectPlayer {
     static let shared = SoundEffectPlayer()
+
+    private static let sampleRate = 44_100.0
+    private static let voiceCount = 8
+
+    private final class Voice {
+        let node: AVAudioPlayerNode
+        let varispeed: AVAudioUnitVarispeed
+
+        init(node: AVAudioPlayerNode, varispeed: AVAudioUnitVarispeed) {
+            self.node = node
+            self.varispeed = varispeed
+        }
+    }
+
+    private final class AudioGraph {
+        let engine: AVAudioEngine
+        let voices: [Voice]
+        let buffers: [String: AVAudioPCMBuffer]
+        var nextVoice = 0
+
+        init(engine: AVAudioEngine, voices: [Voice], buffers: [String: AVAudioPCMBuffer]) {
+            self.engine = engine
+            self.voices = voices
+            self.buffers = buffers
+        }
+    }
+
+    private struct BuildResult {
+        let graph: AudioGraph?
+        let assetsOK: Bool
+    }
 
     private let resourceDirectory: URL?
     private let secureInputEnabled: () -> Bool
     private let now: () -> TimeInterval
-    private var players: [String: AVAudioPlayer] = [:]
-    private var unavailable: Set<String> = []
+    private var graph: AudioGraph?
+    private var preparing = false
     private var errorDebounce = ErrorSoundDebounce()
 
     init(resourceDirectory: URL? = nil,
@@ -21,6 +54,114 @@ final class SoundEffectPlayer {
             ?? Bundle.main.resourceURL?.appendingPathComponent("Sounds")
         self.secureInputEnabled = secureInputEnabled
         self.now = now
+    }
+
+    // MARK: - Preparation
+
+    /// 依偏好開關控制引擎：啟用時背景預載、停用時關閉引擎釋放 CPU／電源。
+    func refreshEnabledState() {
+        if YabomishPrefs.typewriterSoundEnabled || YabomishPrefs.errorSoundEnabled {
+            prepareIfEnabled()
+        } else {
+            shutdown()
+        }
+    }
+
+    /// 偏好啟用時在背景預載全部 AAC 素材並啟動音訊引擎。
+    /// 這一步可能耗數十毫秒，刻意不放在 keyDown 熱路徑；尚未完成時按鍵不播放。
+    func prepareIfEnabled() {
+        guard graph == nil, !preparing else { return }
+        guard YabomishPrefs.typewriterSoundEnabled || YabomishPrefs.errorSoundEnabled else { return }
+        preparing = true
+        let directory = resourceDirectory
+        let voices = Self.voiceCount
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Self.build(resourceDirectory: directory, voiceCount: voices)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.preparing = false
+                guard let built = result.graph else { return }
+                let enabled = YabomishPrefs.typewriterSoundEnabled || YabomishPrefs.errorSoundEnabled
+                if enabled {
+                    self.graph = built
+                } else {
+                    built.engine.stop()
+                }
+            }
+        }
+    }
+
+    func shutdown() {
+        graph?.engine.stop()
+        graph = nil
+    }
+
+    /// 同步預載；回傳 false 代表 bundle 漏檔或 AAC 解碼失敗（引擎無法啟動時靜默不回傳聲音）。
+    /// 正常播放仍走 `prepareIfEnabled()` 的背景路徑，不阻塞輸入。
+    @discardableResult
+    func preload() -> Bool {
+        if graph != nil { return true }
+        let result = Self.build(resourceDirectory: resourceDirectory, voiceCount: Self.voiceCount)
+        if let built = result.graph {
+            graph = built
+        }
+        return result.assetsOK
+    }
+
+    private static func loadBuffers(resourceDirectory: URL?) -> [String: AVAudioPCMBuffer]? {
+        guard let directory = resourceDirectory,
+              let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else { return nil }
+        var buffers: [String: AVAudioPCMBuffer] = [:]
+        for event in SoundEffectEvent.allCases {
+            for name in event.assetNames {
+                let url = directory.appendingPathComponent("\(name).m4a")
+                guard let file = try? AVAudioFile(forReading: url) else { return nil }
+                let frameCount = AVAudioFrameCount(file.length)
+                guard frameCount > 0,
+                      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
+                do {
+                    try file.read(into: buffer)
+                } catch {
+                    return nil
+                }
+                buffers[name] = buffer
+            }
+        }
+        return buffers
+    }
+
+    private static func build(resourceDirectory: URL?, voiceCount: Int) -> BuildResult {
+        guard let buffers = loadBuffers(resourceDirectory: resourceDirectory) else {
+            return BuildResult(graph: nil, assetsOK: false)
+        }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              voiceCount > 0 else {
+            return BuildResult(graph: nil, assetsOK: true)
+        }
+
+        let engine = AVAudioEngine()
+        let mixer = engine.mainMixerNode
+        var voices: [Voice] = []
+        voices.reserveCapacity(voiceCount)
+        for _ in 0..<voiceCount {
+            let player = AVAudioPlayerNode()
+            let varispeed = AVAudioUnitVarispeed()
+            engine.attach(player)
+            engine.attach(varispeed)
+            engine.connect(player, to: varispeed, format: format)
+            engine.connect(varispeed, to: mixer, format: format)
+            voices.append(Voice(node: player, varispeed: varispeed))
+        }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            return BuildResult(graph: nil, assetsOK: true)
+        }
+        // 先讓所有 voice 進入 playing 狀態，第一次按鍵不必再等 node.play() 的啟動成本。
+        for voice in voices { voice.node.play() }
+        return BuildResult(graph: AudioGraph(engine: engine, voices: voices, buffers: buffers),
+                           assetsOK: true)
     }
 
     // MARK: - Typewriter
@@ -40,7 +181,7 @@ final class SoundEffectPlayer {
         case .key:
             let profile = SoundTriggerPolicy.typewriterKeyProfile(forKeyCode: keyCode)
             play(asset: profile.assetName, volume: volume, rate: profile.rate)
-        case .space, .backspace, .enter:
+        case .punctuation, .space, .backspace, .enter:
             play(asset: event.primaryAssetName, volume: volume, rate: 1.0)
         case .error:
             return
@@ -58,45 +199,21 @@ final class SoundEffectPlayer {
         play(asset: SoundEffectEvent.error.primaryAssetName, volume: volume, rate: 1.0)
     }
 
-    // MARK: - Assets
-
-    /// 解碼全部素材；回傳 false 代表 bundle 漏檔或 AAC 解碼失敗。正常播放仍走逐檔 lazy load。
-    @discardableResult
-    func preload() -> Bool {
-        var ok = true
-        for event in SoundEffectEvent.allCases {
-            for name in event.assetNames {
-                if player(named: name) == nil { ok = false }
-            }
-        }
-        return ok
-    }
-
-    private func player(named name: String) -> AVAudioPlayer? {
-        if let cached = players[name] { return cached }
-        if unavailable.contains(name) { return nil }
-        guard let directory = resourceDirectory else {
-            unavailable.insert(name)
-            return nil
-        }
-        let url = directory.appendingPathComponent("\(name).m4a")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let player = try? AVAudioPlayer(contentsOf: url) else {
-            unavailable.insert(name)
-            return nil
-        }
-        // AVAudioPlayer 要求在 prepareToPlay 前啟用 rate，否則 rate 設定會被忽略。
-        player.enableRate = name.hasPrefix("key-")
-        player.prepareToPlay()
-        players[name] = player
-        return player
-    }
+    // MARK: - Playback
 
     private func play(asset name: String, volume: Double, rate: Double) {
-        guard let player = player(named: name) else { return }
-        player.volume = Float(SoundEffectPolicy.normalizedVolume(volume))
-        player.rate = name.hasPrefix("key-") ? Float(rate) : 1.0
-        player.currentTime = 0
-        player.play()
+        guard let graph, let buffer = graph.buffers[name] else { return }
+        if !graph.engine.isRunning {
+            self.graph = nil
+            prepareIfEnabled()
+            return
+        }
+        let index = graph.nextVoice
+        graph.nextVoice = (index + 1) % graph.voices.count
+        let voice = graph.voices[index]
+        voice.varispeed.rate = Float(rate)
+        voice.node.volume = Float(SoundEffectPolicy.normalizedVolume(volume))
+        voice.node.scheduleBuffer(buffer, at: nil, options: [.interrupts], completionHandler: nil)
+        if !voice.node.isPlaying { voice.node.play() }
     }
 }

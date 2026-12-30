@@ -13,7 +13,7 @@ final class SoundPreviewPlayer {
         resourceDirectory = Bundle.main.resourceURL?.appendingPathComponent("Sounds")
     }
 
-    /// 依序示範：兩個一般文字敲擊、空白、退格、換行。
+    /// 依序示範：兩個一般文字敲擊、標點、空白、退格、換行。
     func previewTypewriter(volume: Double) {
         stopAll()
         let gain = SoundEffectPolicy.normalizedVolume(volume)
@@ -21,10 +21,11 @@ final class SoundPreviewPlayer {
         let current = generation
         let sequence: [(event: SoundEffectEvent, delay: TimeInterval)] = [
             (.key, 0.00),
-            (.key, 0.14),
-            (.space, 0.28),
-            (.backspace, 0.44),
-            (.enter, 0.62),
+            (.key, 0.12),
+            (.punctuation, 0.24),
+            (.space, 0.38),
+            (.backspace, 0.54),
+            (.enter, 0.72),
         ]
         for (index, item) in sequence.enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + item.delay) { [weak self] in

@@ -1,9 +1,10 @@
 import Foundation
 
 /// 可選回饋音效的事件。AAC 素材位於 `Resources/Sounds/<assetName>.m4a`。
-/// 打字機按鍵種分（一般文字鍵、空白、退格、換行）；一般文字鍵再依 keyCode 固定對應 profile。
+/// 打字機按鍵種分（字母／數字、標點、空白、退格、換行）；字母／數字再依 keyCode 固定對應 profile。
 enum SoundEffectEvent: String, CaseIterable, Equatable {
     case key
+    case punctuation
     case space
     case backspace
     case enter
@@ -17,6 +18,8 @@ enum SoundEffectEvent: String, CaseIterable, Equatable {
         switch self {
         case .key:
             return Self.keyAssetNames
+        case .punctuation:
+            return ["punctuation"]
         case .space:
             return ["space"]
         case .backspace:
@@ -32,7 +35,8 @@ enum SoundEffectEvent: String, CaseIterable, Equatable {
 
     var label: String {
         switch self {
-        case .key: return "字母與標點敲擊"
+        case .key: return "字母與數字敲擊"
+        case .punctuation: return "標點符號"
         case .space: return "空白鍵"
         case .backspace: return "退格"
         case .enter: return "換行"
@@ -41,7 +45,7 @@ enum SoundEffectEvent: String, CaseIterable, Equatable {
     }
 }
 
-/// 同一 keyCode 永遠使用同一素材與同一固定播放速度；不輪播、不隨機。
+/// 字母／數字：同一 keyCode 永遠使用同一素材與同一固定播放速度；不輪播、不隨機。
 struct TypewriterKeyProfile: Equatable {
     let assetName: String
     let rate: Double
@@ -65,17 +69,25 @@ struct SoundTriggerPolicy {
         93, 94, 95,
     ]
 
+    /// 標點與符號鍵（含數字列 - =、[ ] \ ; ' , . / ` 與數字鍵盤符號）。
+    private static let punctuationKeyCodes: Set<UInt16> = [
+        10, 24, 27, 30, 33, 39, 41, 42, 43, 44, 47, 50,
+        65, 67, 69, 75, 78, 81,
+        93, 94, 95,
+    ]
+
     static func typewriterEvent(forKeyCode keyCode: UInt16) -> SoundEffectEvent? {
         switch keyCode {
         case 49: return .space          // Space
         case 51, 117: return .backspace // Delete / Forward Delete
         case 36, 52, 76: return .enter  // Return / PowerBook & Modern Keypad Enter
         default:
+            if punctuationKeyCodes.contains(keyCode) { return .punctuation }
             return textKeyCodes.contains(keyCode) ? .key : nil
         }
     }
 
-    /// 一般文字鍵的固定聲音：以實體 keyCode 決定 take 與固定的 ±3% 播放速度。
+    /// 字母／數字的固定聲音：以實體 keyCode 決定 take 與固定的 ±3% 播放速度。
     /// 8 個 take 與 13 段速度的最小公倍數是 104；標準鍵盤 keyCode 0–103 內，
     /// 每個鍵都有唯一且固定的 (take, rate) 組合，同一個鍵每次都一模一樣。
     static func typewriterKeyProfile(forKeyCode keyCode: UInt16) -> TypewriterKeyProfile {
