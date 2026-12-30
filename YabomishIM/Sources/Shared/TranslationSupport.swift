@@ -229,6 +229,21 @@ enum TranslationSupport {
         return text.contains { $0.isLetter }
     }
 
+    enum ClipboardTranslationInput: Equatable, Sendable {
+        case text(String)
+        case image
+        case empty
+    }
+
+    /// Choose the `,,TR` input source. Non-whitespace clipboard text has
+    /// priority over an image; an image-only clipboard falls back to OCR.
+    static func clipboardTranslationInput(text: String?, hasImage: Bool) -> ClipboardTranslationInput {
+        if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .text(text)
+        }
+        return hasImage ? .image : .empty
+    }
+
     static func lengthError(for text: String, limit: Int = maxTextLength) -> TranslationError? {
         guard text.count <= limit else { return .tooLong(actual: text.count, limit: limit) }
         return nil

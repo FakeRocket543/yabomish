@@ -1630,6 +1630,14 @@ func testTranslationSupport() {
     checkEqual(TranslationSupport.normalizedTarget("bogus"), "zh-Hant", "invalid target falls back")
     check(TranslationSupport.validateTranslatableText("你好 world"), "letters are translatable")
     check(!TranslationSupport.validateTranslatableText("123。!"), "digits/punctuation are rejected")
+    checkEqual(TranslationSupport.clipboardTranslationInput(text: "你好", hasImage: true),
+               .text("你好"), "clipboard text has priority over an image")
+    checkEqual(TranslationSupport.clipboardTranslationInput(text: " \n\t", hasImage: true),
+               .image, "whitespace-only text still uses image OCR fallback")
+    checkEqual(TranslationSupport.clipboardTranslationInput(text: nil, hasImage: true),
+               .image, "image-only clipboard selects OCR fallback")
+    checkEqual(TranslationSupport.clipboardTranslationInput(text: nil, hasImage: false),
+               .empty, "empty clipboard without image stays empty")
     check(TranslationSupport.lengthError(for: String(repeating: "字", count: 1500)) == nil,
           "exact max length accepted")
     checkEqual(TranslationSupport.lengthError(for: String(repeating: "字", count: 1501)),
@@ -1945,6 +1953,7 @@ func testClipboardOCRImageFallback() {
     pb.setData(png, forType: pngType)
     check(ClipboardProcessor.hasImage(), "image-only pasteboard is detected")
     check(ClipboardProcessor.clipboardImage() != nil, "image-only pasteboard decodes")
+    check(ClipboardProcessor.plainText() == nil, "image-only pasteboard has no plain text for ,,TR")
 
     let engine = InputEngine()
     let mock = MockEngineDelegate()

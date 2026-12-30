@@ -40,7 +40,8 @@ private final class TranslationCompletionBox: @unchecked Sendable {
     let changeCount: Int
     let sessionGeneration: Int
     let requestToken: Int
-    let sourceLength: Int
+    /// Filled once the source text is known (clipboard text or OCR result).
+    var sourceLength: Int
     let startedAt: Date
     /// Set on the main thread when the detached task completes; guards against
     /// a late progress update overwriting the final status toast.
@@ -68,6 +69,11 @@ private final class TranslationCompletionBox: @unchecked Sendable {
 /// `,,TR`: on-device Translation.framework flow, extracted from the IMK controller.
 final class ClipboardTranslationCoordinator: @unchecked Sendable {
     private static var sessionGeneration = 0
+    private let secureInputEnabled: () -> Bool
+
+    init(secureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() }) {
+        self.secureInputEnabled = secureInputEnabled
+    }
 
     /// Bumped when the IM session changes (activate/deactivate). Results may
     /// paste only while the session generation and initiating client still match.
@@ -78,7 +84,7 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
     func request(target: String, host: ClipboardActionHost) {
         let requestToken = ClipboardActionRequestGate.next()
         host.clipboardActionDismissStatusToast()
-        guard !IsSecureEventInputEnabled() else {
+        guard !secureInputEnabled() else {
             showStatus("安全輸入期間不翻譯", host: host)
             return
         }
@@ -90,18 +96,58 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
             showStatus("未知翻譯目標：\(target)", host: host)
             return
         }
-        guard let text = ClipboardProcessor.plainText(),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let hasImage: Bool
+        #if os(macOS)
+        hasImage = ClipboardProcessor.hasImage()
+        #else
+        hasImage = false
+        #endif
+        switch TranslationSupport.clipboardTranslationInput(
+            text: ClipboardProcessor.plainText(), hasImage: hasImage
+        ) {
+        case .text(let text):
+            guard let source = prepareSource(for: text, target: normalizedTarget, host: host) else { return }
+            let box = makeCompletionBox(host: host, requestToken: requestToken,
+                                        sourceLength: text.count)
+            startTranslation(text: text, source: source, target: normalizedTarget, box: box)
+        case .image:
+            #if os(macOS)
+            startImageTranslation(target: normalizedTarget, requestToken: requestToken,
+                                  host: host)
+            #endif
+        case .empty:
             showStatus(TranslationError.emptyClipboard.toastMessage, host: host)
-            return
         }
+    }
+
+    private func makeCompletionBox(host: ClipboardActionHost,
+                                   requestToken: Int,
+                                   sourceLength: Int) -> TranslationCompletionBox {
+        TranslationCompletionBox(
+            host: host,
+            client: host.clipboardActionClient,
+            selectedRange: host.clipboardActionSelectedRange,
+            changeCount: NSPasteboard.general.changeCount,
+            sessionGeneration: Self.sessionGeneration,
+            requestToken: requestToken,
+            sourceLength: sourceLength,
+            startedAt: Date()
+        )
+    }
+
+    /// Validate text that is about to be translated, showing the same status
+    /// errors for clipboard text and OCR-derived text. Returns the detected
+    /// source language, or nil after showing a user-facing error.
+    private func prepareSource(for text: String,
+                               target: String,
+                               host: ClipboardActionHost) -> String? {
         guard TranslationSupport.validateTranslatableText(text) else {
             showStatus(TranslationError.noTranslatableText.toastMessage, host: host)
-            return
+            return nil
         }
         if let lengthError = TranslationSupport.lengthError(for: text) {
             showStatus(lengthError.toastMessage, host: host)
-            return
+            return nil
         }
         let source: String
         switch TranslationSupport.detectSource(text) {
@@ -109,14 +155,13 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
             source = detection.source
         case .failure(let error):
             showStatus(error.toastMessage, host: host)
-            return
+            return nil
         }
-        if TranslationSupport.sameLanguage(source, normalizedTarget) {
-            showStatus(TranslationError.sameLanguage(normalizedTarget).toastMessage, host: host)
-            return
+        if TranslationSupport.sameLanguage(source, target) {
+            showStatus(TranslationError.sameLanguage(target).toastMessage, host: host)
+            return nil
         }
-        startTranslation(text: text, source: source, target: normalizedTarget,
-                         requestToken: requestToken, host: host)
+        return source
     }
 
     private func showStatus(_ text: String, host: ClipboardActionHost) {
@@ -124,19 +169,11 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
     }
 
     private func startTranslation(text: String, source: String, target: String,
-                                  requestToken: Int, host: ClipboardActionHost) {
+                                  box: TranslationCompletionBox) {
+        guard let host = box.host else { return }
         let sourceLabel = TranslationSupport.displayName(for: source)
         let targetLabel = TranslationSupport.displayName(for: target)
-        let box = TranslationCompletionBox(
-            host: host,
-            client: host.clipboardActionClient,
-            selectedRange: host.clipboardActionSelectedRange,
-            changeCount: NSPasteboard.general.changeCount,
-            sessionGeneration: Self.sessionGeneration,
-            requestToken: requestToken,
-            sourceLength: text.count,
-            startedAt: Date()
-        )
+        box.sourceLength = text.count
         host.clipboardActionShowProgressToast(
             "翻譯中… \(sourceLabel) → \(targetLabel)（\(text.count) 字）")
 
@@ -162,7 +199,7 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
                     // Host released while translating: only write the clipboard
                     // if nobody superseded the request and the user has not
                     // copied something newer.
-                    if !superseded, !IsSecureEventInputEnabled(),
+                    if !superseded, !secureInputEnabled(),
                        case .success(let translated) = result,
                        NSPasteboard.general.changeCount == box.changeCount {
                         Self.putTranslationOnClipboard(translated)
@@ -183,7 +220,7 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
         guard ClipboardActionRequestGate.current == box.requestToken else { return }
         // Secure input can begin while translation is in flight; never insert
         // or overwrite anything in that state.
-        guard !IsSecureEventInputEnabled() else {
+        guard !secureInputEnabled() else {
             showStatus("安全輸入期間不貼上翻譯結果", host: host)
             return
         }
@@ -242,7 +279,62 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
+
+    #if os(macOS)
+    /// `,,TR` on an image-only clipboard: run Vision OCR first, then feed the
+    /// recognized text through the normal translation validation/progress and
+    /// delivery flow. A text clipboard keeps priority when both are present.
+    private func startImageTranslation(target: String, requestToken: Int, host: ClipboardActionHost) {
+        let box = makeCompletionBox(host: host, requestToken: requestToken, sourceLength: 0)
+        guard let image = ClipboardProcessor.clipboardImage() else {
+            showStatus("剪貼簿沒有可辨識的圖片", host: host)
+            return
+        }
+        host.clipboardActionShowProgressToast("圖片文字辨識中…（完成後翻譯）")
+
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let outcome: TranslationImageOCRResult
+            switch ClipboardOCR.recognizeText(in: image) {
+            case .success(let text): outcome = .success(text)
+            case .failure(let error): outcome = .failure(error.localizedDescription)
+            }
+            DispatchQueue.main.async { [self] in
+                guard ClipboardActionRequestGate.current == box.requestToken else { return }
+                guard let host = box.host else { return }
+                guard !secureInputEnabled() else {
+                    showStatus("安全輸入期間不翻譯", host: host)
+                    return
+                }
+                switch outcome {
+                case .failure(let message):
+                    showStatus("OCR 失敗：\(message)", host: host)
+                case .success(let raw):
+                    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty else {
+                        showStatus("圖片中沒有辨識到文字", host: host)
+                        return
+                    }
+                    guard NSPasteboard.general.changeCount == box.changeCount else {
+                        showStatus("剪貼簿已變更，未翻譯圖片文字", host: host)
+                        return
+                    }
+                    guard let source = prepareSource(for: trimmed, target: target, host: host) else {
+                        return
+                    }
+                    startTranslation(text: trimmed, source: source, target: target, box: box)
+                }
+            }
+        }
+    }
+    #endif
 }
+
+#if os(macOS)
+private enum TranslationImageOCRResult: Sendable {
+    case success(String)
+    case failure(String)
+}
+#endif
 
 // MARK: - Vision OCR
 
