@@ -175,7 +175,7 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 - 內建摘要：`,,SUM` 直接把剪貼簿文字送 AI 摘要成三行重點（預設繁體中文）；`sumtw`／`sumus`／`sumjp` 分別是繁中／English／日本語摘要範本，未匯入時仍以內建 prompt 提供，匯入後可在 AI → 一鍵指令自訂。
 - 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 13 組內建範本：fany 英翻中、zhen 中翻英、jpzh 日翻中、defn 找詞釋義、wenb 文言→白話、gwen 公文書體、sum 摘要（預設）、sumtw 摘要（繁體中文）、sumus 摘要（English）、sumjp 摘要（日本語）、insg IG 貼文、thrd Threads 短文、code 看程式碼。
 - **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型），存進 `ai-endpoints.json`；API key 存鑰匙圈（見下一點）；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。操作：「從服務商目錄新增…」直接長出一列端點；每列「套用為連線」原子搬移 URL/model/key（無 key 的端點會清掉預設連線的 key，避免 stale 雲端 key 外洩）；「存為端點…」把當前預設連線複製成命名端點。
-- **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不寫入檔案；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」——那個對話是系統的信任證明。
+- **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不寫入檔案；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」——那個對話是系統的信任證明。`keyAccount: "endpoint/<名稱>"` 只會在目標 Base URL 與該端點相符時使用，`default` 只會用於全域 Base URL，避免被改寫的 preset 把已存 API key 外送到其他伺服器。
 - **風險提醒**：`,,AI`／一鍵指令送出的 prompt 與 `{clip}` 剪貼簿內容會經過 AI 服務商伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字建議綁 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。文字場景建議平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
 - **進階參數（extra）**：API 連線的「進階參數」欄與 preset/endpoint 的 `"extra"` dict 會原樣灌進 chat.completions body——各家 effort/reasoning/thinking 欄位自行對應（OpenAI `"reasoning_effort"`、Anthropic `"thinking"`）；`model`／`messages` 保留鍵不給覆寫。
 - **設定包**：AI 分頁底部可「匯出／匯入設定包」：commands.json＋ai-endpoints.json＋AI 連線存一個 JSON 備份；API key 在鑰匙圈不隨檔走，匯入後到各端點補 key 即可。匯入時若有不合規的觸發碼或與快捷碼同碼，整包不寫入，並列出最多 5 個問題鍵。

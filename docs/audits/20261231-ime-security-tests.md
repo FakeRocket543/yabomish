@@ -17,6 +17,7 @@
 ## 本輪修復
 
 - **語料 zip 白名單**（`DataDownloader.swift`）：只接受 `Bigram/Trigram/Word/…` 語料檔、`terms_*.bin`、`emoji_char_map.json`、`region_*.txt`；拒絕 `commands.json`、`ai-endpoints.json`、snippets、Plugins 與任何含路徑／`..`／反斜線項目。解壓 staging 搬移前再驗一次，避免下載內容覆寫設定或注入 `shell` 指令。
+- **AI Keychain 帳號綁定**（`CommaCommandRunner.authorizedKeyAccount`／`LLMCommandCoordinator.runAIHTTP`）：`endpoint/<名稱>` 只在目標 Base URL 與該端點一致時才讀 Keychain，`default` 只在全域 Base URL 時使用；拒絕任意帳號名稱，避免被篡改的 `commands.json` preset 把已存 API key 外送到攻擊者 URL。
 - **CIN 資源上限**（`CINCompiler.swift`、`CINTable.swift`、`CINImportCoordinator.swift`）：統一 100 MB／500,000 行上限；匯入前先檢查檔案大小，編譯器與 fallback parser 都不讀超限檔案。
 - **本機權限**（`Constants.swift`、`FreqStore.swift`）：Application Support 目錄收緊為 `0700`；`freq.db`／WAL／SHM、`commands.json`、`ai-endpoints.json`、`user_snippets.json`、`liu.cin`、`liu.bin`、`debug.log` 等敏感檔收緊為 `0600`。
 - **Skill 邊界**：`skills/yabomish-settings/SKILL.md` 新增安全規則（不得自行 `--allow-risky`、不得修改 commands/AI/Plugins/skill、不得執行網路或 shell 腳本）；已註冊的 profile skill 改為固定版本 copy，不再 symlink 到工作 repo；`tools/test_skill_workflow.py` 新增危險指令掃描測試。
@@ -43,7 +44,8 @@
 | 惡意 CIN 內容 | `.cin` 塞 `$(touch marker)`、反引號、`; touch`、`<script>`，經 `CINTable.load(cinPath:)` 載入 | 通過：marker 檔 0 個、無 crash、payload 只當字面資料 |
 | 畸形 CIN / bin | 亂數 bytes、NUL、截斷、假 entryCount、假 offset、錯誤版本（獨立 `CINTable` probe） | 通過：5 種輸入皆安全拒絕為空表、無 crash |
 | CIN 超大檔 | unit test 用 sparse >100 MB 檔與超行數檔呼叫 `CINCompiler.compile` | 通過：回傳 0、不產生 bin |
-| 語料 zip 覆寫 | 建構含 `commands.json` + `bigram.bin` 的 zip；另建合法白色名單 zip | 通過：惡意 zip 被拒且不寫 `commands.json`；合法 zip 正常解壓 |
+ | 語料 zip 覆寫 | 建構含 `commands.json` + `bigram.bin` 的 zip；另建合法白色名單 zip | 通過：惡意 zip 被拒且不寫 `commands.json`；合法 zip 正常解壓 |
+| AI Keychain 目標綁定 | 單元測試：endpoint 相符／不符、default 相符／不符、任意帳號 | 通過：只有相符的 Base URL 才會回傳可讀取的 keyAccount；不符與任意帳號皆回 nil |
 | Skill CLI 安全 | `tools/test_skill_workflow.py`（風險鍵、敏感鍵、profile、命令範例）＋新增 skill 危險指令掃描 | 通過：既有 6 項＋新掃描皆 OK；不執行 `aiCommand`、`aiAPIKey` 不外洩 |
 | Debug log 隱私 | 以 isolated `DebugLog` 編譯探針：`muted=true` 寫入信用卡樣本；再檢查檔案權限與 marker | 通過：muted 時 `bytes=0`；正常寫入 `mode=600`；信用卡字串未出現 |
 | 字頻 DB 抑制 | 以 isolated `FreqTracker(dir:)`：`suppressRecording=true` 記錄 code/bigram/lookup；對照組關閉抑制 | 通過：抑制組 DB 無敏感字串；對照組可寫入，證明探針有效 |
@@ -55,17 +57,17 @@
 - **同使用者本機程式**：若攻擊者已以同一 macOS 帳號執行任意程式，可直接讀寫 `~/Library`、UserDefaults、`freq.db`、`commands.json`、skill copy，甚至用自己的 event tap 偷按鍵；這是 OS 使用者邊界，輸入法本身無法完全阻擋。`0700`／`0600` 只擋其他 local user，不阻擋同使用者。
 - **密碼欄位**：Yabomish 預設在 `IsSecureEventInputEnabled` 為真時暫停且不記錄；若使用者開 `allowSecureInput` 或 host app 有 show-password 類 Secure Event Input 漏洞，輸入法仍會收到內容；本程式只保證不落 log／字頻，無法修補 host/OS bug。
 - **`freq.db` 注入**：若同使用者寫入僞造字頻或 pinned 候選，可能讓候選順序變成攻擊者想要的字（填入錯誤）；目前沒有對 DB 做簽章/HMAC，權限已收緊，但同使用者仍可改。若要更高完整性可另加 DB 校驗或忽略異常更新頻率。
-- **偏好／開關篡改**：`defaults write` 由同使用者可直接改任何偏好（包括 `allowSecureInput`、`aiBaseURL`、`aiCommand`）；`yabomishctl` 的 `--allow-risky` 只防 agent 誤操作，不防直接改 defaults。`yabomish-settings` skill 已限制不得自行加 `--allow-risky` 且不得改 `commands.json`。
+- **偏好／開關篡改**：`defaults write` 由同使用者可直接改任何偏好（包括 `allowSecureInput`、`aiBaseURL`、`aiCommand`）；`yabomishctl` 的 `--allow-risky` 只防 agent 誤操作，不防直接改 defaults。`yabomish-settings` skill 已限制不得自行加 `--allow-risky` 且不得改 `commands.json`。AI 請求現在只會把 Keychain key 送到對應端點（本輪已修 Keychain 帳號與 Base URL 不符時的憑證外送路徑）。
 - **語料供應鏈**：manifest SHA-256 與 zip 白名單阻止下載內容篡改，但若 GitHub Release/Repo/簽章發佈權被入侵，便需要靠 GitHub 帳號安全、review 與離線雜湊核對。
 - **CVE-2026-112426**：此機 macOS 27.3.1 已高於已修補版本；仍應保持系統更新，並驗證輸入法 bundle ID 與簽章 identifier 一致與 Developer ID。
 - **IME 天生信任邊界**：任何 active input method 都可看到你打的字；不使用 Yabomish 時應切回系統輸入法。
 
 ## 驗證（本輪最後一次修改後）
 
-- `./yabomish.sh test`：**976 passed, 0 failed**；settings CLI 22 項 OK、skill workflow 7 項 OK
+- `./yabomish.sh test`：**981 passed, 0 failed**（含 AI keyAccount 綁定回歸測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
 - `python3 tools/test_skill_workflow.py -v`：7/7 OK；discoverability `registered=True`
 - `./yabomish.sh build full`、`./yabomish.sh build nano`：成功
-- `cd site && npm run build`：13 pages 成功
+- `cd site && npm run build`：13 pages 成功（含更新後的 AI keyAccount 說明）
 - `ruby tools/check-variant-matrix.rb`：38 rows、無漂移
 - `python3 tools/gen_prefs_table.py --check`：90 鍵同步
 - `bash -n yabomish.sh tools/release.sh`、`git diff --check`：通過

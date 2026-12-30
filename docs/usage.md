@@ -402,7 +402,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 
 **本機 AI 服務**：設定精靈自動偵測 Ollama（`http://127.0.0.1:11434/v1`）、LM Studio（`http://127.0.0.1:1234/v1`）與 oMLX（`http://127.0.0.1:8000/v1`）；也可在手動區自填 Base URL 與模型。oMLX 若啟用 API key 驗證，探測 `/v1/models` 會回 401；精靈仍會列出需要驗證的本機端點（標題顯示可能是 oMLX，請先確認服務身分）、在設定步驟提供 API key 欄位（從 oMLX 設定頁複製），且模型名稱必填（oMLX 省略 model 會回 422、空字串回 404；可用它的 `/v1/models` 查詢）。oMLX 在一鍵指令請建立「已存端點」（含 Base URL／模型／key）並選「端點：〈名稱〉」作為 AI 來源；`local:8000` 只保留給既有手動設定，不從精靈自動加入 preset 清單。`reasoning` 類模型可能超過 60 秒逾時或只回 `reasoning_content`，建議先用一般指令模型實測。
 
-**API key** 由設定程式存在 macOS 鑰匙圈，不寫入 commands.json 或 ai-endpoints.json，檔案只記鑰匙圈的參照名稱。手寫在檔案裡的明文 `apiKey` 仍會讀取，但匯出設定包時會移除。
+**API key** 由設定程式存在 macOS 鑰匙圈，不寫入 commands.json 或 ai-endpoints.json，檔案只記鑰匙圈的參照名稱。手寫在檔案裡的明文 `apiKey` 仍會讀取，但匯出設定包時會移除。為避免設定檔被改寫後把金鑰送到別的伺服器，`keyAccount: "endpoint/<名稱>"` 只會在其 Base URL 與目標 URL 相符時送出，`default` 也只會送往目前全域 Base URL；不符時不使用該 Keychain 金鑰。
 
 **模型目錄**：開啟 AI 分頁時，若本次尚未載入，會向 models.dev 取得服務商與模型清單。請求只含公開目錄查詢，不含你的 prompt 或 key，但 models.dev 會看得到你的 IP 位址。
 

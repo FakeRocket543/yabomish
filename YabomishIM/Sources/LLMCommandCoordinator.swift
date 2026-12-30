@@ -215,14 +215,12 @@ final class LLMCommandCoordinator {
         // ⚠️ 全域 key（default/plist）只在目標網址等於全域 API 連線時才用——
         // endpoint/自訂 baseURL 綁到別的伺服器時，帶全域 key 等於把金鑰
         // 洩給第三方端點（正是「已存端點」要避免的事故）。
-        let norm: (String) -> String = {
-            $0.trimmingCharacters(in: .whitespaces)
-              .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-              .lowercased()
-        }
+        let norm = CommaCommandRunner.normalizedBaseURL
         let sameTarget = norm(baseURL) == norm(YabomishPrefs.aiBaseURL)
         let presetKey = ai?.apiKey.flatMap { $0.isEmpty ? nil : $0 }
-        let accountKey = ai?.keyAccount.flatMap { AIKeychain.read(account: $0) }
+        let accountKey = CommaCommandRunner.authorizedKeyAccount(
+            ai?.keyAccount, forBaseURL: baseURL, globalBaseURL: YabomishPrefs.aiBaseURL
+        ).flatMap { AIKeychain.read(account: $0) }
         let apiKey = presetKey ?? accountKey
             ?? (sameTarget ? AIKeychain.read(account: "default") : nil)
             ?? (sameTarget ? YabomishPrefs.aiAPIKey : nil)

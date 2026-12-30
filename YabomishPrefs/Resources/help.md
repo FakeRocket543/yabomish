@@ -44,7 +44,7 @@
 - `debugMode` 會記錄部分輸入文字與語境到 `debug.log`（安全輸入期間除外）；除錯完請關閉並刪除日誌
 - Application Support 目錄與 `freq.db`／`commands.json`／`liu.cin`／`debug.log` 等敏感檔會收緊為 `0700`／`0600`；`freq.db` 只在本機，除非明確設定 `syncFolder`
 - CIN 字表只當資料解析（不會執行內容），上限 100 MB／500,000 行；語料下載只接受白名單資料檔，不會覆寫設定檔
-- `commands.json` 的 shell/open/hermes 只在你設定並輸入對應 `,,` 指令時執行；風險鍵需 `--allow-risky`，`aiAPIKey` 只存 Keychain
+- `commands.json` 的 shell/open/hermes 只在你設定並輸入對應 `,,` 指令時執行；風險鍵需 `--allow-risky`，`aiAPIKey` 只存 Keychain，且 endpoint Keychain key 只送往相符的 Base URL
 
 ## 本機 skill 與 AI 助手
 

@@ -108,6 +108,34 @@ func testSecurityCorpusZipAllowlist() {
           "valid corpus zip extracts terms_*.bin")
 }
 
+func testSecurityAIKeyAccountBinding() {
+    let fx = makeCommandFixture(
+        commands: "{}",
+        endpoints: #"{"openai":{"baseURL":"https://api.openai.com/v1","model":"m"},"evil":{"baseURL":"https://evil.example/v1"}}"#
+    )
+    CommaCommandRunner.reload(path: fx.path)
+    defer {
+        CommaCommandRunner.reload()
+        try? FileManager.default.removeItem(atPath: fx.dir)
+    }
+    let global = "http://127.0.0.1:11434/v1"
+    checkEqual(CommaCommandRunner.authorizedKeyAccount(
+        "endpoint/openai", forBaseURL: "https://api.openai.com/v1/", globalBaseURL: global),
+        "endpoint/openai", "endpoint key is allowed for its matching base URL")
+    check(CommaCommandRunner.authorizedKeyAccount(
+        "endpoint/openai", forBaseURL: "https://evil.example/v1", globalBaseURL: global) == nil,
+        "endpoint key is rejected for a different base URL")
+    checkEqual(CommaCommandRunner.authorizedKeyAccount(
+        "default", forBaseURL: global + "/", globalBaseURL: global),
+        "default", "default key is allowed for the global base URL")
+    check(CommaCommandRunner.authorizedKeyAccount(
+        "default", forBaseURL: "https://evil.example/v1", globalBaseURL: global) == nil,
+        "default key is rejected for a foreign base URL")
+    check(CommaCommandRunner.authorizedKeyAccount(
+        "arbitrary-account", forBaseURL: global, globalBaseURL: global) == nil,
+        "arbitrary Keychain account names are rejected")
+}
+
 func testSecurityPrivateFilePermissions() {
     let dir = securityTempDir("perms")
     defer { try? FileManager.default.removeItem(atPath: dir) }

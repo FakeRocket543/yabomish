@@ -309,6 +309,32 @@ enum CommaCommandRunner {
                         url: ai.url, extra: extra)
     }
 
+    /// Normalize a base URL for credential-target matching (case/trailing slash/whitespace).
+    static func normalizedBaseURL(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            .lowercased()
+    }
+
+    /// Keychain accounts are bound to their endpoint: `endpoint/<name>` is usable only
+    /// when the target base URL matches that endpoint, and `default` only for the global
+    /// base URL. This prevents a tampered preset in commands.json from sending a stored
+    /// API key to an attacker-controlled server. Explicit plaintext `apiKey` remains the
+    /// caller's own choice.
+    static func authorizedKeyAccount(_ account: String?, forBaseURL baseURL: String,
+                                     globalBaseURL: String) -> String? {
+        guard let account, !account.isEmpty else { return nil }
+        let target = normalizedBaseURL(baseURL)
+        if account == "default" {
+            return target == normalizedBaseURL(globalBaseURL) ? account : nil
+        }
+        guard account.hasPrefix("endpoint/") else { return nil }
+        let name = String(account.dropFirst("endpoint/".count))
+        guard !name.isEmpty, let ep = endpoints[name], let epURL = ep.baseURL,
+              normalizedBaseURL(epURL) == target else { return nil }
+        return account
+    }
+
     /// aiCommand 樣板 → argv（純函式，runAICLI 與測試共用）。
     /// 樣板以空白切欄；{prompt} 與 {clip} 只在樣板內代入，代入的文字不會再被替換。
     /// 樣板沒有 {prompt} 時，prompt 追加為最後一欄。空白樣板回傳空陣列。
