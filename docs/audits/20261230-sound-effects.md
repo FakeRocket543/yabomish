@@ -2,7 +2,7 @@
 
 日期：2026-12-30  
 分支：`feat/sound-effects`  
-版本：`0.5.15-beta-1`
+版本：`0.5.16`（正式版候選）
 
 ## 範圍
 
@@ -10,7 +10,7 @@
 - 實作 issue #72 的可選失敗提示音：只針對需要提醒的失敗，不含一般打字錯誤／未知命令；debounce、安全輸入與系統靜音靜音。
 - 使用 CC0 開源素材，打包為 AAC-LC `.m4a`；附完整出處、授權與 SHA-256。
 - 設定程式「介面」頁新增兩個獨立區塊；「說明」頁新增「音效」與「AI 助手與本機 skill」引導；同步文件、schema、skill、README、網站手冊與截圖。
-- 依使用者要求將版本推至 `0.5.15-beta-1`；iTerm2 配色周邊只先開 issue #73，未在本分支實作。
+- 依使用者要求將本版定為 `0.5.16`（偶數版、正式版候選）；iTerm2 配色周邊只先開 issue #73，未在本分支實作。
 
 ## 音效素材與授權
 
@@ -111,7 +111,7 @@
 | `bash -n yabomish.sh tools/release.sh`、`git diff --check` | 通過 |
 | AAC 素材 | 13/13 檔 `aac,LC,44100,1ch`；`testSoundAssets` 以 `SoundEffectPlayer.preload()` 解碼並啟動音訊引擎通過 |
 | 效能實測 | 新 `AVAudioEngine` player（80 keys、50 ms 間隔）：預載 121.0 ms 一次；按鍵呼叫平均 **0.064 ms**、最大 0.592 ms；播放期間 CPU 121.6 ms／4.32 s（**2.81% 單核**）；預載後閒置 2.01 s 仍佔 50.9 ms（**2.54% 單核**，停用後釋放）。舊 `AVAudioPlayer` 路徑：呼叫平均 2.57 ms、最大 97.70 ms（主執行緒阻塞風險）。 |
-| 視覺驗收 | 實機 0.5.15 build 設定程式「介面」頁截圖確認；見 `docs/images/prefs-appearance.webp` |
+| 視覺驗收 | 實機 0.5.16 build 設定程式「介面」頁截圖確認；見 `docs/images/prefs-appearance.webp` |
 
 ## 已知限制
 

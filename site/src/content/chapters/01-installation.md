@@ -29,7 +29,7 @@ order: 1
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [GitHub Releases](https://github.com/FakeRocket543/yabomish/releases) 下載安裝包（檔名帶版號），雙擊安裝器後依提示以管理員授權安裝：
+從 [GitHub Releases](https://github.com/FakeRocket543/yabomish/releases) 下載安裝包（檔名帶版號），雙擊安裝器後依提示以管理員授權安裝；DMG 與內含 App 已經 Developer ID 簽署、Apple 公證並 staple：
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|
@@ -40,7 +40,7 @@ order: 1
 
 語料在首次打字時自動下載（SHA-256 驗證，存放於 `~/Library/Application Support/Yabomish/`），下載完成即時生效；下載前打字、查碼、繁簡轉換均可正常使用，離線也不受影響。0.5.4 起 lite/full 合併為單一安裝包：語料等級由首次精靈引導選擇（基本款約 15MB／全量約 100MB 含 28 專業詞典／暫不使用），之後可隨時在「偏好設定 → 聯想」更改；基本款升級全量會自動補差量下載。
 
-> **0.5.0-beta.1 說明**：此版以 zip（build-only、未公證）內部散佈，下載後需右鍵「打開」通過 Gatekeeper；正式版走 DMG＋公證流程。nano 另有原始碼變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，隨包附 nano 設定程式），與極簡安裝同旗標、不同身分。
+> **簽章與變體**：正式 DMG 以 Developer ID 簽署、Apple 公證並 staple；nano 另有原始碼變體（`./yabomish.sh build nano`，`-DMINIMAL`＋獨立身分，隨包附 nano 設定程式），與極簡安裝同旗標、不同身分。
 
 ### 方式二：原始碼安裝（開發者）
 

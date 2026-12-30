@@ -475,7 +475,7 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 - **一般詞庫** — 成語、歇後語、台灣俗諺、客語辭典（六腔）、台灣地名、台語學科、韓語漢字詞、兩岸用詞對照
 - **專業詞典** — 專業詞典 ×28（樂詞網 NAER）、外國地名（國教院譯名）
 - **圖示** — App 圖示炸蝦（Twemoji CC-BY 4.0，鏡像加深底改作）；menubar／input-source 圖示（含 A・dev β 徽章）為建置期生成；menu bar 圖示固定代表輸入方式，不隨 Yabomish 內部中英模式切換
-- **音效** — 打字機（BigSoundBank／Freesound 801118，CC0）與錯誤提示（OpenGameArt，CC0）；SoundType 前處理為 MIT（見 `docs/licenses/sounds.md` 與 `NOTICE`）
+- **音效** — 打字機（BigSoundBank／Freesound 801118／Chosic，CC0）與錯誤提示（OpenGameArt，CC0）；SoundType 前處理為 MIT（見 `docs/licenses/sounds.md` 與 `NOTICE`）
 - 頁首顯示版本與建置編號、回報問題連結；頁尾有原始碼連結與授權聲明
 
 頁尾標註「本程式碼以 MIT 授權釋出，各語料依其原始授權條款使用」。

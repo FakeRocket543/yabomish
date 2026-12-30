@@ -4,7 +4,7 @@
 
 ### 方式一：安裝包（推薦）
 
-從 [GitHub Releases](https://github.com/FakeRocket543/yabomish/releases) 下載安裝包（檔名帶版號），雙擊安裝器後依提示以管理員授權安裝：
+從 [GitHub Releases](https://github.com/FakeRocket543/yabomish/releases) 下載安裝包（檔名帶版號，例如 `Yabomish-0.5.16.dmg`），雙擊安裝器後依提示以管理員授權安裝；DMG 與內含 App 已經 Developer ID 簽署、Apple 公證並 staple：
 
 | 安裝包 | 內容 | 首次下載語料 |
 |--------|------|------------|

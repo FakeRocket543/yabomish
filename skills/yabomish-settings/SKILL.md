@@ -5,7 +5,7 @@ description: Help configure or troubleshoot the Yabomish macOS input method (嘸
 
 # Yabomish 設定協助
 
-適用版本：**≥ 0.5.7-beta.2**（`tools/yabomishctl.py`／`docs/settings-schema.json` 隨此版加入；0.5.10 起新增翻譯／聯想秒數鍵，0.5.15-beta-1 起 schema 為 90 鍵，再加入四個可選音效鍵 `typewriterSoundEnabled`／`typewriterSoundVolume`／`errorSoundEnabled`／`errorSoundVolume`）。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）、0.5.10 的翻譯／聯想秒數鍵，以及 0.5.15 的音效鍵——先確認使用者版本再套表。
+適用版本：**≥ 0.5.7-beta.2**（`tools/yabomishctl.py`／`docs/settings-schema.json` 隨此版加入；0.5.10 起新增翻譯／聯想秒數鍵，0.5.16 起 schema 為 90 鍵，再加入四個可選音效鍵 `typewriterSoundEnabled`／`typewriterSoundVolume`／`errorSoundEnabled`／`errorSoundVolume`）。更舊的安裝沒有 `composingCodeCase`（beta.3 起）、`showActivateToast` 的模式提示統一閘門語意（beta.3 起；更早只控制切入提示）、`englishNextWord` / `englishPanelMode` / `inputModePolicy=global`（beta.1 起）、0.5.10 的翻譯／聯想秒數鍵，以及 0.5.16 的音效鍵——先確認使用者版本再套表。
 
 載入方式：此 skill 位於 repo `skills/yabomish-settings/SKILL.md`；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把此目錄複製／連結到 agent 的 skills 目錄。
 

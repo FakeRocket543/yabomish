@@ -24,7 +24,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.15-beta-1.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.16.dmg`）；DMG 與內含 App 以 Developer ID 簽署並經 Apple 公證、staple：
 
 | 安裝包 | 內容 | 聯想語料 |
 |--------|------|------------|
@@ -344,7 +344,7 @@ cd yabomish && ./yabomish.sh
 | 英文常用詞表（前綴補全） | Tatoeba eng_sentences.tsv 頻率統計 | CC BY 2.0 |
 | Emoji | [Unicode CLDR](https://cldr.unicode.org/) | Unicode License |
  | App 圖示（icns） | [Twemoji](https://twemoji.twitter.com/) fried-shrimp（鏡像・加深底改作） | CC-BY 4.0（署名見 `NOTICE`） |
- | 音效（打字機／錯誤提示） | BigSoundBank（Joseph SARDIN）、Freesound 801118（nvmbky）、OpenGameArt（EZduzziteh）；SoundType 前處理 | CC0 1.0；SoundType MIT（見 `docs/licenses/sounds.md`） |
+ | 音效（打字機／錯誤提示） | BigSoundBank（Joseph SARDIN）、Freesound 801118（nvmbky）、Chosic、OpenGameArt（EZduzziteh）；SoundType 前處理 | CC0 1.0；SoundType MIT（見 `docs/licenses/sounds.md`） |
 
 明碼語料及各自的授權、格式、build 指令詳見 [`yabomish_data/README.md`](yabomish_data/README.md)。
 
