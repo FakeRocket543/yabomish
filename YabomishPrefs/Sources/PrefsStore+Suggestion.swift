@@ -76,6 +76,18 @@ extension PrefsStore {
         get { access(keyPath: \.afmPauseSeconds); return min(10.0, max(0.5, ud.object(forKey: "afmPauseSeconds") as? Double ?? 1.2)) }
         set { withMutation(keyPath: \.afmPauseSeconds) { ud.set(min(10.0, max(0.5, newValue)), forKey: "afmPauseSeconds") }; postChange() }
     }
+    /// 一般聯想候選窗停留秒數；首次升級未設定新 key 時 fallback 舊共用 afmDisplayTimeout。
+    var suggestDisplayTimeout: Double {
+        get {
+            access(keyPath: \.suggestDisplayTimeout)
+            if let value = ud.object(forKey: "suggestDisplayTimeout") as? Double {
+                return min(10.0, max(0, value))
+            }
+            return min(10.0, max(0, ud.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0))
+        }
+        set { withMutation(keyPath: \.suggestDisplayTimeout) { ud.set(min(10.0, max(0, newValue)), forKey: "suggestDisplayTimeout") }; postChange() }
+    }
+    /// AFM 建議顯示秒數（只影響 AFM；與一般聯想分開）。
     var afmDisplayTimeout: Double {
         get { access(keyPath: \.afmDisplayTimeout); return min(10.0, max(0, ud.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0)) }
         set { withMutation(keyPath: \.afmDisplayTimeout) { ud.set(min(10.0, max(0, newValue)), forKey: "afmDisplayTimeout") }; postChange() }

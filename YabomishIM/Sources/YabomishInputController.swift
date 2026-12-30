@@ -1282,12 +1282,12 @@ extension YabomishInputController: InputEngineDelegate {
         suggestionPanelDidShow(composing: !engine.composing.isEmpty)
     }
 
-    /// 一般聯想（含英文 next-word）面板顯示後，依「建議顯示秒數」自動收起。
+    /// 一般聯想（含英文 next-word）面板顯示後，依「聯想候選窗停留秒數」自動收起。
     /// 0=不清除；組字中／AFM ghost 不排程（AFM 由 AFMCompletionCoordinator 自行計時）。
     func suggestionPanelDidShow(composing: Bool) {
         cancelSuggestDismiss()
         guard !composing, !afmCompletion.ghostVisible, YabomishPrefs.suggestEnabled else { return }
-        let timeout = YabomishPrefs.afmDisplayTimeout
+        let timeout = YabomishPrefs.suggestDisplayTimeout
         guard timeout > 0 else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }

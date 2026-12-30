@@ -1970,6 +1970,8 @@ testEnglishCaseHint()
 testModeHintChannel()
 testModeSwitchHandoff()
 testModeIndicatorPolicy()
+testSeparateDisplayTimeouts()
+testAFMTriggersWithoutSuggestion()
 testWikiWordNgramLiveBin()
 testEnglishTrieBundledWordList()
 
@@ -2152,6 +2154,66 @@ func testModeIndicatorPolicy() {
     checkEqual(YabomishPrefs.modeIndicatorBgOpacity, 0.6, "indicator bg opacity round-trip")
     YabomishPrefs.modeIndicatorBgOpacity = 0.05
     checkEqual(YabomishPrefs.modeIndicatorBgOpacity, 0.3, "indicator bg opacity setter clamps")
+}
+
+func testSeparateDisplayTimeouts() {
+    let ud = YabomishPrefs.defaults
+    let prevSuggest = ud.object(forKey: "suggestDisplayTimeout")
+    let prevAFM = ud.object(forKey: "afmDisplayTimeout")
+    defer {
+        if let prevSuggest { ud.set(prevSuggest, forKey: "suggestDisplayTimeout") }
+        else { ud.removeObject(forKey: "suggestDisplayTimeout") }
+        if let prevAFM { ud.set(prevAFM, forKey: "afmDisplayTimeout") }
+        else { ud.removeObject(forKey: "afmDisplayTimeout") }
+        YabomishPrefs.refreshSnapshot()
+        YabomishPrefs.postPrefsChanged()
+    }
+
+    // 舊版只有共用 afmDisplayTimeout：新 key 未設定時首次升級 fallback 舊值。
+    ud.removeObject(forKey: "suggestDisplayTimeout")
+    ud.set(3.0, forKey: "afmDisplayTimeout")
+    YabomishPrefs.refreshSnapshot()
+    checkEqual(YabomishPrefs.afmDisplayTimeout, 3.0, "afmDisplayTimeout legacy value preserved")
+    checkEqual(YabomishPrefs.suggestDisplayTimeout, 3.0, "suggestDisplayTimeout falls back to legacy afmDisplayTimeout")
+
+    YabomishPrefs.suggestDisplayTimeout = 2.0
+    checkEqual(YabomishPrefs.suggestDisplayTimeout, 2.0, "suggestDisplayTimeout round-trip")
+    checkEqual(YabomishPrefs.afmDisplayTimeout, 3.0, "suggestDisplayTimeout does not change afmDisplayTimeout")
+    YabomishPrefs.afmDisplayTimeout = 8.0
+    checkEqual(YabomishPrefs.suggestDisplayTimeout, 2.0, "afmDisplayTimeout does not change suggestDisplayTimeout")
+
+    YabomishPrefs.suggestDisplayTimeout = 99
+    checkEqual(YabomishPrefs.suggestDisplayTimeout, 10.0, "suggestDisplayTimeout setter clamps high")
+    YabomishPrefs.suggestDisplayTimeout = -1
+    checkEqual(YabomishPrefs.suggestDisplayTimeout, 0.0, "suggestDisplayTimeout setter clamps low")
+
+    ud.set(0.0, forKey: "suggestDisplayTimeout")
+    YabomishPrefs.refreshSnapshot()
+    checkEqual(YabomishPrefs.suggestDisplayTimeout, 0.0, "explicit zero suggestDisplayTimeout preserved")
+}
+
+func testAFMTriggersWithoutSuggestion() {
+    let prevSuggest = YabomishPrefs.suggestEnabled
+    let prevAFM = YabomishPrefs.afmSuggest
+    defer {
+        YabomishPrefs.suggestEnabled = prevSuggest
+        YabomishPrefs.afmSuggest = prevAFM
+        YabomishPrefs.postPrefsChanged()
+    }
+    YabomishPrefs.suggestEnabled = false
+    YabomishPrefs.afmSuggest = true
+
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.recordExternalCommitForAFM("測試語境")
+
+    checkEqual(mock.afmContexts.count, 1, "AFM 可在 suggestEnabled=false 時獨立觸發")
+    check(mock.suggestions.isEmpty, "suggestEnabled=false 時不產生一般聯想")
+
+    YabomishPrefs.afmSuggest = false
+    engine.recordExternalCommitForAFM("再測試")
+    checkEqual(mock.afmContexts.count, 1, "afmSuggest=false 時不再觸發 AFM")
 }
 
 func testModeSwitchHandoff() {

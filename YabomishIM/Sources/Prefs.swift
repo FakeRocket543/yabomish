@@ -75,7 +75,8 @@ struct YabomishPrefs {
         var afmInEnglishMode = false  // AFM 英數模式 opt-in(POC;預設關——英數多 exact-string,噪音率不同)
         var afmCandidateCount: Int = 2  // AFM 候選數（1...3）
         var afmPauseSeconds: Double = 1.2  // AFM 停頓觸發秒數（0.5–10 秒，滑桿＋預設值）
-        var afmDisplayTimeout: Double = 6.0  // 聯想／AFM 建議顯示秒數（0=不清除；0.5–10 秒，滑桿＋預設值）
+        var suggestDisplayTimeout: Double = 6.0  // 一般聯想候選窗停留秒數（0=不清除；0–10 秒）
+        var afmDisplayTimeout: Double = 6.0  // AFM 建議顯示秒數（0=不清除；0–10 秒）
         var afmNextSentence = false  // AFM 下一句建議模式（與續寫互斥，同開時下一句優先）
         var outputSimplified = false  // 繁體送出前轉簡體（預設關；variant-matrix output-conversion）
         var fuzzyMatch = true
@@ -175,7 +176,9 @@ struct YabomishPrefs {
         s.afmSuggest = defaults.object(forKey: "afmSuggest") as? Bool ?? false
         s.afmInEnglishMode = defaults.object(forKey: "afmInEnglishMode") as? Bool ?? false
         s.afmPauseSeconds = min(10.0, max(0.5, defaults.object(forKey: "afmPauseSeconds") as? Double ?? 1.2))  // 載入夾限（手改 plist 防越界）
-        s.afmDisplayTimeout = min(10.0, max(0, defaults.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0))  // 載入夾限；0=不清除
+        s.afmDisplayTimeout = min(10.0, max(0, defaults.object(forKey: "afmDisplayTimeout") as? Double ?? 6.0))  // AFM 載入夾限；0=不清除
+        s.suggestDisplayTimeout = min(10.0, max(0, defaults.object(forKey: "suggestDisplayTimeout") as? Double ?? 6.0))  // 一般聯想載入夾限
+        if defaults.object(forKey: "suggestDisplayTimeout") == nil { s.suggestDisplayTimeout = s.afmDisplayTimeout }  // 舊版共用值升級 fallback
         s.afmCandidateCount = min(3, max(1, defaults.object(forKey: "afmCandidateCount") as? Int ?? 2))  // 載入夾限（手改 plist 防越界），與 setter 一致
         s.afmNextSentence = defaults.object(forKey: "afmNextSentence") as? Bool ?? false
         s.outputSimplified = defaults.object(forKey: "outputSimplified") as? Bool ?? false

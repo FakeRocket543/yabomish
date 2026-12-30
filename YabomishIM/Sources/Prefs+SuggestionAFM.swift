@@ -49,7 +49,17 @@ extension YabomishPrefs {
         }
     }
 
-    /// 聯想／AFM 建議顯示秒數（0=不清除；0–10 秒，越界夾限）。
+    /// 一般聯想候選窗停留秒數（0=不清除；0–10 秒，越界夾限）。
+    /// 舊版共用 afmDisplayTimeout；首次升級 snapshot fallback 舊值，之後兩者獨立。
+    static var suggestDisplayTimeout: Double {
+        get { snapshotValue(\.suggestDisplayTimeout) }
+        set {
+            defaults.set(min(10.0, max(0, newValue)), forKey: "suggestDisplayTimeout")
+            refreshSnapshot()
+        }
+    }
+
+    /// AFM 建議顯示秒數（0=不清除；0–10 秒，越界夾限）。
     static var afmDisplayTimeout: Double {
         get { snapshotValue(\.afmDisplayTimeout) }
         set {
