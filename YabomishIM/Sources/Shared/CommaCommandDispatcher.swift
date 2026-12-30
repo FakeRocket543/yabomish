@@ -197,6 +197,10 @@ final class CommaCommandDispatcher {
             if on { host.commaMaybeTriggerAFM() }
             return
         }
+        // ,,FIX：對目前 AFM 語境做保守校對（先候選窗預覽，1 套用／Esc 取消）。
+        if cmd == "fix" {
+            delegate?.engineDidRequestProofread(); return
+        }
         if cmd.hasPrefix("x") {
             let sub = String(cmd.dropFirst())
             if let result = ContextProfileCommands.dispatch(sub: sub) {

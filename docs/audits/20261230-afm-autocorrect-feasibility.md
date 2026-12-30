@@ -72,6 +72,16 @@ probe 文字：
 5. **模型與資源**：沿用 macOS 26+ `SystemLanguageModel`、短 `maximumResponseTokens`、`generationOptions(.greedy)`；每句約 0.4–1 秒（本機短句 probe），要 debounce、可取消；模型不可用時完全無感 fallback。
 6. **驗證資料**：正式接入前需 100–300 句真實語料（含正確句子、錯字、專名、中英混打、URL／email、同義詞陷阱）測 precision／recall／誤改率；目前 probe 只足以判斷「有潛力，但不可無條件自動」。
 
+## POC 實作（2026-12-30）
+
+已依上述建議落地最小 PoC（issue #68，stable/dev；`-DMINIMAL` 編譯期剔除）：
+
+- 觸發：`,,FIX` + Space。入口在 `CommaCommandDispatcher`，經 `InputEngineDelegate.engineDidRequestProofread()` 交給 `AFMProofreadCoordinator`。
+- 模型：本機 `SystemLanguageModel.default`（macOS 26+、greedy、最多 96 tokens），只傳目前 AFM 語境（上限 64 字）。
+- 預覽：候選窗顯示「1 = 校正文字／2 = 取消（保留原文）」＋ diff 摘要 toast；按 `1` 或滑鼠點擊才替換、`Esc` 取消。替換前以 `attributedSubstring(from:)` 驗證游標前原文仍相同，失敗則保留原文。
+- 護欄（`AFMProofread.validate`）：單行、拒收說明前綴、保留 URL／email／反引號程式碼／數字；長度差異 ≤ 1、Character Levenshtein 距離 ≤ max(3, min(8, 字數/5))；擋掉人稱（你→您）、同義詞（夏天→夏季）、過度正式（到→至）、翻譯（response→回應）等風格改寫；沿用 activeSession、Secure Input、generation 與組字中不顯示。
+- 驗證：`AFMProofread` 單元測試 12 項＋`,,FIX` 派送 5 項；實際 Foundation Model harness 11/11：10 句 probe 中 4 句被安全校正（`己經→已經`、`NVDIA→NVIDIA`、`iphone/macos` 大小寫、`辨公室→辦公室`），其餘 6 句維持原樣或被護欄拒收，沒有風格／同義詞誤改；`,,FIX` 命令、候選窗取消／接受、原文比對與 context 更新全部通過。`./yabomish.sh test` 859 passed, 0 failed。仍維持 opt-in、不背景自動改寫；中文專名正名與更大規模 precision／recall 評估留在 issue #68。
+
 ## 建議
 
 - **短期不自動接入**；先以 `,,FIX` 或設定頁 opt-in 的「校對建議」模式做小型 POC（只修明顯錯字＋英文品牌大小寫，必經預覽與驗證）。

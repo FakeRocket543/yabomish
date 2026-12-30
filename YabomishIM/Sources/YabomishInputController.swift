@@ -113,6 +113,9 @@ class YabomishInputController: IMKInputController {
     /// AFM 停頓補全狀態與流程（cross-session 作廢計數在 coordinator 內為 static）。
     let afmCompletion = AFMCompletionCoordinator()
     #if !MINIMAL
+    /// `,,FIX` 校對流程與目前候選窗預覽（nano 編譯期剔除）。
+    let afmProofread = AFMProofreadCoordinator()
+    var proofreadPreview: AFMProofreadPreview?
     /// LLM 指令／浮窗／runFM 流程（整檔 #if !MINIMAL：nano 離線契約）。
     let llmCommand = LLMCommandCoordinator()
     #endif
@@ -148,6 +151,10 @@ class YabomishInputController: IMKInputController {
                     newEngineLastCapsLockOn = event.modifierFlags.contains(.capsLock)
                 }
                 if !engine.composing.isEmpty { engine.handleEscape() }
+                #if !MINIMAL
+                afmProofread.invalidate()
+                cancelProofread(clearPanel: false)
+                #endif
                 panel.hide()
                 if !Self.didNotifySecureInput {
                     Self.didNotifySecureInput = true
@@ -344,11 +351,17 @@ class YabomishInputController: IMKInputController {
         Self.activeSession = self
         translationCoordinator.sessionChanged()
         ocrCoordinator.sessionChanged()
+        #if !MINIMAL
+        proofreadPreview = nil
+        #endif
         // 新 session 啟用：bump 靜態 gen 作廢其他 session 的在途 AFM，並清本實例快取
         // （re-arm 建議不得跨 app 存活到下一個 session）。
         invalidateAFMSession()
         panel.onCandidateSelected = { [weak self] text in
             guard let self else { return }
+            #if !MINIMAL
+            if self.selectProofreadCandidate(text) { return }
+            #endif
             if self.engine.isEnglishMode, !self.engCandidates.isEmpty,
                let client = self.engineClient ?? self.client() {
                 self.selectEnglishCandidate(text, client: client)
@@ -562,6 +575,11 @@ extension YabomishInputController {
                     : rightHandKeyCodes.contains(keyCode) ? .left : nil
     }
 
+    /// `,,FIX` 套用後更新最後送出單元，讓退格刪除單位一致。
+    func noteOutputUnit(_ text: String) {
+        if !text.isEmpty { _lastOutputUnit = String(text.suffix(1)) }
+    }
+
     func handleWithNewEngine(_ event: NSEvent, client: NSObjectProtocol & IMKTextInput) -> Bool {
         engineClient = client
         ModeIndicatorController.shared.noteActivity()
@@ -576,6 +594,13 @@ extension YabomishInputController {
             DebugLog.log("YabomishIM: flagsChanged key=\(event.keyCode) shift=\(event.modifierFlags.contains(.shift)) caps=\(event.modifierFlags.contains(.capsLock)) lastDown=\(newEngineLastShiftDown)")
             return handleNewEngineFlagsChanged(event)
         }
+
+        #if !MINIMAL
+        if proofreadPreview == nil, afmProofread.isPending { afmProofread.invalidate() }
+        if proofreadPreview != nil {
+            if let handled = handleProofreadKey(event, client: client) { return handled }
+        }
+        #endif
 
         let keyCode = event.keyCode
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -1028,6 +1053,9 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         if candidates.isEmpty {
             cancelSuggestDismiss()
+            #if !MINIMAL
+            cancelProofread(clearPanel: false)
+            #endif
             panel.hide()
         } else {
             showNewEngineCandidatePanel(client: client)
@@ -1038,6 +1066,9 @@ extension YabomishInputController: InputEngineDelegate {
         // 任何 commit(含滑鼠點選 AFM ghost)即消費/取代 ghost——清旗標,
         // 避免殘留 true 讓下次按鍵多跑一次無謂的 dismissAFMGhost。
         afmCompletion.ghostVisible = false
+        #if !MINIMAL
+        cancelProofread(clearPanel: false)
+        #endif
         guard let client = engineClient else { return }
         let range = client.markedRange()
         let output = text.replacingOccurrences(of: "\\n", with: "\n")
@@ -1070,6 +1101,9 @@ extension YabomishInputController: InputEngineDelegate {
         client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         cancelSuggestDismiss()
+        #if !MINIMAL
+        cancelProofread(clearPanel: false)
+        #endif
         panel.hide()
     }
 
@@ -1191,6 +1225,9 @@ extension YabomishInputController: InputEngineDelegate {
         guard let client = engineClient else { return }
         DebugLog.log("engineDidSuggest: \(suggestions.count) suggestions")
         if engine.composing.isEmpty && !suggestions.isEmpty {
+            #if !MINIMAL
+            cancelProofread(clearPanel: false)
+            #endif
             engine.setCandidates(suggestions)
             showNewEngineCandidatePanel(client: client)
         }
@@ -1199,6 +1236,9 @@ extension YabomishInputController: InputEngineDelegate {
     private func showNewEngineCandidatePanel(client: NSObjectProtocol & IMKTextInput) {
         let candidates = engine.currentCandidates
         guard !candidates.isEmpty else { panel.hide(); return }
+        #if !MINIMAL
+        cancelProofread(clearPanel: false)
+        #endif
 
         let markedLen = client.markedRange().length
         let cursorRect = Self.queryCursorRect(client: client, markedLength: markedLen > 0 ? markedLen : 0)

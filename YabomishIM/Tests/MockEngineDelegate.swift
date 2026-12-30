@@ -15,6 +15,7 @@ class MockEngineDelegate: InputEngineDelegate {
     var llmPrompts: [String] = []
     var translationTargets: [String] = []
     var ocrRequests = 0
+    var proofreadRequests = 0
 
     func engineDidUpdateComposing(_ text: String) { composingUpdates.append(text) }
     func engineDidUpdateCandidates(_ candidates: [String]) { candidateUpdates.append(candidates) }
@@ -34,6 +35,7 @@ class MockEngineDelegate: InputEngineDelegate {
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) { llmPrompts.append(prefill) }
     func engineDidRequestTranslation(target: String) { translationTargets.append(target) }
     func engineDidRequestClipboardOCR() { ocrRequests += 1 }
+    func engineDidRequestProofread() { proofreadRequests += 1 }
 
     func reset() {
         composingUpdates = []; candidateUpdates = []; commits = []
@@ -41,5 +43,6 @@ class MockEngineDelegate: InputEngineDelegate {
         llmPrompts = []
         translationTargets = []
         ocrRequests = 0
+        proofreadRequests = 0
     }
  }

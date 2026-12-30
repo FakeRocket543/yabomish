@@ -183,7 +183,7 @@ features:
 
   afm:
     name: AFM 停頓補全
-    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, FreqTracker.swift, AFMCompletionCoordinator.swift, YabomishInputController+AFM.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/AFMProofread.swift, FreqTracker.swift, AFMCompletionCoordinator.swift, AFMProofreadCoordinator.swift, YabomishInputController+AFM.swift, YabomishInputController+AFMProofread.swift]
     stable: in
     nano: out
     guard: if-minimal

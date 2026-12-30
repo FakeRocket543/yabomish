@@ -33,6 +33,9 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidRequestTranslation(target: String)
     /// `,,VA`：剪貼簿無文字但有圖片時，請平台以 Vision OCR 辨識後沿用貼上流程。
     func engineDidRequestClipboardOCR()
+    /// `,,FIX`：請平台以 AFM 對目前語境做保守校對，先預覽再由使用者確認。
+    /// 預設 no-op（MINIMAL／未支援平台安全忽略）。
+    func engineDidRequestProofread()
     /// `,,PR` 裸指令：請平台開 preset 選擇器（非互動預設 no-op）。
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)])
     /// `,,RP`：固定窗歸位——重置水平對齊為中央、垂直偏移回預設,並立即重排。
@@ -49,6 +52,7 @@ extension InputEngineDelegate {
     func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
     func engineDidRequestTranslation(target: String) {}
     func engineDidRequestClipboardOCR() {}
+    func engineDidRequestProofread() {}
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
     func engineDidRepositionPanel() {}
     func engineDidOpenPrefs() {}
@@ -625,6 +629,13 @@ final class InputEngine {
         guard !text.isEmpty else { return }
         recordCommitForAFM(text)
         maybeTriggerAFM()
+    } }
+
+    /// `,,FIX` 接受後把 AFM 語境尾段換成校正文字，避免後續補全仍吃舊錯字。
+    func replaceAFMContextForProofread(original: String, corrected: String) { sync {
+        guard !_afmContext.isEmpty, _afmContext.hasSuffix(original) else { return }
+        let prefix = String(_afmContext.dropLast(original.count))
+        _afmContext = String((prefix + corrected).suffix(64))
     } }
 
     private func _commitText(_ text: String) {

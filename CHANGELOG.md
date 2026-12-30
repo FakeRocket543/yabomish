@@ -8,6 +8,7 @@
 - **自定義翻譯指令**：設定 → 輸入 → 「自定義翻譯指令」可新增 `,,TR<別名>` 對應目標語言，存於 `translationCustomCommands` JSON；別名限 1–16 個英文字母、最多 64 筆，同名覆蓋內建別名；目標可選常用語言或輸入自訂 BCP-47 代碼，存檔後 IM 自動重讀。
 - **剪貼簿圖片 OCR（`,,VA` fallback）**：剪貼簿無文字但有圖片時，以 Apple Vision `VNRecognizeTextRequest` 辨識（zh-Hant／zh-Hans／en-US），再套用既有簡繁／台灣用語轉換與貼上流程；文字與圖片同時存在時文字優先。
 - **一般聯想自動收起（#67）**：非 AFM 的一般聯想（含英文 next-word）候選窗現在也套用「建議顯示秒數」：預設 6 秒後自動收起，設 0＝不清除；設定 → 聯想 → 「建議顯示秒數」不再依賴 AFM 開關（沿用 `afmDisplayTimeout` 鍵值，AFM 與一般聯想共用）。逾時只在焦點仍在同一輸入法 session、組字已空且面板可見時收起，不影響組字／特殊模式候選。
+- **AFM 保守校對 POC（`,,FIX`，issue #68）**：需先開啟 AFM；對目前 AFM 語境呼叫本機 Foundation Model，候選窗先預覽校正文字與差異摘要，按 `1`／點擊才取代原文、`Esc` 取消。輸出驗證要求單行、保留 URL／email／數字、限制長度差異與編輯距離、拒收風格／人稱／同義詞改寫與說明文字；沿用 activeSession／Secure Input／generation 作廢與組字中不顯示的護欄。僅 stable/dev 編譯；nano 編譯期剔除。
 
 ### 文件與工程
 
@@ -15,7 +16,7 @@
 - **God class 第二輪拆分**：controller 的 AFM／LLM 抽成 `AFMCompletionCoordinator`（293 行）／`LLMCommandCoordinator`（334 行），舊 extensions 縮成 36／32 行 adapter；`Prefs.swift` 1,195 → 258 行＋8 個領域檔；`PrefsStore.swift` 568 → 98 行＋6 個領域檔。管理程式 review 修正 MINIMAL 說明／控制項、搜尋索引與多詞查詢、ContextProfile suite 隔離、語境複製、快捷碼註解保留、釘選碼鎖定、AI 目錄建立、詞庫 variant 路徑與無障礙標籤等。詳見 `docs/audits/20261230-afm-llm-prefs-split-and-prefs-review.md`。
 - **一般聯想逾時測試**：隔離 controller harness 驗證一般聯想 0.3 秒後清除候選並隱藏面板、0 秒不清除（6/6）；`afmDisplayTimeout` metadata 移除 `afmSuggest` 依賴，schema／settings reference 同步。
 - 設定鍵由 84 增至 **85 鍵**（新增 `translationCustomCommands`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
-- 驗證：`./yabomish.sh test` **842 passed, 0 failed**；`tools/test_yabomishctl.py` 22 tests OK；`tools/test_skill_workflow.py` 6 tests OK；`gen_prefs_table.py --check`、`check-variant-matrix.rb`、full／nano build 通過。
+- 驗證：`./yabomish.sh test` **859 passed, 0 failed**（新增 `AFMProofread` 驗證與 `,,FIX` 派送測試）；`tools/test_yabomishctl.py` 22 tests OK；`tools/test_skill_workflow.py` 6 tests OK；`gen_prefs_table.py --check`、`check-variant-matrix.rb`、full／nano build 通過。
 
 ## [0.5.9-beta] - 2026-12-29
 

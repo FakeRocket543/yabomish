@@ -148,6 +148,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,P` | 打開設定程式 |
 | `,,SG` | 聯想開關 |
 | `,,FM` | AFM 補句快速開關（切換 AFM 停頓補全，不需進設定） |
+| `,,FIX` | AFM 保守校對最近語境（需先開啟 AFM；候選窗預覽，按 1／點擊套用，Esc 取消；只修明顯錯字與英文品牌大小寫） |
 | `,,Xxx` | 語境切換（預設：df/tw/ch/tc） |
 | `,,XS` | 儲存當前語境 |
 | `,,XI` | 顯示當前語境 |

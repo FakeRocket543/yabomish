@@ -1962,6 +1962,8 @@ testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()
 testAFMLanguage()
 testAFMLanguagePOC()
+testAFMProofreadCommand()
+testAFMProofreadValidation()
 testComposingCodeDisplay()
 testComposingCodeCasePref()
 testEnglishCaseHint()
@@ -2203,6 +2205,87 @@ func testModeSwitchHandoff() {
     check(!engine.adoptComposingCode(String(repeating: "a", count: 100)),
           "超長碼不投入 engine composing")
     check(!engine.adoptComposingCode("a*b"), "非字母碼不投入 engine composing")
+}
+
+func testAFMProofreadCommand() {
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    for c in [",", ",", "f", "i", "x"] { engine.handleLetter(c) }
+    checkEqual(engine.composing, ",,fix", ",,FIX 命令累積")
+    engine.handleSpace()
+    checkEqual(mock.proofreadRequests, 1, ",,FIX 派送 proofread 請求")
+    check(engine.composing.isEmpty, ",,FIX 清除組字")
+    check(mock.commits.isEmpty, ",,FIX 不直接送字")
+
+    engine.recordExternalCommitForAFM("這份報告己經完成了。")
+    engine.replaceAFMContextForProofread(original: "這份報告己經完成了。", corrected: "這份報告已經完成了。")
+    checkEqual(engine.afmContextText, "這份報告已經完成了。", "校對接受後更新 AFM 語境")
+}
+
+func testAFMProofreadValidation() {
+    let ok = AFMProofread.validate(original: "這份報告己經完成了。", candidate: "這份報告已經完成了。")
+    if case .corrected(let preview) = ok {
+        checkEqual(preview.corrected, "這份報告已經完成了。", "AFM 校對：己經→已經")
+        checkEqual(preview.diffSummary, "「己」→「已」", "AFM 校對：diff 摘要")
+        checkEqual(preview.panelCandidates.first, "這份報告已經完成了。", "AFM 校對：候選窗第一項為校正文字")
+    } else {
+        check(false, "AFM 校對：基本錯字應判可套用，實得 \(ok)")
+    }
+    if case .unchanged = AFMProofread.validate(original: "請你幫我確認一下時間，謝謝。",
+                                               candidate: "請你幫我確認一下時間，謝謝。") {
+        check(true, "AFM 校對：無錯字原樣輸出判 unchanged")
+    } else {
+        check(false, "AFM 校對：原樣輸出應判 unchanged")
+    }
+    if case .corrected = AFMProofread.validate(original: "我用 NVDIA 的顯卡跑 Llama 模型。",
+                                               candidate: "我用 NVIDIA 的顯卡跑 Llama 模型。") {
+        check(true, "AFM 校對：英文專名大小寫")
+    } else {
+        check(false, "AFM 校對：NVDIA→NVIDIA 應可套用")
+    }
+    if case .corrected = AFMProofread.validate(original: "蘋果的 iphone 和 macos 都很受歡迎。",
+                                               candidate: "蘋果的 iPhone 和 macOS 都很受歡迎。") {
+        check(true, "AFM 校對：iphone/macos 大小寫")
+    } else {
+        check(false, "AFM 校對：iphone/macos 應可套用")
+    }
+    if case .rejected = AFMProofread.validate(original: "請寄信到 test@example.com，主旨寫 IMPORTANT。",
+                                              candidate: "請寄信至 example.com，主旨寫 IMPORTANT。") {
+        check(true, "AFM 校對：拒收破壞 email")
+    } else {
+        check(false, "AFM 校對：應拒收 email 被改寫")
+    }
+    if case .rejected = AFMProofread.validate(original: "請不要改寫這句話：這是一個測式。",
+                                              candidate: "這是一個測驗。") {
+        check(true, "AFM 校對：拒收整句改寫")
+    } else {
+        check(false, "AFM 校對：應拒收丟句改寫")
+    }
+    if case .rejected = AFMProofread.validate(original: "這份報告己經完成了。",
+                                              candidate: "修正後：這份報告已經完成了。") {
+        check(true, "AFM 校對：拒收說明文字前綴")
+    } else {
+        check(false, "AFM 校對：應拒收含說明文字")
+    }
+    if case .rejected = AFMProofread.validate(original: "請你幫我確認一下時間，謝謝。",
+                                              candidate: "請您幫我確認一下時間，謝謝。") {
+        check(true, "AFM 校對：拒收人稱改寫")
+    } else {
+        check(false, "AFM 校對：應拒收你→您")
+    }
+    if case .rejected = AFMProofread.validate(original: "臺灣的颱風季節通常在夏天。",
+                                              candidate: "臺灣的颱風季節通常在夏季。") {
+        check(true, "AFM 校對：拒收同義詞改寫")
+    } else {
+        check(false, "AFM 校對：應拒收夏天→夏季")
+    }
+    if case .unchanged = AFMProofread.validate(original: "請寄信到 test@example.com，主旨寫 IMPORTANT。",
+                                               candidate: "請寄信到 test@example.com，主旨寫 IMPORTANT。") {
+        check(true, "AFM 校對：保留 email 原樣")
+    } else {
+        check(false, "AFM 校對：保留 email 應判 unchanged")
+    }
 }
 
 func testAFMLanguage() {
