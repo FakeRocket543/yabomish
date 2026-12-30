@@ -189,6 +189,7 @@ extension AITab {
         if mode == "http", clean, ai["command"] == nil {
             if base.contains("127.0.0.1:11434") { return "local:11434" }
             if base.contains("127.0.0.1:1234") { return "local:1234" }
+            if base.contains("127.0.0.1:8000") { return "local:8000" }
             if base.isEmpty { return "cloud" }
         }
         if mode == "agent",

@@ -46,7 +46,7 @@ extension AITab {
                         footnote: providerFootnote) {
             VStack(spacing: 8) {
                 labeledField("Base URL（API 網址）", text: $store.aiBaseURL,
-                             placeholder: "http://127.0.0.1:11434/v1")
+                             placeholder: "http://127.0.0.1:11434/v1（oMLX 用 :8000）")
                 labeledField("模型名稱", text: $store.aiModel,
                              placeholder: modelPlaceholder)
                 VStack(alignment: .leading, spacing: 3) {
@@ -57,7 +57,7 @@ extension AITab {
                             .padding(.horizontal, 12)
                     }
                 }
-                SecureField("API key（雲端必填，本機可留空；存系統鑰匙圈）", text: $store.aiAPIKey)
+                SecureField("API key（雲端必填；oMLX 等本機服務需要時填；存系統鑰匙圈）", text: $store.aiAPIKey)
                     .textFieldStyle(.roundedBorder)
                     .padding(.horizontal, 12)
                 // 全域設定一鍵複製成命名端點——provider 概念收斂後的橋
@@ -81,7 +81,7 @@ extension AITab {
 
     var providerFootnote: String {
         """
-        Base URL 填服務提供的網址（本機自架通常 http://127.0.0.1:11434/v1，雲端可從下方「已存端點 → 從服務商目錄新增」再「套用為連線」；這組是 ,,AI 與「跟隨預設」一鍵指令用的預設連線）。API key 到服務商後台複製——接本機服務可留空。
+        Base URL 填服務提供的網址（本機自架：Ollama http://127.0.0.1:11434/v1、LM Studio http://127.0.0.1:1234/v1、oMLX http://127.0.0.1:8000/v1；雲端可從下方「已存端點 → 從服務商目錄新增」再「套用為連線」；這組是 ,,AI 與「跟隨預設」一鍵指令用的預設連線）。API key 到服務商後台複製——接本機服務可留空，oMLX 若啟用驗證時填入其 API key。
         ⚠️ 風險提醒：本輸入法送出的 prompt／{clip} 剪貼簿內容會經過對方伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字請用 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。
         建議：文字場景挑平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
         """

@@ -5,6 +5,7 @@
 ### 新增
 
 - **摘要指令**：新增內建 `,,SUM`（預設繁體中文三行摘要）；`sumtw`／`sumus`／`sumjp` 三語摘要範本加入「匯入預設範本」，未匯入時也以內建 prompt 提供、匯入後可自訂。摘要家族沿用 `,,AI` 的 AI 來源與提示窗流程；內建摘要 `sum` 是唯一允許的 3 碼 preset 例外（只在 `,,` 命名空間觸發）。
+- **oMLX 本機 AI 支援**：設定精靈新增 oMLX `:8000` 探測；本機端點若要求 API key（401/403）仍會列出並提示確認服務身分，設定步驟可填 API key、模型名稱必填（oMLX 省略 model 回 422）。切換到本機目標時清空舊 key，避免雲端金鑰送到 localhost；oMLX 不放入一鍵指令的 `local:N`，改用已存端點。手動設定、`docs/usage.md` 與網站手冊同步補上 Ollama／LM Studio／oMLX 埠與驗證說明。實測記錄見 `docs/audits/20261230-omlx-cai-selftest.md`。
 
 ## [0.5.10] - 2026-12-30
 

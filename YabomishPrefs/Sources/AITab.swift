@@ -6,7 +6,7 @@ import SwiftUI
 /// AI 分頁：,,AI／,,PR（一鍵指令）的 AI 來源設定。
 ///
 /// 一般使用者走「設定精靈」：自動偵測可用的 AI（macOS 內建 fm／本機
-/// ollama、LM Studio／雲端服務商），選一個、填最少欄位、送一句實測。
+/// Ollama、LM Studio、oMLX／雲端服務商），選一個、填最少欄位、送一句實測。
 /// 進階使用者按「跳過精靈」直接編編輯指令／API 欄位（cli/http 兩種模式）。
 ///
 /// cli ：spawn aiCommand（預設 /usr/bin/fm respond，Apple Intelligence）。
@@ -44,6 +44,8 @@ struct AITab: View {
         let subtitle: String
         var baseURL: String = ""
         var models: [String] = []
+        /// 偵測到服務要求 API key（例如 oMLX 若啟用驗證）。
+        var requiresAuth: Bool = false
     }
 
     // MARK: 手動模式狀態（models.dev catalog）

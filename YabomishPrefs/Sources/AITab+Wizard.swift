@@ -61,7 +61,7 @@ extension AITab {
             SettingsSection {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text("正在偵測 Apple Intelligence 與本機服務（ollama、LM Studio）…")
+                    Text("正在偵測 Apple Intelligence 與本機服務（Ollama、LM Studio、oMLX）…")
                         .font(Typo.body).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 14)
@@ -123,17 +123,22 @@ extension AITab {
             let fmOK = FileManager.default.isExecutableFile(atPath: "/usr/bin/fm")
             async let ollama = Self.probe(port: 11434, title: "Ollama（本機）")
             async let lmstudio = Self.probe(port: 1234, title: "LM Studio（本機）")
+            async let omlx = Self.probe(port: 8000, title: "oMLX（本機）")
             var found: [AIOption] = []
             if fmOK {
                 found.append(AIOption(id: "builtin", kind: .builtin,
                                       title: "Apple Intelligence（內建）",
                                       subtitle: "免金鑰、離線可用，macOS 內建"))
             }
-            found.append(contentsOf: await [ollama, lmstudio].compactMap { $0 })
+            found.append(contentsOf: await [ollama, lmstudio, omlx].compactMap { $0 })
             found.append(AIOption(id: "cloud", kind: .cloud, title: "雲端服務商",
                                   subtitle: "OpenAI、Anthropic、Gemini 等（需 API key）"))
             options = found
-            detectedLocals = found.filter { $0.kind == .local }.compactMap { o in
+            // 需要驗證或模型的 oMLX 不放進一鍵指令的 local:N；
+            // preset 只能帶 baseURL，無法安全帶入金鑰／模型；改用「已存端點」參照。
+            detectedLocals = found.filter {
+                $0.kind == .local && !$0.requiresAuth && !$0.baseURL.contains(":8000")
+            }.compactMap { o in
                 o.baseURL.contains(":11434") ? (11434, o.title)
                     : o.baseURL.contains(":1234") ? (1234, o.title) : nil
             }
@@ -142,19 +147,53 @@ extension AITab {
         }
     }
 
+    /// 本機/雲端目標切換比較用：trim、去尾斜線、小寫，localhost 與 127.0.0.1 視為同址。
+    static func normalizedBaseURL(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        while s.hasSuffix("/") { s.removeLast() }
+        if s.hasPrefix("http://localhost") {
+            s = "http://127.0.0.1" + s.dropFirst("http://localhost".count)
+        } else if s.hasPrefix("https://localhost") {
+            s = "https://127.0.0.1" + s.dropFirst("https://localhost".count)
+        }
+        return s
+    }
+
+    static func isLocalBaseURL(_ raw: String) -> Bool {
+        let s = normalizedBaseURL(raw)
+        return s.hasPrefix("http://127.0.0.1") || s.hasPrefix("http://localhost")
+            || s.hasPrefix("https://127.0.0.1") || s.hasPrefix("https://localhost")
+            || s.hasPrefix("http://[::1]") || s.hasPrefix("https://[::1]")
+    }
+
     /// ollama 沒 pull 過模型時 /v1/models 回 data=[]——回 nil 之前先看 models：
     /// 有端點沒模型也列出（subtitle 退化），讓使用者知道服務在。
+    /// oMLX 之類需要 API key 的服務無 key 探測會回 401；仍列出端點並提示，
+    /// 由使用者在下一步填 key。
     static func probe(port: Int, title: String) async -> AIOption? {
         var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/models")!)
         req.timeoutInterval = 0.7
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
+        guard let (data, response) = try? await URLSession.shared.data(for: req) else { return nil }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 || status == 403 {
+            // 8000 是常見開發埠，401/403 不足以證明是 oMLX；用中性標題，
+            // 並提醒使用者先確認服務身分再填金鑰。
+            let displayTitle = port == 8000 ? "本機服務 :8000（可能是 oMLX）" : title
+            return AIOption(id: "port\(port)", kind: .local, title: displayTitle,
+                            subtitle: "需要 API key；請確認服務身分",
+                            baseURL: "http://127.0.0.1:\(port)/v1", models: [],
+                            requiresAuth: true)
+        }
+        guard status == 200,
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }
-        let models = ((obj["data"] as? [[String: Any]]) ?? [])
-            .compactMap { $0["id"] as? String }.sorted()
+        let rows = (obj["data"] as? [[String: Any]]) ?? []
+        let models = rows.compactMap { $0["id"] as? String }.sorted()
+        let isOmlx = rows.contains { (($0["owned_by"] as? String) ?? "").lowercased() == "omlx" }
+        let displayTitle = port == 8000 ? (isOmlx ? title : "本機服務 :8000") : title
         let sub = models.isEmpty ? "偵測到端點（尚未安裝模型）"
                                  : "本機服務，偵測到 \(models.count) 個模型"
-        return AIOption(id: "port\(port)", kind: .local, title: title, subtitle: sub,
+        return AIOption(id: "port\(port)", kind: .local, title: displayTitle, subtitle: sub,
                         baseURL: "http://127.0.0.1:\(port)/v1", models: models)
     }
 
@@ -166,6 +205,7 @@ extension AITab {
         Binding(
             get: { providerID },
             set: { id in
+                if id != providerID { wizAPIKey = "" }
                 providerID = id
                 guard let p = catalog.first(where: { $0.id == id }) else { return }
                 if let api = p.api { wizBaseURL = api }
@@ -179,26 +219,42 @@ extension AITab {
         case .builtin:
             break
         case .local:
-            localModel = opt.models.contains(store.aiModel) ? store.aiModel
-                        : (opt.models.first ?? "")
+            // 同一個本機端點重跑精靈時保留既有模型與 key；切換目標時清空，
+            // 避免把舊雲端 key 帶到 localhost，或把舊模型殘值帶到新服務。
+            let sameTarget = Self.normalizedBaseURL(opt.baseURL) == Self.normalizedBaseURL(store.aiBaseURL)
+            if sameTarget, !store.aiModel.isEmpty,
+               opt.models.isEmpty || opt.models.contains(store.aiModel) {
+                localModel = store.aiModel
+            } else if opt.models.contains(store.aiModel) {
+                localModel = store.aiModel
+            } else {
+                localModel = opt.models.first ?? ""
+            }
+            wizAPIKey = sameTarget ? store.aiAPIKey : ""
         case .cloud:
             // 進步驟前把現有設定拷進緩衝——之後全部走 wiz*，applyChoice 才落盤
-            wizBaseURL = store.aiBaseURL
-            wizModel = store.aiModel
-            wizAPIKey = store.aiAPIKey
-            // 從本機轉雲端時給個起點：只有儲存的網址是本機時，才連同網址與第一個模型一起換成起點服務商的值。
-            // 非本機的儲存網址保持原樣，避免覆寫使用者已設定的雲端連線。
-            let storedIsLocal = store.aiBaseURL.hasPrefix("http://127.0.0.1")
-                || store.aiBaseURL.hasPrefix("http://localhost")
-            if providerID == "custom", storedIsLocal,
-               let hit = catalog.first(where: { $0.id != "custom" }) {
-                providerID = hit.id
-                wizBaseURL = hit.api ?? ""
-                wizModel = hit.modelIDs.first ?? ""
-            }
-            if !catalog.isEmpty, providerID != "custom",
-               !catalog.contains(where: { $0.id == providerID }) {
-                providerID = "custom"
+            let storedIsLocal = Self.isLocalBaseURL(store.aiBaseURL)
+            if storedIsLocal {
+                // 從本機轉雲端：清掉本機 URL/model/key，避免把雲端 key 或
+                // 表單殘值帶回 localhost；有目錄就用第一個雲端服務商，否則空白自訂。
+                wizBaseURL = ""
+                wizModel = ""
+                wizAPIKey = ""
+                if let hit = catalog.first(where: { $0.id != "custom" }) {
+                    providerID = hit.id
+                    wizBaseURL = hit.api ?? ""
+                    wizModel = hit.modelIDs.first ?? ""
+                } else {
+                    providerID = "custom"
+                }
+            } else {
+                wizBaseURL = store.aiBaseURL
+                wizModel = store.aiModel
+                wizAPIKey = store.aiAPIKey
+                if !catalog.isEmpty, providerID != "custom",
+                   !catalog.contains(where: { $0.id == providerID }) {
+                    providerID = "custom"
+                }
             }
         }
         wizardStep = .configure
@@ -219,11 +275,13 @@ extension AITab {
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
         case .local:
-            SettingsSection(footnote: "選一個模型；之後隨時可以在下方手動區改。", footnoteInline: true) {
+            SettingsSection(footnote: "選一個模型；之後隨時可以在下方手動區改。oMLX 等服務可能需要 API key。", footnoteInline: true) {
                 VStack(alignment: .leading, spacing: 8) {
                     if chosen?.models.isEmpty == true {
-                        Text("服務沒回報模型清單，請稍後在手動區填模型名稱。")
+                        Text("服務沒回報模型清單（可能需要 API key）；請輸入模型名稱。")
                             .font(Typo.caption).foregroundStyle(Typo.warning)
+                        TextField("模型名稱（必填，例如 qwen2.5-0.5b）", text: $localModel)
+                            .textFieldStyle(.roundedBorder)
                     } else {
                         Picker("模型", selection: $localModel) {
                             ForEach(chosen?.models ?? [], id: \.self) { m in
@@ -232,9 +290,16 @@ extension AITab {
                         }
                         .pickerStyle(.menu)
                     }
+                    SecureField("API key（本機服務需要時填；存系統鑰匙圈）", text: $wizAPIKey)
+                        .textFieldStyle(.roundedBorder)
+                    if chosen?.requiresAuth == true {
+                        Text("此服務要求 API key；請確認服務身分後填入，避免把金鑰送給非預期的服務。")
+                            .font(Typo.caption).foregroundStyle(Typo.warning)
+                    }
                     HStack {
                         Button("上一步") { wizardStep = .choose }
-                        Spacer(); nextButton
+                        Spacer()
+                        nextButton.disabled(localModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -285,9 +350,10 @@ extension AITab {
         case .local:
             store.aiMode = "http"
             store.aiBaseURL = chosen?.baseURL ?? store.aiBaseURL
-            store.aiModel = localModel
-            // aiAPIKey 刻意不動：本機服務收到 Bearer 無害，清掉反而
-            // 讓使用者哪天切回雲端時失去已存的 key。
+            store.aiModel = localModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            // 本機目標可能不帶 key；一律以這次緩衝值取代舊 key，避免把
+            // 其他端點（例如雲端）的金鑰送給 localhost 服務。
+            store.aiAPIKey = wizAPIKey
         case .cloud:
             store.aiMode = "http"
             store.aiBaseURL = wizBaseURL

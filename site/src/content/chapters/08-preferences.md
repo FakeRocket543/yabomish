@@ -427,7 +427,7 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 |------|------|
 | **模式** | `本機指令` 或 `API 端點`，二擇一。一鍵指令可另選自己的 AI 來源 |
 | **本機指令樣板**（`aiCommand`） | argv 以空白切：第一欄是可執行檔，`{prompt}` 整欄替換，`{clip}` 代入剪貼簿。預設 `/usr/bin/fm respond {prompt}`（macOS 27 以上的 Apple Intelligence，在本機執行、免 key）。可換成任何「收 prompt、吐 stdout」的 CLI。逾時 30 秒 |
-| **API 連線**（`aiBaseURL`／`aiModel`） | OpenAI Chat Completions 相容端點。設定精靈與服務商目錄從 models.dev 帶入網址與模型，也可自填，例如 `http://127.0.0.1:11434/v1`。API key 存 macOS 鑰匙圈，GUI 遮蔽顯示。逾時 60 秒 |
+| **API 連線**（`aiBaseURL`／`aiModel`） | OpenAI Chat Completions 相容端點。設定精靈會偵測本機 Ollama（`:11434`）、LM Studio（`:1234`）、oMLX（`:8000`），也可自填，例如 `http://127.0.0.1:11434/v1`、`http://127.0.0.1:8000/v1`；服務商目錄從 models.dev 帶入網址與模型。API key 存 macOS 鑰匙圈，GUI 遮蔽顯示；oMLX 若啟用驗證請填其 API key 與模型名稱。逾時 60 秒 |
 | **已存端點** | 常用的網址、模型與 key 組合。一鍵指令可用「端點：〈名稱〉」參照，改一次全部生效 |
 | **一鍵指令** | commands.json `type:"preset"` 條目的編輯器：觸發碼一般為 4 至 16 個小寫字母（內建摘要 `sum` 為 3 碼例外）、名稱、prompt 樣板（`{clip}`／`{input}` 佔位符）、AI 來源。每列即時檢查觸發碼，有錯誤就不儲存 |
 
