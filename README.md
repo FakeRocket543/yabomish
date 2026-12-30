@@ -364,7 +364,11 @@ cd yabomish && ./yabomish.sh
 ```
 YabomishIM/Sources/
 ├── AppDelegate.swift              # IMKServer 啟動
-├── YabomishInputController.swift  # 按鍵處理、IMK 整合、session 管理、協調器組裝
+├── YabomishInputController.swift  # IMK 生命週期入口、宿主狀態與協調器組裝
+├── InputKeyMap.swift              # 實體鍵碼／注音／拼音鍵盤映射
+├── InputKeyRouter.swift           # 按鍵路由（英文／Shift／注音／拼音／特殊鍵）
+├── InputCursorLocator.swift       # 候選窗游標定位
+├── InputEngineEventHandler.swift  # InputEngine delegate／候選窗／貼上事件
 ├── AFMCompletionCoordinator.swift # AFM 停頓補全
 ├── LLMCommandCoordinator.swift    # ,,AI／LLM 指令流程
 ├── EnglishSuggestionCoordinator.swift # 英文聯想與 next-word
@@ -374,14 +378,16 @@ YabomishIM/Sources/
 ├── ModeIndicatorUI.swift          # 選單列／右下常駐模式指示器
 ├── CINImportCoordinator.swift     # 字表匯入流程
 ├── CINTable.swift                 # CIN 字表載入（mmap .bin + text fallback）
-├── CandidatePanel.swift           # 選字窗（游標/固定雙模式、VoiceOver）
+├── CandidatePanel.swift           # 選字窗本體（狀態／公開 API）
+├── CandidatePanelStyle.swift      # 選字窗字體／樣式快取
+├── CandidatePanel+*.swift         # 外觀、游標／固定佈局、滑鼠與右鍵互動
 ├── FreqTracker.swift              # 字頻學習 facade（佇列／快取）
 ├── FreqStore.swift                # 字頻 SQLite schema／查詢
 ├── FreqSync.swift                 # 字頻 JSON 遷移／syncFolder／iCloud
 ├── ZhuyinLookup.swift             # 注音反查 + 同音字 + 拼音查碼
 ├── DataDownloader.swift           # 語料下載（GitHub Release）
 ├── Prefs.swift                    # 偏好快照入口（Prefs+*.swift 分領域）
-├── YabomishInputController+*.swift # AFM／LLM／EnglishSuggest adapters
+├── YabomishInputController+*.swift # KeyRouting／EngineDelegate／SessionMode／English／AFM／LLM adapters
 ├── DomainOrderManager.swift       # 詞庫排序管理
 ├── DebugLog.swift                 # Debug 日誌
 └── Shared/                        # macOS / iOS 共用引擎

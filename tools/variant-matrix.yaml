@@ -47,7 +47,7 @@ features:
   # ── 核心輸入層(共有,語意不得分歧)─────────────────
   core-input:
     name: 組字/候選/送字核心
-    compile_unit: [InputEngine.swift, YabomishInputController.swift]
+    compile_unit: [InputEngine.swift, YabomishInputController.swift, InputKeyMap.swift, InputKeyRouter.swift, YabomishInputController+KeyRouting.swift, InputCursorLocator.swift, InputEngineEventHandler.swift, YabomishInputController+EngineDelegate.swift, YabomishInputController+SessionMode.swift]
     stable: in
     nano: in
     guard: none
@@ -199,7 +199,7 @@ features:
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)
-    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, YabomishInputController.swift, YabomishInputController+LLM.swift, LLMCommandCoordinator.swift]
+    compile_unit: [LLMPromptPanel.swift, Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, YabomishInputController.swift, YabomishInputController+LLM.swift, YabomishInputController+SessionMode.swift, LLMCommandCoordinator.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -261,7 +261,7 @@ features:
     guard: callsite
     tier_note: lite/full 差異之二:下載範圍由 corpusVariant 決定
     notes: >
-      DataDownloader 類編入但唯一呼叫端(controller:469-487)整段 #if !MINIMAL。
+      DataDownloader 類編入但唯一呼叫端(YabomishInputController+SessionMode.swift activateServer)整段 #if !MINIMAL。
       corpusVariant 在 nano suite=no-op 三重隔離(suite 隔離/消費者被閘/stub 吞);
       installer 不寫 nano suite 為刻意不變量——勿「修」成對齊。
 
@@ -281,14 +281,14 @@ features:
 
   candidate-panel:
     name: 選字窗
-    compile_unit: [CandidatePanel.swift, Shared/ComposingCodeDisplay.swift]
+    compile_unit: [CandidatePanel.swift, CandidatePanelStyle.swift, CandidatePanel+Appearance.swift, CandidatePanel+CursorLayout.swift, CandidatePanel+FixedLayout.swift, CandidatePanel+Interaction.swift, Shared/ComposingCodeDisplay.swift]
     stable: in
     nano: in
     guard: none
     prefs_keys: [panelPosition, fixedAlignment, fixedAlpha, fixedYOffset, fixedAvoidance, fixedAvoidanceGap, fontSize, fixedFontSize, composingCodeCase, showActivateToast, englishStyleLinked, engTextColor, engFontName, engPanelAlpha]
     notes: >
-      OQ-4 解答:fontSize=游標模式(CandidatePanel.swift:557)、
-      fixedFontSize=固定模式(:700,模式標籤 :774 取 0.65 倍)。
+      OQ-4 解答:fontSize=游標模式(CandidatePanel+CursorLayout.swift)、
+      fixedFontSize=固定模式(CandidatePanel+FixedLayout.swift,模式標籤取 0.65 倍)。
       2026-12-16 修復:右鍵字體選單寫對應模式鍵(isFixedMode 分派
       fixedFontSize/fontSize)並即時重建,兩模式各自記憶(f2b1cfd)。
       composingCodeCase（issue #49）僅改中文組字顯示（marked text＋固定窗
@@ -312,7 +312,7 @@ features:
 
   activate-toast:
     name: 模式提示／切入提示 toast
-    compile_unit: [YabomishInputController.swift, HUDToastPresenter.swift, Shared/EnglishCaseHint.swift]
+    compile_unit: [YabomishInputController.swift, InputKeyRouter.swift, InputEngineEventHandler.swift, HUDToastPresenter.swift, Shared/EnglishCaseHint.swift]
     stable: in
     nano: in
     guard: none
@@ -370,18 +370,18 @@ features:
 
   shortcut-custom:
     name: 鍵位行為自訂
-    compile_unit: [YabomishInputController.swift]
+    compile_unit: [InputKeyRouter.swift, InputKeyMap.swift, YabomishInputController+EnglishSuggest.swift]
     stable: in
     nano: in
     guard: none
     notes: >
       v3 修正(OQ-4 實證):無檔案型快捷鍵載入器;實際可調面=
-      englishToggleKey(controller:1031-1043)/shiftDigitOutput(:657-664)
+      englishToggleKey(InputKeyRouter flags/shift handling)/shiftDigitOutput(InputKeyRouter shift-digit path)
       defaults 鍵,兩變體皆活。「nano 鍵位寫死」舊註不實。
 
   input-mode-policy:
     name: 啟用時輸入模式政策(三檔+per-app記憶)
-    compile_unit: [YabomishInputController.swift, Prefs.swift, Prefs+Mode.swift, Prefs+Migration.swift]
+    compile_unit: [YabomishInputController.swift, YabomishInputController+SessionMode.swift, Prefs.swift, Prefs+Mode.swift, Prefs+Migration.swift]
     stable: in
     nano: in
     guard: none
@@ -421,7 +421,7 @@ features:
   # ── 介面骨架(兩個選單面!)─────────────────────────
   im-menu:
     name: 輸入法選單(系統輸入選單下拉)
-    compile_unit: [YabomishInputController menu() ~L310]
+    compile_unit: [YabomishInputController+SessionMode.swift menu()]
     stable: minimal
     nano: custom
     guard: if-minimal
@@ -433,7 +433,7 @@ features:
 
   panel-context-menu:
     name: 選字窗右鍵選單
-    compile_unit: [CandidatePanel.swift:930-980]
+    compile_unit: [CandidatePanel+Interaction.swift rightMouseDown]
     stable: in
     nano: in
     guard: none

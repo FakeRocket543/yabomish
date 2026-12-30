@@ -13,7 +13,7 @@ extension YabomishInputController: EnglishSuggestionHost {
     }
 
     func englishCursorRect(for client: NSObjectProtocol & IMKTextInput, markedLength: Int) -> NSRect {
-        Self.queryCursorRect(client: client, markedLength: markedLength)
+        InputCursorLocator.queryCursorRect(client: client, markedLength: markedLength)
     }
 
     func handleEnglishSuggest(keyCode: UInt16, wantShift: Bool,

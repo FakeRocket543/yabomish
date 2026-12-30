@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BIN="$(mktemp -t yabomish_panel_e2e)"
-EXCLUDE="CINImportCoordinator|PrefsWindow|DomainCardView|DomainCollectionController|DomainOrderManager|ModeToast|AppDelegate|YabomishInputController|ClipboardActionCoordinators|EnglishSuggestionCoordinator|HUDToastPresenter|DebugLog|ModeIndicatorUI|CandidatePanel|AFMCompletionCoordinator|LLMCommandCoordinator"
+EXCLUDE="CINImportCoordinator|PrefsWindow|DomainCardView|DomainCollectionController|DomainOrderManager|ModeToast|AppDelegate|YabomishInputController|InputKeyRouter|InputEngineEventHandler|InputCursorLocator|ClipboardActionCoordinators|EnglishSuggestionCoordinator|HUDToastPresenter|DebugLog|ModeIndicatorUI|CandidatePanel|AFMCompletionCoordinator|LLMCommandCoordinator"
 SOURCES=$(find Sources Sources/Shared -maxdepth 1 -name '*.swift' | grep -Ev "$EXCLUDE" | sort -u)
 echo "Compiling panel e2e..."
 swiftc \
@@ -14,6 +14,6 @@ swiftc \
   -sdk "$(xcrun --show-sdk-path)" \
   -framework Foundation -framework AppKit -framework Cocoa -framework AVFoundation -framework Carbon -lsqlite3 \
   -o "$BIN" \
-  $SOURCES Sources/DebugLog.swift Sources/CandidatePanel.swift Tests/Stubs.swift Tests/test_horizontal_panel.swift
+  $SOURCES Sources/DebugLog.swift Sources/CandidatePanel*.swift Tests/Stubs.swift Tests/test_horizontal_panel.swift
 echo "Running panel e2e..."
 "$BIN"

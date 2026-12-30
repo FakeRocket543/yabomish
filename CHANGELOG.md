@@ -8,8 +8,9 @@
 - **可選錯誤提示音（#72）**：設定 → 介面新增「錯誤提示音」開關、音量與試聽；預設關閉。只在需要提醒的失敗時播放：翻譯／OCR 的驗證或執行失敗、`,,V` 系列剪貼簿無文字／無圖片、`,,AI`／一鍵指令與 `commands.json` 自訂指令失敗；一般打字錯誤、未知命令與組字中按鍵不響。同一錯誤 0.9 秒內不重複；安全輸入與系統靜音下不出聲，HUD 文字仍保留。
 - **AAC 音效素材**：13 個 `.m4a`（AAC-LC、44.1 kHz、單聲道、96 kbps，合計約 39 KB）隨 IM 與偏好設定 App 打包；素材全部源自 CC0 錄音（BigSoundBank、Freesound 801118、Chosic、OpenGameArt），出處、處理與 SHA-256 見 `docs/licenses/sounds.md`，App 內建 `Sounds/ATTRIBUTION.md` 與 SoundType MIT 授權，關於頁與 `NOTICE` 同步列出。
 
-### 文件與工程
+ ### 文件與工程
 
+- **God class 第三輪重構**：`YabomishInputController.swift` 1,319 → 197 行，按鍵路由抽成 `InputKeyMap`／`InputKeyRouter`，engine delegate／候選窗事件抽成 `InputEngineEventHandler`，session／模式流程移入 `YabomishInputController+SessionMode.swift`；`CandidatePanel.swift` 1,142 → 376 行，拆出 `CandidatePanelStyle`、外觀、游標佈局、固定佈局與互動五個專責檔。對外行為與設定鍵不變；variant matrix、測試排除清單與文件架構樹同步更新。
 - 設定鍵由 86 增至 **90 鍵**（新增 `typewriterSoundEnabled`／`typewriterSoundVolume`／`errorSoundEnabled`／`errorSoundVolume`）；`docs/settings-schema.json`、`docs/settings-reference.md`、`skills/yabomish-settings`、`docs/usage.md`、App 說明、README、網站手冊與 FAQ 同步更新；設定搜尋索引新增兩個音效項目。
 - 管理程式「說明」頁新增無條件「AI 助手與本機 skill」引導與搜尋索引，說明如何以 `omp --skill=skills/yabomish-settings`（或其他 agent skills 目錄）載入、請 agent 用 `tools/yabomishctl.py` 開關功能，以及 CLI 與 GUI 共用 suite／廣播機制；`README.md`、`docs/usage.md`、`help.md`、網站手冊同步補上。音效相關說明全面更新為固定鍵音、標點獨立音、低延遲播放與高速打字者關閉建議、實際 keyDown 範圍、錯誤提示音實際觸發範圍與 CC0／SoundType MIT 出處。
 - 建置與打包清單（`yabomish.sh`、`tools/release.sh`）同步加入 `Resources/Sounds` 與 `SoundEffectPolicy.swift`；`run_tests.sh`／`run_panel_e2e.sh` 連結 AVFoundation／Carbon。
