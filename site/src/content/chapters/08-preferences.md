@@ -100,6 +100,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 此頁控制中／英模式怎麼切換，以及安全欄位的放行行為。
 
+![切換分頁](/yabomish/images/prefs-switching.webp)
+
 ### 中英切換鍵
 
 四張選項卡擇一：
@@ -138,6 +140,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 此頁管理英文模式的補全與個人詞庫。
 
+![英數分頁](/yabomish/images/prefs-english.webp)
+
 | 設定 | 說明 |
 |------|------|
 | **英文聯想輸入**（預設開） | 英文模式打字時，候選窗即時顯示單字補全（約 1 萬常用詞＋自訂詞）；數字鍵或點選送字。沒有匹配且打滿 3 個字母時，候選列出現「＋前綴」可把新詞加入自訂詞。密碼欄位不啟用 |
@@ -150,7 +154,7 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 此分頁管理聯想輸入的層序（三層文字來源＋Emoji 卡）、詞庫來源、與獨立開關的 AFM 停頓補全。
 
-![聯想頁](/yabomish/images/prefs-suggest-top.webp)
+![聯想頁](/yabomish/images/prefs-suggest.webp)
 
 ### 聯想輸入與語料
 
@@ -229,6 +233,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 ## 8.6 一般詞庫
 
+![一般詞庫分頁](/yabomish/images/prefs-general-domains.webp)
+
 共 **12 張卡片**，每張代表一個詞庫類別：
 
 > NER 詞組、萌典詞組、成語、晶晶體（台式中英夾雜）、中國流行語、歇後語、台灣俗諺、客語辭典、台灣地名、學科術語、韓語漢字詞、日本熟語
@@ -298,6 +304,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 ## 8.9 候選窗
 
 此頁調整選字窗的位置、字體與顯示行為。
+
+![候選窗分頁](/yabomish/images/prefs-candidate.webp)
 
 ### 選字窗位置
 
@@ -379,6 +387,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 此頁控制切換中／英、進出特殊模式、英文 Caps Lock 大小寫或切入輸入法時，螢幕中央的大字提示。
 
+![模式提示分頁](/yabomish/images/prefs-toast.webp)
+
 | 設定 | 說明 |
 |------|------|
  | **顯示模式提示**（預設開，`showActivateToast`） | 模式 HUD 的統一總開關：控制中英切換、特殊模式進出（速打／慢打／注音查碼／拼音查碼／同音字 `,,TO` 等）、英文 Caps Lock「ABC／abc」與切入提示。關閉後上述模式提示都不顯示；**指令回饋與錯誤訊息（含 `,,C`）、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示** |
@@ -395,6 +405,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 
 ## 8.11 介面
 
+![介面分頁](/yabomish/images/prefs-appearance.webp)
+
 | 設定 | 說明 |
 |------|------|
 | **介面外觀** | 三態：自動（跟隨系統深淺色，預設）／淺色／深色——套用於候選字窗、固定模式列與切換提示，設定視窗同步切換方便預覽 |
@@ -408,6 +420,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 ## 8.12 AI
 
 `,,AI` 與一鍵指令（`,,INSG`／`,,PR`）共用的後端設定，切換即時生效：
+
+![AI 分頁](/yabomish/images/prefs-ai.webp)
 
 | 設定 | 說明 |
 |------|------|
@@ -425,6 +439,8 @@ Yabomish 的所有設定都集中在獨立的設定程式 **YabomishPrefs.app** 
 ## 8.13 說明
 
 頁內含共用說明文件（`help.md`）與 App 內建速查：
+
+![說明分頁](/yabomish/images/prefs-help.webp)
 
 - **設定關聯圖** — 圖解（雙主題 PNG）＋可折疊文字樹：父開關關閉時子項灰階並標註原因；涵蓋聯想輸入、英文聯想輸入、選字窗位置、描邊等關聯
 - **情境 FAQ** — 方向鍵、AFM 停留、數字鍵、不下載語料、英文補全、固定窗遮擋等常見症狀解法

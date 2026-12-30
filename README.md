@@ -79,6 +79,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 暫時英文 | 按住 Shift |
 | 全型空格 | Shift+Space |
 | 命令模式 | `,,` + 命令碼 + Space |
+| 系統翻譯 | `,,TR`（複製文字或圖片；目標設定在 設定 → 翻譯） |
+| 圖片 OCR | `,,VA`（圖片辨識後套用簡繁／台灣用語轉換） |
 | 注音查碼 | `,,ZH` |
 | 拼音查碼 | `,,PYS` / `,,PYT` |
 | 同音字 | `,,TO` |
@@ -224,7 +226,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 ## 設定程式（YabomishPrefs.app）
 
-獨立 GUI 設定 App，採 macOS 系統設定式側邊欄（支援搜尋設定項目）：
+獨立 GUI 設定 App，採 macOS 系統設定式側邊欄（支援搜尋設定項目）；側邊欄順序為 輸入 → 翻譯 → 切換 → 模式提示 → 英數 → 聯想 → 一般詞庫 → 專業詞庫 → 快捷碼 → 候選窗 → 介面 → AI → 說明 → 關於。
 
 **運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／`,,FM`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 與 `tools/yabomishctl.py` 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
 
@@ -242,22 +244,25 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **關於** — 版本與建置編號、回報問題、語料來源與授權（含炸蝦圖示 Twemoji CC-BY 4.0 署名）、同步資料夾、原始碼連結
 - **AI**：一鍵指令（觸發碼、名稱、樣板、AI 來源）、預設 API 連線、已存端點、設定精靈、設定包匯入匯出。設定程式把 API key 存在 macOS 鑰匙圈，不寫入 ai-endpoints.json。觸發碼與空碼規則見 [docs/usage.md](docs/usage.md)
 
-| 輸入 | 翻譯 | 聯想 |
+| 輸入 | 翻譯 | 切換 |
 |:---:|:---:|:---:|
-| ![輸入](docs/images/prefs-input.webp) | ![翻譯](docs/images/prefs-translation.webp) | ![聯想](docs/images/prefs-suggest-top.webp) |
+| ![輸入](docs/images/prefs-input.webp) | ![翻譯](docs/images/prefs-translation.webp) | ![切換](docs/images/prefs-switching.webp) |
 
-| 一般詞庫 | 專業詞庫（28 本） |
-|:---:|:---:|
-| ![一般詞庫](docs/images/prefs-suggest-bottom.webp) | ![專業詞庫](docs/images/prefs-pro-domains.webp) |
-
-| 快捷碼 | 候選窗 | 介面 |
+| 模式提示 | 英數 | 聯想 |
 |:---:|:---:|:---:|
-| ![快捷碼](docs/images/prefs-shortcuts.webp) | ![候選窗](docs/images/prefs-candidate.webp) | ![介面](docs/images/prefs-appearance.webp) |
+| ![模式提示](docs/images/prefs-toast.webp) | ![英數](docs/images/prefs-english.webp) | ![聯想](docs/images/prefs-suggest.webp) |
 
+| 一般詞庫 | 專業詞庫（28 本） | 快捷碼 |
+|:---:|:---:|:---:|
+| ![一般詞庫](docs/images/prefs-general-domains.webp) | ![專業詞庫](docs/images/prefs-pro-domains.webp) | ![快捷碼](docs/images/prefs-shortcuts.webp) |
 
-| AI | 關於 |
+| 候選窗 | 介面 | AI |
+|:---:|:---:|:---:|
+| ![候選窗](docs/images/prefs-candidate.webp) | ![介面](docs/images/prefs-appearance.webp) | ![AI](docs/images/prefs-ai.webp) |
+
+| 說明 | 關於 |
 |:---:|:---:|
-| ![AI](docs/images/prefs-ai.webp) | ![關於](docs/images/prefs-about.webp) |
+| ![說明](docs/images/prefs-help.webp) | ![關於](docs/images/prefs-about.webp) |
 
 首次開啟有四頁引導（匯入字表 → 加入輸入方式 → 首次設定 → 常用快捷鍵）：第三頁提供快速模版（傳統純粹／推薦／文書工作）並可直接決定聯想語料（基本款／全量／暫不用）、AFM 停頓補全（macOS 26+）、中英切換鍵、聯想輸入與方向鍵瀏覽行為，不必事後翻設定；找不到輸入法時才需登出再登入。之後可在「說明」頁按「重新執行啟動精靈」重看。
 

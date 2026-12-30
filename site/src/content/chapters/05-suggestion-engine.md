@@ -35,7 +35,7 @@ order: 5
 
 ### Layer 2：詞庫
 
-![專業詞典](/yabomish/images/prefs-domains.webp)
+![一般詞庫](/yabomish/images/prefs-general-domains.webp)
 
 以詞組為單位，直接匹配前一字或前幾字對應的詞典條目。
 
@@ -59,6 +59,8 @@ order: 5
 **專業詞典（28 本）：**
 
 資料來源為國家教育研究院樂詞網（NAER）及維基百科，分為五大類：
+
+![專業詞庫](/yabomish/images/prefs-pro-domains.webp)
 
 | 大類       | 包含領域                           |
 |-----------|------------------------------------|

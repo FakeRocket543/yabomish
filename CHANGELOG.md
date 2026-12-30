@@ -13,6 +13,7 @@
 
 ### 修正
 
+- **移除 AFM 保守校對 POC**：實測 AFM 無法可靠區分繁簡或進行錯字／專有名詞校訂（issue #68），移除 `,,FIX` 指令、相關設定 UI、文件與測試；AFM 維持停頓補全用途，不提供自動校對。詳見 `docs/audits/20261230-afm-autocorrect-feasibility.md`。
 - **翻譯／OCR 長文進度與安全交付**：`,,TR` 與 `,,VA` 進度改為持續狀態 HUD（完成／錯誤訊息停留 3 秒），不再沿用 0.6 秒模式提示；長文（>400 字）以每段 400 字分段翻譯並回報段數進度。來源／辨識結果 ≤200 字且 1 秒內完成、焦點／游標（選取範圍）／剪貼簿未變且不在組字中才自動貼上；超過 200 字、耗時超過 1 秒或任一狀態變更時改放剪貼簿並提示按 `Cmd+V` 貼上（或 `,,V`）；中途剪貼簿已變更則保留新內容、不覆寫也不貼上。翻譯與 OCR 共用 request token，避免舊動作的結果或進度覆蓋新動作 HUD。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
 - **翻譯設定頁使用說明與貼上引導**：翻譯／OCR 完成放入剪貼簿時，HUD、App 說明與文件統一建議按 `Cmd+V` 貼上（或 `,,V`）；設定 → 翻譯新增「使用說明」區塊，列出翻譯步驟、單次指定語言、200 字／1 秒自動貼上條件、剪貼簿變更保護與圖片 OCR 操作。
 
@@ -23,6 +24,7 @@
 - **一般聯想逾時測試**：隔離 controller harness 驗證一般聯想 0.3 秒後清除候選並隱藏面板、0 秒不清除（6/6）；`suggestDisplayTimeout` metadata 依賴 `suggestEnabled`（AFM 的 `afmDisplayTimeout` 依賴 `afmSuggest`），schema／settings reference 同步。
 - 設定鍵由 84 增至 **86 鍵**（新增 `translationCustomCommands` 與 `suggestDisplayTimeout`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
 - **翻譯設定頁**：設定程式新增獨立「翻譯」分頁（tag 13），集中系統翻譯目標語言、自定義翻譯指令、指令後綴速查與使用說明；輸入頁移除原重複區塊。設定程式、App 說明、README、`docs/usage.md`、網站手冊、variant matrix 與 `yabomish-settings` skill 的頁面路徑統一為 設定 → 翻譯；`docs/settings-schema.json`／`docs/settings-reference.md` 補上 UI 位置。14 頁 GUI（nano 10 頁）。
+- **文件、FAQ 與截圖全面更新**：README、`docs/usage.md`、網站手冊、App 說明與 FAQ 補上 `,,TR` 圖片 OCR fallback、`,,VA` 用途差異、聯想／AFM 分開秒數與可獨立開關說明；重拍設定程式全部 14 頁截圖（新增切換、英數、聯想、一般詞庫、模式提示、介面、說明），同步更新 `docs/images/`、`images/` 與 `site/public/images/`；網站頁尾版本更新為 v0.5.10。
 - **翻譯／OCR 長文交付測試**：新增 `ClipboardDeliveryPolicy` 決策測試（短句快速自動貼上、剪貼簿變更優先、焦點／組字／選取／長文／慢速）與 `TranslationSupport.splitIntoChunks` 測試（段落、emoji grapheme、1500 字上限）；實測 Translation.framework 790 字分 2 段、progress 1/2→2/2、耗時 10.28 秒。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
 - 驗證：`./yabomish.sh test` **885 passed, 0 failed**（含 CLI 22 tests、skill workflow 6 tests）；`gen_prefs_table.py --check`（86 鍵）、`check-variant-matrix.rb`（38 rows）、full／nano build、panel e2e（35 passed）、`cd site && npm run build`（13 pages）與 `git diff --check` 全部通過；`docs/audits/20261230-tr-image-ocr-fallback.md` 另記錄實際 Vision + Translation harness。
 
