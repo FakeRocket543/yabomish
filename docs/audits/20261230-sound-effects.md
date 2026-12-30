@@ -113,6 +113,15 @@
 | 效能實測 | 新 `AVAudioEngine` player（80 keys、50 ms 間隔）：預載 121.0 ms 一次；按鍵呼叫平均 **0.064 ms**、最大 0.592 ms；播放期間 CPU 121.6 ms／4.32 s（**2.81% 單核**）；預載後閒置 2.01 s 仍佔 50.9 ms（**2.54% 單核**，停用後釋放）。舊 `AVAudioPlayer` 路徑：呼叫平均 2.57 ms、最大 97.70 ms（主執行緒阻塞風險）。 |
 | 視覺驗收 | 實機 0.5.16 build 設定程式「介面」頁截圖確認；見 `docs/images/prefs-appearance.webp` |
 
+## 0.5.16 候選封裝
+
+- DMG：`Yabomish-0.5.16.dmg`（5,691,813 bytes，SHA-256 `6b14d684a8d32575cbae636f7d1201c9eb87b64a8f712bf12b78b15de8231db8`）
+- Notarization：submission `a5ca4268-5579-497e-8c9e-5e2e040c1f92` → **Accepted / Ready for distribution**；`xcrun stapler validate` 通過
+- `spctl --assess`：安裝器、`YabomishIM.app`、`YabomishPrefs.app` 皆 `accepted / Notarized Developer ID`（Developer ID Application: CHIH HSIAN LIN, 2SYA986D7H）
+- 內含版本：`0.5.16`／build `0.5.16.20261230.2349.99aafae`；universal `x86_64 arm64`
+- 兩個 App bundle 的 `Contents/Resources/Sounds/` 皆含 13 個 AAC、`ATTRIBUTION.md`、`SoundType-MIT.txt`
+- 候選測試期間 `corpus_manifest.json` 維持指向已存在 Release 的 `0.5.9-beta` 語料包；正式 release 前依 SOP 重產 manifest 與語料 zip，避免試用版首次下載 404
+
 ## 已知限制
 
 - 打字機音效跟隨實體 keyDown（不是 commit）；嘸蝦米組字每字 2–4 碼，因此每碼一聲。選字數字鍵與 `,,` 指令字元也會響；不喜歡可關閉。
@@ -121,3 +130,5 @@
 - 尚未做人工聽感驗收（音效以 CC0 實錄素材、AAC 解碼、預載與 UI 試聽按鈕確認）；可按「試聽」由使用者確認喜歡的音量與音色。
 - 本機 skill 與 `tools/yabomishctl.py` 位於 repo，不隨 DMG/App 打包；只有安裝版時需 clone repo 才能用 agent CLI 流程。
 - iTerm2 配色周邊（#73）只開 issue 調研，未在本分支實作。
+- 全鍵盤獨立音效查證（2026-12-30）：免費 CC0 路徑目前沒有 26 字母各一檔；Keyslam typewriter packs 是 Selectric 20 takes／Olivetti 25 takes（從單一錄音切段，非逐字母）。商業 Epic Stock Media／Khron Studio `Typewriters Memories`（1008 files、4 台機器、明確包含 each letter 獨立鍵擊）存在，但為付費 royalty-free、192 kHz/24-bit 約 6GB，且需確認可重散布於 App 的授權；本版未採用。
+- 版權標示：`docs/licenses/sounds.md`（來源、作者、CC0／SoundType MIT、處理、SHA-256）、`YabomishIM/Resources/Sounds/ATTRIBUTION.md`、`SoundType-MIT.txt`（repo 與 App bundle）、根目錄 `NOTICE`、關於頁與 README／網站手冊均已載明。
