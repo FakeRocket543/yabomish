@@ -138,6 +138,12 @@ enum CommaCommandRunner {
     /// 最近一次 reload 略過的條目或整檔（設定程式可讀取顯示）。
     private(set) static var skippedEntries: [SkippedEntry] = []
 
+    /// Number of configured shell entries; surfaced after `,,RL` so a reload
+    /// that introduced shell commands cannot happen silently.
+    static var shellCommandCount: Int {
+        commands.values.filter { $0.type == "shell" }.count
+    }
+
     /// reload 略過的項目。file 為檔名，key 為條目鍵（整檔問題時為空字串），reason 為簡短原因。
     struct SkippedEntry: Equatable {
         let file: String

@@ -18,6 +18,7 @@
 
 - **語料 zip 白名單**（`DataDownloader.swift`）：只接受 `Bigram/Trigram/Word/…` 語料檔、`terms_*.bin`、`emoji_char_map.json`、`region_*.txt`；拒絕 `commands.json`、`ai-endpoints.json`、snippets、Plugins 與任何含路徑／`..`／反斜線項目。解壓 staging 搬移前再驗一次，避免下載內容覆寫設定或注入 `shell` 指令。
 - **AI Keychain 帳號綁定**（`CommaCommandRunner.authorizedKeyAccount`／`LLMCommandCoordinator.runAIHTTP`）：`endpoint/<名稱>` 只在目標 Base URL 與該端點一致時才讀 Keychain，`default` 只在全域 Base URL 時使用；拒絕任意帳號名稱，避免被篡改的 `commands.json` preset 把已存 API key 外送到攻擊者 URL。
+- **`,,RL` shell 提示與測試**：重載自訂指令後若含 shell 條目會提示數量；補上 `DataDownloader.hashMatches`（SHA-256 相符／不符／缺檔）、`FreqTracker.suppressRecording`、`CommaCommandRunner.shellCommandCount` 回歸測試；摘要見 `docs/security.md`。
 - **CIN 資源上限**（`CINCompiler.swift`、`CINTable.swift`、`CINImportCoordinator.swift`）：統一 100 MB／500,000 行上限；匯入前先檢查檔案大小，編譯器與 fallback parser 都不讀超限檔案。
 - **本機權限**（`Constants.swift`、`FreqStore.swift`）：Application Support 目錄收緊為 `0700`；`freq.db`／WAL／SHM、`commands.json`、`ai-endpoints.json`、`user_snippets.json`、`liu.cin`、`liu.bin`、`debug.log` 等敏感檔收緊為 `0600`。
 - **Skill 邊界**：`skills/yabomish-settings/SKILL.md` 新增安全規則（不得自行 `--allow-risky`、不得修改 commands/AI/Plugins/skill、不得執行網路或 shell 腳本）；已註冊的 profile skill 改為固定版本 copy，不再 symlink 到工作 repo；`tools/test_skill_workflow.py` 新增危險指令掃描測試。
@@ -46,6 +47,9 @@
 | CIN 超大檔 | unit test 用 sparse >100 MB 檔與超行數檔呼叫 `CINCompiler.compile` | 通過：回傳 0、不產生 bin |
  | 語料 zip 覆寫 | 建構含 `commands.json` + `bigram.bin` 的 zip；另建合法白色名單 zip | 通過：惡意 zip 被拒且不寫 `commands.json`；合法 zip 正常解壓 |
 | AI Keychain 目標綁定 | 單元測試：endpoint 相符／不符、default 相符／不符、任意帳號 | 通過：只有相符的 Base URL 才會回傳可讀取的 keyAccount；不符與任意帳號皆回 nil |
+| 語料 SHA-256 | `testSecurityCorpusSHA256Verification`：相符／不符／缺檔 | 通過：相符才回 true，不符與缺檔回 false |
+| 安全輸入字頻抑制 | `testSecuritySuppressedFrequencyRecording`：suppress 時 record/bigram/lookup/pin；解除後恢復 | 通過：抑制期間無 pin／無查字歷史、不影響排序；解除後正常記錄 |
+| shell 重載警示 | `testSecurityReloadShellCommandCount`：shell（含殘缺）、text、open 混合 | 通過：計數 2，`,,RL` 會提示 shell 數量 |
 | Skill CLI 安全 | `tools/test_skill_workflow.py`（風險鍵、敏感鍵、profile、命令範例）＋新增 skill 危險指令掃描 | 通過：既有 6 項＋新掃描皆 OK；不執行 `aiCommand`、`aiAPIKey` 不外洩 |
 | Debug log 隱私 | 以 isolated `DebugLog` 編譯探針：`muted=true` 寫入信用卡樣本；再檢查檔案權限與 marker | 通過：muted 時 `bytes=0`；正常寫入 `mode=600`；信用卡字串未出現 |
 | 字頻 DB 抑制 | 以 isolated `FreqTracker(dir:)`：`suppressRecording=true` 記錄 code/bigram/lookup；對照組關閉抑制 | 通過：抑制組 DB 無敏感字串；對照組可寫入，證明探針有效 |
@@ -64,7 +68,7 @@
 
 ## 驗證（本輪最後一次修改後）
 
-- `./yabomish.sh test`：**981 passed, 0 failed**（含 AI keyAccount 綁定回歸測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
+- `./yabomish.sh test`：**989 passed, 0 failed**（含 AI keyAccount 綁定、SHA-256、freq 抑制、shell 計數回歸測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
 - `python3 tools/test_skill_workflow.py -v`：7/7 OK；discoverability `registered=True`
 - `./yabomish.sh build full`、`./yabomish.sh build nano`：成功
 - `cd site && npm run build`：13 pages 成功（含更新後的 AI keyAccount 說明）

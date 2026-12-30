@@ -108,6 +108,57 @@ func testSecurityCorpusZipAllowlist() {
           "valid corpus zip extracts terms_*.bin")
 }
 
+func testSecurityCorpusSHA256Verification() {
+    let dir = securityTempDir("sha")
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+    let file = dir + "/data.zip"
+    try? Data("hello".utf8).write(to: URL(fileURLWithPath: file))
+    let expected = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    check(DataDownloader.hashMatches(fileURL: URL(fileURLWithPath: file), expectedSHA256: expected),
+          "matching SHA-256 is accepted")
+    check(!DataDownloader.hashMatches(fileURL: URL(fileURLWithPath: file),
+                                      expectedSHA256: String(repeating: "0", count: 64)),
+          "mismatched SHA-256 is rejected")
+    check(!DataDownloader.hashMatches(fileURL: URL(fileURLWithPath: dir + "/missing"),
+                                      expectedSHA256: expected),
+          "missing file fails SHA-256 verification")
+}
+
+func testSecurityReloadShellCommandCount() {
+    let fx = makeCommandFixture(commands: #"{"sh1":{"type":"shell","run":"echo hi"},"sh2":{"type":"shell"},"tx":{"type":"text","text":"x"},"op":{"type":"open","app":"Calculator"}}"#)
+    CommaCommandRunner.reload(path: fx.path)
+    defer {
+        CommaCommandRunner.reload()
+        try? FileManager.default.removeItem(atPath: fx.dir)
+    }
+    checkEqual(CommaCommandRunner.shellCommandCount, 2,
+               "reload counts shell entries (including malformed shell entries)")
+}
+
+func testSecuritySuppressedFrequencyRecording() {
+    let dir = securityTempDir("freq-suppress")
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+    let tracker = FreqTracker(dir: dir)
+    tracker.suppressRecording = true
+    tracker.record(code: "zz", char: "密")
+    tracker.recordBigram(prev: "密", char: "碼")
+    tracker.recordLookup(mode: "to", query: "q", char: "密", code: "zz")
+    tracker.pin(code: "zz", chars: ["密"])
+    tracker.flushAll()
+    check(tracker.pinnedChars(forCode: "zz") == nil,
+          "suppressed recording blocks pinned entries")
+    check(tracker.recentLookups(limit: 10).isEmpty,
+          "suppressed recording blocks lookup history")
+    tracker.suppressRecording = false
+    tracker.record(code: "zz", char: "正")
+    tracker.recordLookup(mode: "to", query: "q", char: "正", code: "zz")
+    tracker.flushAll()
+    checkEqual(tracker.sorted(["密", "正"], forCode: "zz").first, "正",
+               "suppressed frequency data never affects candidate ordering")
+    checkEqual(tracker.recentLookups(limit: 10).map(\.char), ["正"],
+               "recording resumes after suppression is lifted")
+}
+
 func testSecurityAIKeyAccountBinding() {
     let fx = makeCommandFixture(
         commands: "{}",

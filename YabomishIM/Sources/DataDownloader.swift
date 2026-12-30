@@ -212,6 +212,13 @@ enum DataDownloader {
         return hash.map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Compare a file's SHA-256 against the pinned manifest value.
+    /// Exposed to tests so the rejection path is covered without network I/O.
+    static func hashMatches(fileURL: URL, expectedSHA256: String) -> Bool {
+        guard let actual = sha256(of: fileURL) else { return false }
+        return actual == expectedSHA256
+    }
+
     /// Validate that no zip entry escapes the target directory via path traversal
     static func safeUnzip(zipPath: String, destDir: String) -> Bool {
         // `zipinfo -l` prints an attributes column: "-rwxr-xr-x" for files,
@@ -328,13 +335,9 @@ enum DataDownloader {
                 if expectedSHA256.isEmpty || expectedSHA256 == shaPlaceholder {
                     DebugLog.log("YabomishIM: 未設定預期 SHA-256，略過完整性驗證")
                 } else {
-                    guard let actual = sha256(of: URL(fileURLWithPath: zipPath)) else {
-                        DebugLog.log("YabomishIM: SHA-256 計算失敗")
-                        try? fm.removeItem(atPath: zipPath)
-                        finish(false); return
-                    }
-                    guard actual == expectedSHA256 else {
-                        DebugLog.log("YabomishIM: SHA-256 不符 expected=\(expectedSHA256) actual=\(actual)")
+                    guard hashMatches(fileURL: URL(fileURLWithPath: zipPath),
+                                      expectedSHA256: expectedSHA256) else {
+                        DebugLog.log("YabomishIM: SHA-256 不符或無法計算 expected=\(expectedSHA256)")
                         try? fm.removeItem(atPath: zipPath)
                         finish(false); return
                     }

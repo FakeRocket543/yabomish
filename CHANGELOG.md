@@ -9,7 +9,9 @@
 - Application Support 目錄與 `freq.db`、`commands.json`、`ai-endpoints.json`、`user_snippets.json`、`liu.cin`、`debug.log` 等敏感檔收緊為 `0700`／`0600`。
 - `yabomish-settings` skill 改為固定版本安裝並新增安全規則（不得自行 `--allow-risky`、不得修改 `commands.json`／AI／Plugins／skill 檔）；新增 skill 文件危險指令掃描測試。
 - AI HTTP 的 Keychain 帳號改為綁定 Base URL：`endpoint/<名稱>` 僅在目標 URL 與該端點相同時使用，`default` 僅限全域 Base URL；拒絕任意帳號名稱，避免被改寫的 preset 把已存 API key 送往第三方 URL。
-- 文件補充隱私與安全邊界、debug log 敏感性與 input method 信任邊界；完成 CIN／skill／debug log／SQLite 隱私與簽章測試，詳見 `docs/audits/20261231-ime-security-tests.md`。
+- `,,RL` 重載自訂指令後若含 shell 條目會提示數量與「輸入對應快捷碼才會執行」，不再靜默；補上語料 SHA-256 比對、`FreqTracker` 安全輸入抑制與 shell 計數回歸測試（`testSecurity*`）。
+- 新增 `docs/security.md`：整理各風險面的自動化測試／實測探針、已知限制（同使用者設定篡改、shell 本質、Secure Input host 漏洞、debugMode、AI 端點信任、語料供應鏈）；稽核明細見 `docs/audits/20261231-ime-security-tests.md`。
+- 文件補充隱私與安全邊界、debug log 敏感性與 input method 信任邊界；完成 CIN／skill／debug log／SQLite 隱私與簽章測試。
 
 ## [0.5.16] - 2026-12-30
 

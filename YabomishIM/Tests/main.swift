@@ -2657,7 +2657,10 @@ func testWikiWordNgramLiveBin() {
 testSecurityCINScriptInjectionIsInert()
 testSecurityCINCompilerLimits()
 testSecurityCorpusZipAllowlist()
+testSecurityCorpusSHA256Verification()
+testSecurityReloadShellCommandCount()
 testSecurityAIKeyAccountBinding()
+testSecuritySuppressedFrequencyRecording()
 testSecurityPrivateFilePermissions()
 
 print("\n\(passed) passed, \(failed) failed")

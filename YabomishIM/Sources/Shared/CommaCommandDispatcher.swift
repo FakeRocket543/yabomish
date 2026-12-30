@@ -162,7 +162,15 @@ final class CommaCommandDispatcher {
             #if !MINIMAL
             UserSnippets.shared.reload()
             #endif
-            delegate?.engineDidShowToast("已重載字表與自訂指令")
+            let shellCount = CommaCommandRunner.shellCommandCount
+            let skippedCount = CommaCommandRunner.skippedEntries.count
+            var message = "已重載字表與自訂指令"
+            if shellCount > 0 {
+                message += "（\(shellCount) 個 shell 指令，輸入對應快捷碼才會執行）"
+            } else if skippedCount > 0 {
+                message += "（略過 \(skippedCount) 個無效條目）"
+            }
+            delegate?.engineDidShowToast(message)
             return
         }
         if cmd == "pin" {
