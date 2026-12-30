@@ -51,14 +51,6 @@ final class AFMCompletionCoordinator {
         ghostVisible = false
     }
 
-    /// 只取消在途補全與顯示中的 ghost，不动 sessionStyle／re-arm 快取（供 `,,FIX` 搶占面板前使用）。
-    func cancelPending() {
-        Self.generation += 1
-        pendingWork?.cancel(); pendingWork = nil
-        dismissWork?.cancel(); dismissWork = nil
-        ghostVisible = false
-    }
-
     /// 消滅顯示中的 AFM ghost：清候選、關候選窗、停計時、清旗標。
     /// 刻意不動 lastSuggestion／lastContext 快取——退格 re-arm 的
     /// 恢復設計保留；timeout 到點的清除則連快取一併殺（見 scheduleGhostDismiss）。

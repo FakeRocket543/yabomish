@@ -155,7 +155,6 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,P` | 打開設定程式 |
 | `,,SG` | 聯想開關 |
 | `,,FM` | AFM 補句快速開關（切換 AFM 停頓補全，不需進設定） |
-| `,,FIX` | AFM 保守校對最近語境（需先開啟 AFM；候選窗預覽，按 1／點擊套用，Esc 取消；只修明顯錯字與英文品牌大小寫） |
 | `,,Xxx` | 語境切換（預設：df/tw/ch/tc） |
 | `,,XS` | 儲存當前語境 |
 | `,,XI` | 顯示當前語境 |
@@ -357,7 +356,6 @@ YabomishIM/Sources/
 ├── AppDelegate.swift              # IMKServer 啟動
 ├── YabomishInputController.swift  # 按鍵處理、IMK 整合、session 管理、協調器組裝
 ├── AFMCompletionCoordinator.swift # AFM 停頓補全
-├── AFMProofreadCoordinator.swift  # ,,FIX 保守校對（stable/dev）
 ├── LLMCommandCoordinator.swift    # ,,AI／LLM 指令流程
 ├── EnglishSuggestionCoordinator.swift # 英文聯想與 next-word
 ├── ClipboardActionCoordinators.swift  # ,,TR 翻譯／,,VA OCR 非同步流程
@@ -389,7 +387,6 @@ YabomishIM/Sources/
     ├── WikiCorpus.swift           # 語料查詢（trigram、NER、詞庫、emoji）
     ├── BigramSuggest.swift        # 字級 bigram 建議（mmap .bin）
     ├── CINCompiler.swift          # .cin → .bin 裝置端編譯
-    ├── AFMProofread.swift         # AFM 校對輸出驗證與 diff
     ├── IMEPreferences.swift       # 偏好設定協定（可注入測試替身）
     ├── MemoryBudget.swift         # 記憶體預算管理（iOS 60MB 限制）
     └── Constants.swift            # 路徑常數（App Group / Application Support）

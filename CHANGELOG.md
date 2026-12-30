@@ -9,7 +9,6 @@
 - **剪貼簿圖片 OCR（`,,VA` fallback）**：剪貼簿無文字但有圖片時，以 Apple Vision `VNRecognizeTextRequest` 辨識（zh-Hant／zh-Hans／en-US），再套用既有簡繁／台灣用語轉換與貼上流程；文字與圖片同時存在時文字優先。
 - **一般聯想自動收起（#67）**：非 AFM 的一般聯想（含英文 next-word）候選窗套用「聯想候選窗停留秒數」（`suggestDisplayTimeout`）：預設 6 秒後自動收起，設 0＝不清除。逾時只在焦點仍在同一輸入法 session、組字已空且面板可見時收起，不影響組字／特殊模式候選。
 - **聯想與 AFM 顯示秒數拆分**：設定 → 聯想分為「聯想輸入」與「AFM 停頓補全」兩個獨立區塊；`afmSuggest` 不再依賴 `suggestEnabled`，可只開 AFM 不開聯想，或只開聯想不開 AFM。AFM 使用既有 `afmDisplayTimeout`（標籤改為「AFM 建議顯示秒數」）；一般聯想使用新 `suggestDisplayTimeout`。升級時若未設定新 key，fallback 沿用既有 `afmDisplayTimeout` 值。schema／settings reference 同步至 86 鍵。
-- **AFM 保守校對 POC（`,,FIX`，issue #68）**：需先開啟 AFM；對目前 AFM 語境呼叫本機 Foundation Model，候選窗先預覽校正文字與差異摘要，按 `1`／點擊才取代原文、`Esc` 取消。輸出驗證要求單行、保留 URL／email／數字、限制長度差異與編輯距離、拒收風格／人稱／同義詞改寫與說明文字；沿用 activeSession／Secure Input／generation 作廢與組字中不顯示的護欄。僅 stable/dev 編譯；nano 編譯期剔除。
 
 ### 修正
 
@@ -24,7 +23,7 @@
 - 設定鍵由 84 增至 **86 鍵**（新增 `translationCustomCommands` 與 `suggestDisplayTimeout`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
 - **翻譯設定頁**：設定程式新增獨立「翻譯」分頁（tag 13），集中系統翻譯目標語言、自定義翻譯指令、指令後綴速查與使用說明；輸入頁移除原重複區塊。設定程式、App 說明、README、`docs/usage.md`、網站手冊、variant matrix 與 `yabomish-settings` skill 的頁面路徑統一為 設定 → 翻譯；`docs/settings-schema.json`／`docs/settings-reference.md` 補上 UI 位置。14 頁 GUI（nano 10 頁）。
 - **翻譯／OCR 長文交付測試**：新增 `ClipboardDeliveryPolicy` 決策測試（短句快速自動貼上、剪貼簿變更優先、焦點／組字／選取／長文／慢速）與 `TranslationSupport.splitIntoChunks` 測試（段落、emoji grapheme、1500 字上限）；實測 Translation.framework 790 字分 2 段、progress 1/2→2/2、耗時 10.28 秒。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
-- 驗證：`./yabomish.sh test` **897 passed, 0 failed**（含 CLI 22 tests、skill workflow 6 tests）；`gen_prefs_table.py --check`（86 鍵）、`check-variant-matrix.rb`（38 rows）、full／nano build、panel e2e（35 passed）、`cd site && npm run build`（13 pages）與 `git diff --check` 全部通過。
+- 驗證：`./yabomish.sh test` **880 passed, 0 failed**（含 CLI 22 tests、skill workflow 6 tests）；`gen_prefs_table.py --check`（86 鍵）、`check-variant-matrix.rb`（38 rows）、full／nano build、panel e2e（35 passed）、`cd site && npm run build`（13 pages）與 `git diff --check` 全部通過。
 
 ## [0.5.9-beta] - 2026-12-29
 

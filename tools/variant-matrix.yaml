@@ -183,7 +183,7 @@ features:
 
   afm:
     name: AFM 停頓補全
-    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, Shared/AFMProofread.swift, FreqTracker.swift, AFMCompletionCoordinator.swift, AFMProofreadCoordinator.swift, YabomishInputController+AFM.swift, YabomishInputController+AFMProofread.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/CommaCommandDispatcher.swift, FreqTracker.swift, AFMCompletionCoordinator.swift, YabomishInputController+AFM.swift]
     stable: in
     nano: out
     guard: if-minimal
@@ -196,9 +196,6 @@ features:
       英文 commit 記帳補語境(混打不再缺字)。驗收中,未入 stable 預設面
       2026-12-30 協調器化:狀態與流程移至 AFMCompletionCoordinator.swift
       (+AFM.swift 僅 controller adapter);AFM 仍為 runtime prefs 閘,nano 照編入 inert 碼。
-      2026-12-30 保守校對 POC：,,FIX 對 AFM 語境呼叫 Foundation Model，
-      候選窗預覽差異、按 1／點擊才套用；沿用 activeSession／Secure Input／
-      generation 護欄；AFMProofreadCoordinator 僅 stable/dev 編譯。
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)

@@ -9,7 +9,7 @@
 - **明顯錯字／英文大小寫訂正：可行，但只適合做成 opt-in 的「校對建議」，不適合靜默自動改寫。** 嚴格指令下可抓到 `己經→已經`、`確任→確認`、`從新→重新`、`没→沒`、`NVDIA→NVIDIA`、`iphone→iPhone`、`macos→macOS`、`chatgpt→ChatGPT`，單次短句約 0.4–1.0 秒（含 CLI 啟動）。
 - **專有名詞正名：部分可行。** 英文品牌大小寫與常見拼字表現不錯；中文譯名不穩定（`比爾蓋茨` 未自動轉台灣常用譯名，寬鬆指令還多補「公司」）。不應把模型當成可靠的正名資料庫；需要自訂詞庫／術語表做 deterministic 校正。
 - **macOS NLP NER 對中文仍不可用。** 本機 NLTagger probe 的繁體中文詞全部 `Other`（NER）、`OtherWord`（POS），與先前 audit 一致；不建議用 NER 驅動中文實體校正。
-- **建議先不自動背景校對。** 若要做，先做 opt-in 預覽式校對（`,,FIX` 或設定開關＋候選窗 diff／可撤銷），並加驗證護欄；不要每打一句就背景送出。
+- **建議先不自動背景校對。** 若要做，先做 opt-in 預覽式校對（手動指令或設定開關＋候選窗 diff／可撤銷），並加驗證護欄；不要每打一句就背景送出。本報告後續的 `,,FIX` POC 已於同日移除，見「POC 實作與移除」。
 
 ## Probe 結果
 
@@ -62,7 +62,7 @@ probe 文字：
 
 ## 可能的產品設計（若要做）
 
-1. **觸發方式**：明確 opt-in／手動觸發（例如 `,,FIX` 指令、候選窗「校對」按鈕或設定開關的停頓建議）；不要每個 commit 自動替換。
+1. **觸發方式**：明確 opt-in／手動觸發（例如手動指令、候選窗「校對」按鈕或設定開關的停頓建議）；不要每個 commit 自動替換。
 2. **套用方式**：先顯示 diff／候選，不直接改使用者已送出的文字；接受後才替換，Escape 取消；重用 `AFMCompletionCoordinator` 的 activeSession／Secure Event Input／generation／cancel 護欄。
 3. **輸出驗證**（必須有，不能只靠 prompt）：
    - 只接受單行、無說明文字、長度相近、編輯距離低的結果；保留 URL、email、程式碼、數字與標點。
@@ -72,18 +72,20 @@ probe 文字：
 5. **模型與資源**：沿用 macOS 26+ `SystemLanguageModel`、短 `maximumResponseTokens`、`generationOptions(.greedy)`；每句約 0.4–1 秒（本機短句 probe），要 debounce、可取消；模型不可用時完全無感 fallback。
 6. **驗證資料**：正式接入前需 100–300 句真實語料（含正確句子、錯字、專名、中英混打、URL／email、同義詞陷阱）測 precision／recall／誤改率；目前 probe 只足以判斷「有潛力，但不可無條件自動」。
 
-## POC 實作（2026-12-30）
+## POC 實作與移除（2026-12-30）
 
-已依上述建議落地最小 PoC（issue #68，stable/dev；`-DMINIMAL` 編譯期剔除）：
+曾依上述建議落地最小 POC（issue #68，commit `8e8090a`）：`,,FIX` 對最近 64 字 AFM 語境呼叫本機 `SystemLanguageModel`，候選窗預覽，護欄為單行、保留 URL／email／反引號程式碼／數字、長度差 ≤ 1、Character Levenshtein 距離 ≤ max(3, min(8, 字數/5)) 等。
 
-- 觸發：`,,FIX` + Space。入口在 `CommaCommandDispatcher`，經 `InputEngineDelegate.engineDidRequestProofread()` 交給 `AFMProofreadCoordinator`。
-- 模型：本機 `SystemLanguageModel.default`（macOS 26+、greedy、最多 96 tokens），只傳目前 AFM 語境（上限 64 字）。
-- 預覽：候選窗顯示「1 = 校正文字／2 = 取消（保留原文）」＋ diff 摘要 toast；按 `1` 或滑鼠點擊才替換、`Esc` 取消。替換前以 `attributedSubstring(from:)` 驗證游標前原文仍相同，失敗則保留原文。
-- 護欄（`AFMProofread.validate`）：單行、拒收說明前綴、保留 URL／email／反引號程式碼／數字；長度差異 ≤ 1、Character Levenshtein 距離 ≤ max(3, min(8, 字數/5))；擋掉人稱（你→您）、同義詞（夏天→夏季）、過度正式（到→至）、翻譯（response→回應）等風格改寫；沿用 activeSession、Secure Input、generation 與組字中不顯示。
-- 驗證：`AFMProofread` 單元測試 12 項＋`,,FIX` 派送 5 項；實際 Foundation Model harness 11/11：10 句 probe 中 4 句被安全校正（`己經→已經`、`NVDIA→NVIDIA`、`iphone/macos` 大小寫、`辨公室→辦公室`），其餘 6 句維持原樣或被護欄拒收，沒有風格／同義詞誤改；`,,FIX` 命令、候選窗取消／接受、原文比對與 context 更新全部通過。`./yabomish.sh test` 859 passed, 0 failed。仍維持 opt-in、不背景自動改寫；中文專名正名與更大規模 precision／recall 評估留在 issue #68。
+實測後確認此 POC 不成立，2026-12-30 移除：
+
+- **繁簡不可靠**：模型無法穩定分辨繁體／簡體，輸出可能變成簡體或簡繁混用；prompt 寫「繁體中文」不是硬約束，validator 也沒有繁簡檢查。
+- **無法保證只校錯字**：自由生成會換句話說；一般 20–40 字句子允許 4–8 字編輯距離，近義詞／句構改寫容易通過；`stylePairs` 只涵蓋少數硬編規則。
+- **測試門檻不足**：先前僅有 `AFMProofread` 單元測試 12 項、`,,FIX` 派送 5 項與 10 句 Foundation Model probe；本報告要求正式接入前需 100–300 句真實語料（見上節第 6 點），POC 未達門檻。
+- **移除內容**：`YabomishIM/Sources/Shared/AFMProofread.swift`、`AFMProofreadCoordinator.swift`、`YabomishInputController+AFMProofread.swift`、`,,FIX` 派送與 controller 狀態、相關測試、Help／README／usage／網站與 variant matrix 條目；issue #68 關閉。
 
 ## 建議
 
-- **短期不自動接入**；先以 `,,FIX` 或設定頁 opt-in 的「校對建議」模式做小型 POC（只修明顯錯字＋英文品牌大小寫，必經預覽與驗證）。
-- **中文專名先建詞庫**；不要把 NLTagger／AFM 當唯一正名來源。
-- 這份研究可作為後續 issue 的基準；若要做，應另開 POC 與驗證清單（不以目前零星 probe 直接上正式版）。
+- **不再使用 AFM 做中文自由校對**；這次 POC 證實 prompt 與近似度檢查無法保證只改錯字，也無法穩定維持繁體字。
+- **中文錯字與專名先建詞庫**；改用 deterministic 詞典／詞頻／自訂術語表，英文品牌大小寫若要保留也只能走 allowlist，不要把 NLTagger／AFM 當唯一正名來源。
+- **未來若重做**：先在 100–300 句真實語料上量測 precision／recall／誤改率，並把繁簡檢查與「異動必須對應已知錯字」寫進 validator，通過後才接入。
+- 這份研究可作為後續 issue 的基準；不以目前零星 probe 直接上正式版。

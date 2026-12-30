@@ -9,10 +9,6 @@ extension YabomishInputController: AFMCompletionHost {
     /// 作廢在途 AFM 工作並清本實例狀態（activate／deactivate 兩路徑共用）。
     func invalidateAFMSession(bumpGen: Bool = true) {
         afmCompletion.invalidate(bumpGen: bumpGen)
-        #if !MINIMAL
-        afmProofread.invalidate(bumpGen: bumpGen)
-        proofreadPreview = nil
-        #endif
     }
 
     /// 消滅顯示中的 AFM ghost（任何按鍵活動／commit 時呼叫）。

@@ -155,7 +155,6 @@ struct HelpTab: View {
                         (",,PYS", "拼音查碼（簡體）"),
                         (",,TO", "同音字查詢模式"),
                         (",,FM", "AFM 補句快速開關"),
-                        (",,FIX", "AFM 保守校對（候選窗預覽；1 套用、Esc 取消）"),
                     ]
                     #endif
                     items += [
