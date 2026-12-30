@@ -17,6 +17,10 @@ Yabomish 的使用者資料存放於 `~/Library/Application Support/Yabomish/`�
 ├── tables/                    # 擴充表資料夾
 │   └── user_shortcuts.txt     # 使用者快捷碼
 ├── commands.json              # 自訂 ,, 指令
+├── ai-endpoints.json          # 已存 AI 端點（API key 存在鑰匙圈，不寫入檔案）
+├── user_english_dict.json     # 英文自訂詞
+├── user_snippets.json         # 使用者 snippets
+├── contexts/                  # 語境切換 profile
 └── debug.log                  # Debug 日誌（開啟時才產生）
 ```
 
@@ -30,10 +34,14 @@ Yabomish 的使用者資料存放於 `~/Library/Application Support/Yabomish/`�
 | `tables/` | 擴充表資料夾。可自行新增 tab-separated 格式的 `.txt` 檔。 |
 | `user_shortcuts.txt` | 空碼快捷碼綁定，由設定程式的「快捷碼」分頁管理。 |
 | `commands.json` | 自訂 `,,` 指令設定檔。 |
+| `ai-endpoints.json` | 已存 AI 端點設定；API key 只存 macOS 鑰匙圈，不寫入檔案。 |
+| `user_english_dict.json` | 英文聯想個人自訂詞。 |
+| `user_snippets.json` | 使用者 snippets（`,,RL` 會一併重載）。 |
+| `contexts/` | 語境切換 profile。 |
 | `debug.log` | 開啟 Debug 模式後產生的日誌檔，位於 `~/Library/Application Support/Yabomish/debug.log`。 |
 | `bigram.bin` 等 | 網路版安裝（DMG）首次打字時自動下載的語料檔（`bigram`／`trigram`／`word_ngram`／`phrases`／`chengyu`／`ner_phrases`／`yoji`／`terms_*`／`emoji_char_map`／`corpus_manifest`），解壓至同一目錄，下載完成即時生效。 |
 
-> **提示**：修改擴充表後，輸入 `,,RL` + 空白鍵即可即時重載，不需重新啟動。
+> **提示**：修改擴充表後，輸入 `,,RL` + 空白鍵即可即時重載，不需重新啟動。`freq.json` 字頻快照只在 `syncFolder` 同步目錄讀寫，不在上述 Application Support 樹內。
 
 ---
 
@@ -92,8 +100,11 @@ Yabomish 的語料分為四層，由底層到高層依序為：
 | 資料 | 來源 | 授權 |
 |------|------|------|
 | 注音對照表 | [威注音 VanguardLexicon](https://atomgit.com/vChewing/vChewing-VanguardLexicon) | MIT |
+| 拼音對照表 | 由注音對照表推導（`tools/gen_pinyin_data.py`） | MIT（同源） |
 | 繁簡對照表 | [OpenCC](https://github.com/BYVoid/OpenCC) | Apache 2.0 |
 | 成語 | 教育部成語典 | 政府開放資料 |
+| 萌典詞組 | [萌典](https://www.moedict.tw/)／[g0v/moedict-data](https://github.com/g0v/moedict-data)（教育部國語辭典） | CC0 |
+| NER 詞組 | 中文維基百科＋[ckip-transformers](https://github.com/ckiplab/ckip-transformers) | CC-BY-SA 3.0 |
 | 台灣俗諺 | [教育部台灣閩南語常用詞辭典](https://sutian.moe.edu.tw/) | 政府開放資料 |
 | 客語辭典 | [教育部臺灣客語辭典](https://hakkadict.moe.edu.tw/)（六腔） | 政府開放資料 |
 | 台灣地名 | [教育部本土語言標注臺灣地名](https://language.moe.gov.tw/) | CC-BY 3.0 TW |
@@ -102,10 +113,16 @@ Yabomish 的語料分為四層，由底層到高層依序為：
 | 專業詞典 ×28 | [國家教育研究院 樂詞網](https://terms.naer.edu.tw/) | 政府開放資料 |
 | 歇後語 | [chinese-xinhua](https://github.com/pwxcoo/chinese-xinhua) | MIT |
 | 韓語漢字詞 | [Kengdic](https://github.com/garfieldnate/kengdic) | MPL 2.0 / LGPL 2.0+ |
+| 日本熟語 | MDict 日語辭典資料抽取四字熟語（去重整理） | 衍生整理 |
+| 晶晶體 | 自建（台灣社群中英夾雜用語觀察） | 自建 |
+| 中式流行語 | 網路整理（簡體→繁體轉換） | 整理 |
 | 維基語料 | 中文維基百科 zhwiki dump | CC-BY-SA 3.0 |
 | 新聞詞頻 | 國家教育研究院 新聞語料庫 | 政府開放資料 |
 | 萌典字頻 | [萌典](https://www.moedict.tw/) | CC0 |
+| 英文詞組聯想 | Leipzig Corpora Collection（Goldhahn et al. LREC 2012）＋Tatoeba 口語句 | CC BY 4.0 + CC BY 2.0 |
+| 英文常用詞表（前綴補全） | Tatoeba eng_sentences.tsv 頻率統計 | CC BY 2.0 |
 | Emoji | [Unicode CLDR](https://cldr.unicode.org/) | Unicode License |
+| App 圖示（icns） | [Twemoji](https://twemoji.twitter.com/) fried-shrimp（鏡像・加深底改作） | CC-BY 4.0（署名見 `NOTICE`） |
 
 明碼語料及各自的授權、格式、build 指令詳見 `yabomish_data/README.md`。
 

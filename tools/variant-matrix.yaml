@@ -187,7 +187,7 @@ features:
     stable: in
     nano: out
     guard: if-minimal
-    prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence, afmInEnglishMode]
+    prefs_keys: [afmSuggest, afmPauseSeconds, afmCandidateCount, afmNextSentence, afmInEnglishMode, afmDisplayTimeout]
     notes: >
       手動 ,,AFM/,,AFMR 與 ,,FM 快速開關派送編譯期剔除(2026-12-16);自動觸發鏈
       runtime prefs 閘——nano 無啟用介面(無設定程式/選單項/指令),inert 碼仍編入。
@@ -196,6 +196,9 @@ features:
       英文 commit 記帳補語境(混打不再缺字)。驗收中,未入 stable 預設面
       2026-12-30 協調器化:狀態與流程移至 AFMCompletionCoordinator.swift
       (+AFM.swift 僅 controller adapter);AFM 仍為 runtime prefs 閘,nano 照編入 inert 碼。
+      2026-12-30 保守校對 POC：,,FIX 對 AFM 語境呼叫 Foundation Model，
+      候選窗預覽差異、按 1／點擊才套用；沿用 activeSession／Secure Input／
+      generation 護欄；AFMProofreadCoordinator 僅 stable/dev 編譯。
 
   llm-commands:
     name: LLM 指令(,,AI/,,PR/preset)
@@ -337,8 +340,9 @@ features:
       可單次指定目標（如 ,,TRen／,,TRus／,,TRtw／,,TRcn），不改設定，不自動下載語言包、
       不上傳。translationCustomCommands（JSON 物件 alias → BCP-47）提供自定義
       `,,TR<alias>` 翻譯指令，設定程式翻譯頁可編輯；使用者別名優先於內建別名。
-      長文（>400 字）分段翻譯並顯示持續進度；長文／耗時 >1 秒或游標、剪貼簿已變更時
-      不自動貼上，結果放剪貼簿並提示按 ,,V 貼上。macOS 14+ 以 weak link 編譯，舊系統
+      長文（>400 字）分段翻譯並顯示持續進度；來源 ≤200 字且耗時 ≤1 秒、
+      焦點／游標選取範圍／剪貼簿未變且非組字中才自動貼上；超過 200 字、耗時
+      >1 秒或任一狀態變更時結果放剪貼簿並提示按 Cmd+V 貼上（或 ,,V）。macOS 14+ 以 weak link 編譯，舊系統
       顯示「翻譯需 macOS 26 以上」。
 
   clipboard-image-ocr:
@@ -349,9 +353,10 @@ features:
     guard: none
     notes: >
       issue #65 phase 1：,,VA 在剪貼簿沒有純文字但有圖片時，以 Apple Vision
-      VNRecognizeTextRequest（zh-Hant/en-US，accurate）辨識，再套用既有簡繁／
+      VNRecognizeTextRequest（zh-Hant/zh-Hans/en-US，accurate）辨識，再套用既有簡繁／
       台灣用語自動轉換與貼上流程。純本機、無 TCC 權限；辨識期間持續顯示進度 HUD，
-      長文／耗時 >1 秒或焦點、游標、剪貼簿已變更時結果放剪貼簿並提示按 ,,V 貼上。
+      來源／辨識結果 ≤200 字且耗時 ≤1 秒、焦點／游標選取範圍／剪貼簿未變且非組字中才自動貼上；
+      超過 200 字、耗時 >1 秒或任一狀態變更時結果放剪貼簿並提示按 Cmd+V 貼上（或 ,,V）。
 
   text-replace:
     name: 剪貼簿貼上家族(,,V/,,VT/,,VS/,,VA)
@@ -460,7 +465,7 @@ features:
     guard: packaging
     notes: >
       nano 共享管理程式(2026-12-16 接通,使用者決策):MINIMAL 編譯變體——
-      源碼 #if MINIMAL 分頁(無聯想/詞庫/專業詞庫頁),wrapper 以 -prefsSuite
+      源碼 #if MINIMAL 分頁(無聯想／一般詞庫／專業詞庫／AI 四頁，nano 10 頁),wrapper 以 -prefsSuite
       指 nano suite,使用者層 ~/Applications/YabomishNanoPrefs.app(dev 同模式)。
       build nano 鏈已含 build_prefs min;dataDirName 加 Nano 分支。
 

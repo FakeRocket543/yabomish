@@ -496,7 +496,7 @@ def build_markdown(entries: dict) -> str:
         "`defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發",
         "`com.yabomish.prefsChanged` 分散式通知。",
         "",
-        "動態鍵：`domain_*`（專業詞庫開關，bool）不在固定清單；由設定程式或 ContextProfile 管理。",
+        "動態鍵：`domain_*`（專業詞庫開關，bool，由設定程式或 ContextProfile 管理）與 `appModeMemory`、`downloadedCorpusVariant`、`globalEnglishMode`（IM 執行期狀態，通常不需手動設定）不在固定清單。",
         "",
     ]
     groups = {}

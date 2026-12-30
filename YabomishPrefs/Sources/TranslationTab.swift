@@ -11,7 +11,7 @@ struct TranslationTab: View {
         SettingsPage {
             SettingsSection(
                 title: "系統翻譯",
-                footnote: "輸入 ,,TR + Space 翻譯剪貼簿文字；可在指令後接語言（,,TRen／,,TRus／,,TRtw／,,TRcn／,,TRja）單次指定目標，不改設定；下方可新增自定義別名（,,TR<別名>）。使用 macOS 26 以上的系統本機翻譯與已安裝語言包，不會自動下載或上傳。"
+                footnote: "設定 ,,TR 翻譯剪貼簿文字時使用的預設目標語言。需要 macOS 26 以上與系統已安裝的語言包；不自動下載、不上傳。"
             ) {
                 HStack(spacing: 10) {
                     Image(systemName: "globe")
@@ -30,20 +30,26 @@ struct TranslationTab: View {
                     .accessibilityLabel("翻譯目標語言")
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
+            }
+
+            SettingsSection(
+                title: "使用說明",
+                footnote: "文字上限 1500 字、逾時 30 秒；長文（超過 400 字）分段翻譯並持續顯示進度。來源 ≤200 字且 1 秒內完成、焦點／游標（選取範圍）／剪貼簿未變且不在組字中才自動貼上；完成／失敗提示停留 3 秒。"
+            ) {
+                usageRow(icon: "clipboard", title: "翻譯文字",
+                         detail: "先複製文字，再輸入 ,,TR + Space；預設翻成上方目標語言。")
                 InsetDivider()
-                HStack(spacing: 10) {
-                    Image(systemName: "clipboard")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Typo.accent)
-                        .frame(width: 22)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("使用方式").font(Typo.body)
-                        Text("先複製文字，再輸入 ,,TR + Space；預設翻成上方目標語言。")
-                            .font(Typo.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
+                usageRow(icon: "globe", title: "單次指定語言",
+                         detail: "在 ,,TR 後接語言後綴（如 ,,TRen、,,TRtw、,,TRja），或使用自定義 ,,TR<別名>；不改動上方目標語言設定。")
+                InsetDivider()
+                usageRow(icon: "command", title: "貼上結果",
+                         detail: "來源 ≤200 字且 1 秒內完成、焦點／游標（選取範圍）／剪貼簿未變且不在組字中時會自動貼上；超過 200 字、耗時較久或任一狀態變更時，結果放入剪貼簿，按 Cmd+V 貼上（或 ,,V）。")
+                InsetDivider()
+                usageRow(icon: "exclamationmark.triangle", title: "剪貼簿變更保護",
+                         detail: "翻譯途中若剪貼簿已變更，保留新內容、不覆寫也不貼上；請重新複製文字後再執行 ,,TR。")
+                InsetDivider()
+                usageRow(icon: "text.viewfinder", title: "圖片 OCR",
+                         detail: "剪貼簿只有圖片時，輸入 ,,VA + Space 以 Apple Vision 辨識，再套用簡繁／台灣用語轉換；辨識期間顯示進度，完成／失敗提示停留 3 秒；結果放入剪貼簿時同樣按 Cmd+V 貼上（或 ,,V）。")
             }
 
             TranslationCommandsSection(store: store)
@@ -70,6 +76,26 @@ struct TranslationTab: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func usageRow(icon: String, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 15))
+                .foregroundStyle(Typo.accent)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Typo.body)
+                Text(detail)
+                    .font(Typo.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
     }
 
     /// 精選常用後綴；實際解析仍由 `TranslationSupport.commandTarget` 單一負責。

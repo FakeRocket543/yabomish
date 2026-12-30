@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.10] - 2026-12-30
 
 ### 新增
 
@@ -13,15 +13,16 @@
 
 ### 修正
 
-- **翻譯／OCR 長文進度與安全交付**：`,,TR` 與 `,,VA` 進度改為持續狀態 HUD（完成／錯誤訊息停留 3 秒），不再沿用 0.6 秒模式提示；長文（>400 字）以每段 400 字分段翻譯並回報段數進度。短句且 1 秒內完成、焦點／游標／剪貼簿未變才自動貼上；長文、慢速、焦點／游標／組字中變更時改放剪貼簿並提示按 `,,V` 貼上；中途剪貼簿已變更則保留新內容、不覆寫也不貼上。翻譯與 OCR 共用 request token，避免舊動作的結果或進度覆蓋新動作 HUD。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
+- **翻譯／OCR 長文進度與安全交付**：`,,TR` 與 `,,VA` 進度改為持續狀態 HUD（完成／錯誤訊息停留 3 秒），不再沿用 0.6 秒模式提示；長文（>400 字）以每段 400 字分段翻譯並回報段數進度。來源／辨識結果 ≤200 字且 1 秒內完成、焦點／游標（選取範圍）／剪貼簿未變且不在組字中才自動貼上；超過 200 字、耗時超過 1 秒或任一狀態變更時改放剪貼簿並提示按 `Cmd+V` 貼上（或 `,,V`）；中途剪貼簿已變更則保留新內容、不覆寫也不貼上。翻譯與 OCR 共用 request token，避免舊動作的結果或進度覆蓋新動作 HUD。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
+- **翻譯設定頁使用說明與貼上引導**：翻譯／OCR 完成放入剪貼簿時，HUD、App 說明與文件統一建議按 `Cmd+V` 貼上（或 `,,V`）；設定 → 翻譯新增「使用說明」區塊，列出翻譯步驟、單次指定語言、200 字／1 秒自動貼上條件、剪貼簿變更保護與圖片 OCR 操作。
 
 ### 文件與工程
 
 - **God class 重構**：`YabomishInputController` 抽出 `HUDToastPresenter`、`ClipboardTranslationCoordinator`／`ClipboardOCRCoordinator`、`EnglishSuggestionCoordinator`（controller family 2,655 → 2,043 行）；`InputEngine` 抽出 `CommaCommandDispatcher` 與 `ReverseLookupModes`（1,233 → 804 行）；`FreqTracker` 拆成 `FreqStore`（SQLite）／`FreqSync`（JSON 遷移與同步）／`FreqTracker` facade（668 → 377 行）。詳見 `docs/audits/20261230-god-class-refactor.md`。
 - **God class 第二輪拆分**：controller 的 AFM／LLM 抽成 `AFMCompletionCoordinator`（293 行）／`LLMCommandCoordinator`（334 行），舊 extensions 縮成 36／32 行 adapter；`Prefs.swift` 1,195 → 258 行＋8 個領域檔；`PrefsStore.swift` 568 → 98 行＋6 個領域檔。管理程式 review 修正 MINIMAL 說明／控制項、搜尋索引與多詞查詢、ContextProfile suite 隔離、語境複製、快捷碼註解保留、釘選碼鎖定、AI 目錄建立、詞庫 variant 路徑與無障礙標籤等。詳見 `docs/audits/20261230-afm-llm-prefs-split-and-prefs-review.md`。
 - **一般聯想逾時測試**：隔離 controller harness 驗證一般聯想 0.3 秒後清除候選並隱藏面板、0 秒不清除（6/6）；`suggestDisplayTimeout` metadata 依賴 `suggestEnabled`（AFM 的 `afmDisplayTimeout` 依賴 `afmSuggest`），schema／settings reference 同步。
-- 設定鍵由 84 增至 **85 鍵**（新增 `translationCustomCommands`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
-- **翻譯設定頁**：設定程式新增獨立「翻譯」分頁（tag 13），集中系統翻譯目標語言、自定義翻譯指令與指令後綴速查；輸入頁移除原重複區塊。設定程式、App 說明、README、`docs/usage.md`、網站手冊、variant matrix 與 `yabomish-settings` skill 的頁面路徑統一為 設定 → 翻譯；`docs/settings-schema.json`／`docs/settings-reference.md` 補上 UI 位置。14 頁 GUI（nano 10 頁）。
+- 設定鍵由 84 增至 **86 鍵**（新增 `translationCustomCommands` 與 `suggestDisplayTimeout`），同步 `docs/settings-schema.json`、`docs/settings-reference.md`、variant matrix 與 `skills/yabomish-settings`；README／`docs/usage.md`／App 說明／網站手冊補上 `,,TR` 語言後綴、自定義指令與 OCR 說明。
+- **翻譯設定頁**：設定程式新增獨立「翻譯」分頁（tag 13），集中系統翻譯目標語言、自定義翻譯指令、指令後綴速查與使用說明；輸入頁移除原重複區塊。設定程式、App 說明、README、`docs/usage.md`、網站手冊、variant matrix 與 `yabomish-settings` skill 的頁面路徑統一為 設定 → 翻譯；`docs/settings-schema.json`／`docs/settings-reference.md` 補上 UI 位置。14 頁 GUI（nano 10 頁）。
 - **翻譯／OCR 長文交付測試**：新增 `ClipboardDeliveryPolicy` 決策測試（短句快速自動貼上、剪貼簿變更優先、焦點／組字／選取／長文／慢速）與 `TranslationSupport.splitIntoChunks` 測試（段落、emoji grapheme、1500 字上限）；實測 Translation.framework 790 字分 2 段、progress 1/2→2/2、耗時 10.28 秒。詳見 `docs/audits/20261230-translation-long-text-delivery.md`。
 - 驗證：`./yabomish.sh test` **897 passed, 0 failed**（含 CLI 22 tests、skill workflow 6 tests）；`gen_prefs_table.py --check`（86 鍵）、`check-variant-matrix.rb`（38 rows）、full／nano build、panel e2e（35 passed）、`cd site && npm run build`（13 pages）與 `git diff --check` 全部通過。
 

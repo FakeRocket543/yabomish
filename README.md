@@ -1,6 +1,6 @@
 # Yabomish 🦐
 
-macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉換在本機離線運作。網路只在以下情況使用：首次打字時下載聯想語料；使用 AI 功能時，prompt 與 `{clip}` 會送到你設定的端點（Apple Intelligence 與 127.0.0.1 的本機服務不離開這台 Mac）；開啟設定程式的 AI 分頁時，若本次尚未載入，會向 models.dev 取得服務商目錄。
+macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉換、系統翻譯與圖片 OCR 在本機運作。網路只在以下情況使用：首次打字時下載聯想語料；使用 AI 功能時，prompt 與 `{clip}` 會送到你設定的端點（Apple Intelligence 與 127.0.0.1 的本機服務不離開這台 Mac）；開啟設定程式的 AI 分頁時，若本次尚未載入，會向 models.dev 取得服務商目錄。
 
 📖 **[使用手冊](https://fakerocket543.github.io/yabomish/)**
 
@@ -18,12 +18,13 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 - **AFM** = Apple Foundation Models：蘋果內建於 macOS 26+ 的本機小語言模型。「AFM 停頓補全」即打字停頓、組字已空時呼叫它依你最近打的這幾句話（最多 64 字，不存檔）續寫或建議下一句；本機離線、不需 API key，設定 → 聯想開啟才生效（預設關）。舊系統（<26）無此框架，AFM 不生效但打字不受影響；需要 AI 續寫可到設定 → AI 自行載入 API key（OpenAI 相容端點，key 存鑰匙圈、不寫入檔案）或 CLI／Hermes 本機 agent。
 - 舊版 macOS（13 及更舊）不相容：需 macOS 14 以上才能安裝；26 以下無 AFM 自動續寫（框架不存在），但打字、查碼、繁簡轉換不受影響。
+- **系統翻譯 `,,TR`**：需 macOS 26 以上與系統已安裝的語言包（不自動下載、不上傳）；macOS 14／15 仍可安裝並使用其他功能，執行 `,,TR` 會提示版本不足。圖片 OCR 使用本機 Apple Vision，macOS 14 以上可用。
 
 ## 安裝
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.9-beta.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.10.dmg`）：
 
 | 安裝包 | 內容 | 聯想語料 |
 |--------|------|------------|
@@ -40,13 +41,13 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabomish.sh
 ```
 
-選擇 `1) 完整安裝`、`2) 精簡安裝` 或 `3) 極簡安裝`（極簡僅原始碼安裝可選，不隨 Release 發佈）：
+先選 `1) 編譯 + 安裝`，再於語料等級選 `1) 完整`、`2) 精簡` 或 `3) 極簡`（極簡僅原始碼安裝可選，不隨 Release 發佈）：
 
 | 模式 | 說明 | 大小 |
 |------|------|------|
-| 完整安裝 | 含聯想語料（28 專業詞典 + bigram/trigram + 詞庫） | ~98MB |
-| 精簡安裝 | 無專業詞典，仍有成語、用語、兩岸用詞聯想 | ~18MB |
-| 極簡安裝 | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
+| `1) 完整` | 含聯想語料（28 專業詞典 + bigram/trigram + 詞庫） | ~98MB |
+| `2) 精簡` | 無專業詞典，仍有成語、用語、兩岸用詞聯想 | ~18MB |
+| `3) 極簡` | 無聯想、無詞庫，僅打字＋查碼＋繁簡轉換＋字頻排序 | ~2MB |
 | nano（`./yabomish.sh build nano`） | 同一 codebase 的 -DMINIMAL 變體（獨立身分、隨包附 MINIMAL 設定程式至 `~/Applications/YabomishNanoPrefs.app`；安裝 `YABOMISH_NANO=1 ./yabomish.sh install`；打包 `./tools/release.sh nano`，beta 可 `NO_DMG=1` 只出 zip） | ~2MB |
 
 > 語料二進位檔（`*.bin`）不隨 git repo 散佈。全新 clone 執行腳本時會自動從 GitHub Release 下載對應等級的語料包（完整 ~100MB／精簡 ~15MB，SHA-256 驗證）；下載失敗（離線或 Release 尚未發佈）則退回首次打字時自動下載。極簡版為 `-DMINIMAL` 編譯、無聯想功能。極簡安裝（min）與 nano 同為 `-DMINIMAL`，差別在身分替換、是否隨 Release 發佈，及 nano 另有 MINIMAL 設定程式（極簡安裝的設定程式也是 `-DMINIMAL` 編譯、裝到 `/Applications/YabomishPrefs.app`，但語料下載跳過）。
@@ -118,6 +119,12 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 - **VoiceOver 無障礙** — 候選字窗支援螢幕朗讀
 - **高對比模式** — 候選字加粗＋文字陰影（設定程式開啟）
 
+### 翻譯與圖片 OCR
+
+- **系統翻譯 `,,TR`** — 使用 macOS 26+ 的系統本機翻譯（Translation.framework）翻譯剪貼簿文字，支援 12 種常用目標語言與自定義 `,,TR<別名>`，可加語言後綴單次指定；不自動下載語言包、不上傳；上限 1500 字、逾時 30 秒，長文（超過 400 字）自動分段翻譯並持續顯示進度
+- **圖片 OCR `,,VA`** — 剪貼簿沒有文字但有圖片時，以 Apple Vision 辨識繁中／簡中／英文，再套用簡繁與台灣用語轉換；辨識期間持續顯示進度 HUD，完成／失敗提示停留 3 秒
+- **安全交付** — 來源文字／辨識結果 **≤200 字且 1 秒內完成**、焦點／游標（選取範圍）／剪貼簿未變且不在組字中，才自動貼上；超過 200 字、耗時超過 1 秒或任一狀態變更時結果放入剪貼簿，按 `Cmd+V` 貼上（或 `,,V`）；中途剪貼簿已變更則保留新內容、不覆寫也不貼上
+
 ### 輸入模式（`,,` 命令系統）
 
 輸入 `,,` + 命令碼 + 空白鍵觸發：
@@ -138,7 +145,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,RS` | 重置字頻統計 |
 | `,,LH` | 查字歷史（反查選字記錄） |
 | `,,RH` | 清除查字歷史 |
-| `,,RL` | 重載字表＋擴充表 |
+| `,,RL` | 重載字表＋擴充表＋自訂指令＋snippets |
 | `,,RP` | 固定窗歸位中央（重置拖拉偏移；碰撞迴避見 設定 → 候選窗） |
 | `,,PIN` | 固定同碼字排序 |
 | `,,UNPINx` | 解除碼 x 的固定排序 |
@@ -160,8 +167,8 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（純字形，同樣自動還原） |
 | `,,VS` | 貼上繁→簡（台灣用語→大陸用語，`計程車兵`→`的士兵`；同樣自動還原） |
-| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原）；剪貼簿只有圖片時改以 Apple Vision OCR 辨識後套用同樣轉換 |
-| `,,TR` | 用 macOS 26+ 系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 翻譯 → 系統翻譯 選（預設繁體中文），亦可寫成 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次指定目標；設定 → 翻譯 → 自定義翻譯指令 可新增 `,,TR<別名>` 別名（不自動下載語言包、不上傳；上限 1500 字） |
+| `,,VA` | 自動判斷剪貼簿語言：簡體→繁體（含台灣用語：`軟體`／`滑鼠`／`網路`／`記憶體`／`計程車`；`的士兵` 不誤轉），其他／混排原樣（同樣自動還原）；剪貼簿只有圖片時改以 Apple Vision OCR 辨識後套用同樣轉換；辨識期間持續顯示進度、完成／失敗提示停留 3 秒；來源 ≤200 字且 1 秒內完成、焦點／游標／剪貼簿未變且不在組字中才自動貼上，否則放剪貼簿並按 `Cmd+V` 貼上（或 `,,V`） |
+| `,,TR` | 用 macOS 26+ 系統本機翻譯（Translation framework）翻譯剪貼簿文字；預設目標語言在 設定 → 翻譯 → 系統翻譯 選（預設繁體中文），亦可寫成 `,,TRen`／`TRus`／`TRtw`／`TRcn`／`TRja` 單次指定目標；設定 → 翻譯 → 自定義翻譯指令 可新增 `,,TR<別名>` 別名（不自動下載語言包、不上傳；上限 1500 字）；長文（>400 字）分段翻譯並顯示進度；來源 >200 字、耗時 >1 秒或焦點／游標／剪貼簿變更、組字中時放剪貼簿，按 `Cmd+V` 貼上（或 `,,V`） |
 
 ### 聯想輸入
 
@@ -213,7 +220,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 
 - `open` — 開啟/切換到指定 app
 - `shell` — 執行任意 shell 命令（5 秒超時）
-- `,,RL` 重載字表時一併重載自訂指令
+- `,,RL` 重載字表時一併重載擴充表、自訂指令與 snippets
 - 內建指令與模式碼優先於自訂條目。`pr`、`ai` 開頭的完整名稱若精確命中 text、shell、open、hermes 條目，該條目先執行；`x`、`unpin`、`afm`、`tr` 開頭的名稱永遠由內建處理（`afm` 為 AFM 會話語境、`tr` 為翻譯指令保留）。
 
 ## 設定程式（YabomishPrefs.app）
@@ -223,7 +230,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 **運作邏輯**：設定程式與輸入法共用同一個 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立 suite），不另存副本。每個 setter 寫入後會 `postChange()` 廣播 `com.yabomish.prefsChanged`，IM 立刻重讀偏好快照，AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令；IM 端 `,,SG`／`,,FM`／語境等修改也會反向廣播讓開著的設定視窗重讀。因此 **GUI 與 `tools/yabomishctl.py` 改完即時生效、不用重啟**；若用 `defaults write` 直接改，必須重啟 IM 或自行補發通知。父開關關閉只把子項灰階停用、保留原值；「顯示模式提示」則是執行期 HUD 總開關：關閉只停用模式切換／特殊模式進出／英文 Caps Lock `ABC`／`abc`／切入提示，**指令回饋、錯誤訊息、拆碼提示、密碼欄位提示、首次使用提示、語料下載狀態與 LLM 結果仍會顯示**。
 
 - **輸入** — 匯入字表、自動送字、拆碼提示、同音多讀、同音字自動退出、鄰鍵容錯、標點配對、Shift＋數字鍵輸出、固定同碼字排序、查字歷史（檢視／CSV 匯出／清除）
-- **翻譯** — 系統翻譯目標語言（12 種常用語言；`,,TR` 後綴速查）、自定義 `,,TR<別名>` 指令（別名、常用或自訂 BCP-47 目標、驗證與覆蓋提示）
+- **翻譯** — 系統翻譯目標語言（12 種常用語言）、自定義 `,,TR<別名>` 指令（別名、常用或自訂 BCP-47 目標、驗證與覆蓋提示）、`,,TR` 後綴速查與完整使用說明（含 `Cmd+V`／`,,V` 貼上、剪貼簿保護與 OCR）
 - **切換** — 中英切換鍵四選（Shift／Caps Lock／兩者／關閉）、啟用時輸入模式四檔（記住各 app／全域共用／一律重置中文／一律重置英文；全域＝全機單一中英模式，最後切換者贏；記住各 app 時 per-app 記憶跨重開機有效）、密碼欄位放行選項
 - **英數** — 英文聯想輸入、英文接續預測（預設開）、英文候選窗位置（跟隨游標／固定位置／同中文設定）、自訂詞管理
 - **聯想** — 聯想輸入（「聯想候選窗停留秒數」0.5–10 秒滑桿＋不清除，預設 6 秒，0＝不清除；只套用一般聯想與英文 next-word）、聯想語料三選（基本款／全量／暫不用）、方向鍵瀏覽聯想候選（預設開）、聯想預先反白（預設關）、語境切換器、用詞習慣、聯想層順序拖拉、詞級語料來源切換；AFM 停頓補全（獨立於聯想輸入，預設關）與下一句建議、AFM 英文續寫（預設關）、候選數（1–3）、停頓秒數（0.5–10 秒滑桿，預設按鈕 0.6／1.2／2.0）、AFM 建議顯示秒數（0.5–10 秒滑桿＋不清除，預設 6 秒；只影響 AFM）；nano 設定程式無聯想／一般詞庫／專業詞庫／AI 四頁（MINIMAL 分頁排除）
@@ -348,37 +355,61 @@ cd yabomish && ./yabomish.sh
 ```
 YabomishIM/Sources/
 ├── AppDelegate.swift              # IMKServer 啟動
-├── YabomishInputController.swift  # 按鍵處理、IMK 整合、session 管理
+├── YabomishInputController.swift  # 按鍵處理、IMK 整合、session 管理、協調器組裝
+├── AFMCompletionCoordinator.swift # AFM 停頓補全
+├── AFMProofreadCoordinator.swift  # ,,FIX 保守校對（stable/dev）
+├── LLMCommandCoordinator.swift    # ,,AI／LLM 指令流程
+├── EnglishSuggestionCoordinator.swift # 英文聯想與 next-word
+├── ClipboardActionCoordinators.swift  # ,,TR 翻譯／,,VA OCR 非同步流程
+├── HUDToastPresenter.swift        # 模式／進度／結果 HUD
+├── ModeIndicatorUI.swift          # 選單列／右下常駐模式指示器
+├── CINImportCoordinator.swift     # 字表匯入流程
 ├── CINTable.swift                 # CIN 字表載入（mmap .bin + text fallback）
 ├── CandidatePanel.swift           # 選字窗（游標/固定雙模式、VoiceOver）
-├── FreqTracker.swift              # 字頻學習（unigram + bigram + trigram + pinned、SQLite）
+├── FreqTracker.swift              # 字頻學習 facade（佇列／快取）
+├── FreqStore.swift                # 字頻 SQLite schema／查詢
+├── FreqSync.swift                 # 字頻 JSON 遷移／syncFolder／iCloud
 ├── ZhuyinLookup.swift             # 注音反查 + 同音字 + 拼音查碼
 ├── DataDownloader.swift           # 語料下載（GitHub Release）
-├── Prefs.swift                    # UserDefaults 偏好設定
+├── Prefs.swift                    # 偏好快照入口（Prefs+*.swift 分領域）
+├── YabomishInputController+*.swift # AFM／LLM／EnglishSuggest adapters
 ├── DomainOrderManager.swift       # 詞庫排序管理
 ├── DebugLog.swift                 # Debug 日誌
 └── Shared/                        # macOS / iOS 共用引擎
-    ├── InputEngine.swift          # 輸入引擎（狀態機、命令分派）
+    ├── InputEngine.swift          # 輸入引擎（狀態機、命令派送入口）
+    ├── CommaCommandDispatcher.swift # ,, 指令派送與優先序
+    ├── ReverseLookupModes.swift   # 注音／拼音／同音字模式
+    ├── TranslationSupport.swift   # 翻譯目標／自定義指令／分段
+    ├── SystemTranslationService.swift # macOS Translation.framework
+    ├── ClipboardDeliveryPolicy.swift # 翻譯／OCR 交付決策
+    ├── ClipboardOCR.swift         # Apple Vision 圖片 OCR
+    ├── ClipboardProcessor.swift   # 剪貼簿簡繁／台灣用語轉換
     ├── SuggestionEngine.swift     # 三層聯想建議
     ├── CandidateRanker.swift      # 候選字排序（字頻 + bigram + 用詞習慣）
     ├── WikiCorpus.swift           # 語料查詢（trigram、NER、詞庫、emoji）
     ├── BigramSuggest.swift        # 字級 bigram 建議（mmap .bin）
     ├── CINCompiler.swift          # .cin → .bin 裝置端編譯
+    ├── AFMProofread.swift         # AFM 校對輸出驗證與 diff
     ├── IMEPreferences.swift       # 偏好設定協定（可注入測試替身）
     ├── MemoryBudget.swift         # 記憶體預算管理（iOS 60MB 限制）
     └── Constants.swift            # 路徑常數（App Group / Application Support）
 
 YabomishPrefs/Sources/             # 獨立設定程式（SwiftUI）
-├── main.swift
-├── ContentView.swift              # 側邊欄 14 頁（MINIMAL 排除聯想/詞庫/專業詞庫/AI）
-├── PrefsStore.swift               # @Observable UserDefaults 包裝
+├── main.swift                     # 設定視窗與 View 選單
+├── ContentView.swift              # 側邊欄、搜尋索引與頁面內容
+├── PrefsPage.swift                # 14 頁路由（MINIMAL 排除聯想/一般詞庫/專業詞庫/AI）
+├── PrefsStore.swift               # @Observable UserDefaults 入口（PrefsStore+*.swift 分領域）
+├── SettingsForm.swift             # SettingsPage／SettingsSection 等共用元件
 ├── InputTab.swift                 # 匯入字表、自動送字、輸入功能開關
-├── TranslationTab.swift           # 系統翻譯目標、自定義指令、後綴速查
+├── TranslationTab.swift           # 系統翻譯、使用說明、自定義指令、後綴速查
+├── TranslationCommandsSection.swift # ,,TR<別名> 編輯器
 ├── SuggestionTab.swift            # 聯想開關、AFM、層序、語境（#if !MINIMAL）
 ├── ShortcutTab.swift              # 空碼快捷碼綁定、匯入匯出
 ├── CandidateTab.swift             # 選字窗位置/字型/英文候選/拇指提示
 ├── InterfaceTab.swift             # 外觀三態、視覺效果、除錯記錄
+├── ToastTab.swift                 # 模式提示與常駐模式指示器
 ├── DomainsTab.swift               # 一般/專業詞庫管理（#if !MINIMAL）
+├── AITab.swift（＋AITab+*.swift） # AI 設定、端點、preset、精靈
 ├── HelpTab.swift                  # 使用方法＋快捷鍵速查＋語料授權
 ├── WelcomeView.swift              # 首次使用引導
 ├── Typo.swift                     # 設計 token（字型、色彩、SectionDivider）

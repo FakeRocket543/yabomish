@@ -57,7 +57,7 @@ alog	print("DEBUG: \(#function) line \(#line)")
 ~/Library/Application Support/Yabomish/tables/*.txt
 ```
 
-此資料夾下的所有 `.txt` 檔案都會被載入。安裝時預設包含 Emoji 聯想表。
+此資料夾下的所有 `.txt` 檔案都會被載入。`tables/` 只載入使用者自行放置的 `.txt` 擴充表；Emoji 聯想不是擴充表，而是由語料檔 `emoji_char_map.json` 驅動（隨安裝或首次語料下載提供）。
 
 ### 檔案格式
 

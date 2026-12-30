@@ -222,13 +222,13 @@ final class ClipboardTranslationCoordinator: @unchecked Sendable {
                     let message: String
                     switch reason {
                     case .focusChanged:
-                        message = "焦點已切換：翻譯結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                        message = "焦點已切換：翻譯結果已放入剪貼簿（\(count) 字），按 Cmd+V 貼上（或 ,,V）"
                     case .composing:
-                        message = "組字中：翻譯結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                        message = "組字中：翻譯結果已放入剪貼簿（\(count) 字），按 Cmd+V 貼上（或 ,,V）"
                     case .selectionChanged:
-                        message = "游標已變更：翻譯結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                        message = "游標已變更：翻譯結果已放入剪貼簿（\(count) 字），按 Cmd+V 貼上（或 ,,V）"
                     case .longText, .slow:
-                        message = "翻譯完成（\(count) 字）：已放入剪貼簿，按 ,,V 貼上"
+                        message = "翻譯完成（\(count) 字）：已放入剪貼簿，按 Cmd+V 貼上（或 ,,V）"
                     case .clipboardChanged:
                         message = ""
                     }
@@ -393,13 +393,13 @@ final class ClipboardOCRCoordinator: @unchecked Sendable {
                     let message: String
                     switch reason {
                     case .focusChanged:
-                        message = "焦點已切換：OCR 結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                        message = "焦點已切換：OCR 結果已放入剪貼簿（\(count) 字），按 Cmd+V 貼上（或 ,,V）"
                     case .composing:
-                        message = "組字中：OCR 結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                        message = "組字中：OCR 結果已放入剪貼簿（\(count) 字），按 Cmd+V 貼上（或 ,,V）"
                     case .selectionChanged:
-                        message = "游標已變更：OCR 結果已放入剪貼簿（\(count) 字），按 ,,V 貼上"
+                        message = "游標已變更：OCR 結果已放入剪貼簿（\(count) 字），按 Cmd+V 貼上（或 ,,V）"
                     case .longText, .slow:
-                        message = "OCR 完成（\(count) 字）：已放入剪貼簿，按 ,,V 貼上"
+                        message = "OCR 完成（\(count) 字）：已放入剪貼簿，按 Cmd+V 貼上（或 ,,V）"
                     case .clipboardChanged:
                         message = ""
                     }
