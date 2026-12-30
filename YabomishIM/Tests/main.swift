@@ -830,6 +830,32 @@ func testFourLetterPresetDispatchesThroughEngine() {
     check(AIConfigValidation.presetKeyProblem("insg") == nil, "insg passes the settings-app key rule")
 }
 
+func testBuiltinSummaryCommandsDispatch() {
+    let engine = InputEngine()
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    let empty = makeCommandFixture(commands: "{}")
+    let custom = makeCommandFixture(commands: #"{"sumtw": {"type": "preset", "name": "自訂摘要", "prompt": "CUSTOM {clip}"}}"#)
+    CommaCommandRunner.reload(path: empty.path)
+    defer {
+        CommaCommandRunner.reload()
+        try? FileManager.default.removeItem(atPath: empty.dir)
+        try? FileManager.default.removeItem(atPath: custom.dir)
+    }
+    for key in ["sum", "sumtw", "sumus", "sumjp"] {
+        mock.reset()
+        for c in ",," + key { engine.handleLetter(String(c)) }
+        engine.handleSpace()
+        let expected = AIConfigValidation.defaultPresets.first(where: { $0.key == key })?.prompt ?? ""
+        checkEqual(mock.llmPrompts, [expected], ",,\(key) opens built-in summary prompt without import")
+    }
+    CommaCommandRunner.reload(path: custom.path)
+    mock.reset()
+    for c in ",,sumtw" { engine.handleLetter(String(c)) }
+    engine.handleSpace()
+    checkEqual(mock.llmPrompts, ["CUSTOM {clip}"], "imported summary template overrides the built-in prompt")
+}
+
 func testPresetNamedSDoesNotCaptureSP() {
     // preset s 不可吃掉內建模式碼 SP，SP 仍切到速打模式
     let engine = InputEngine()
@@ -1228,10 +1254,11 @@ func testEndpointExtraMergesPerKey() {
 // === AI 設定驗證（AIConfigValidation，設定程式與測試共用）===
 
 func testPresetKeyProblemRules() {
-    // 1 至 3 碼與單字母一律拒絕
+    // 1 至 3 碼與單字母一律拒絕；內建摘要 sum 是唯一 3 碼例外
     for k in ["a", "z", "ab", "ig", "fy", "abc", "sp", "pin", ""] {
         check(AIConfigValidation.presetKeyProblem(k) != nil, "key \"\(k)\" with 1 to 3 letters is rejected")
     }
+    check(AIConfigValidation.presetKeyProblem("sum") == nil, "built-in summary key sum is the 3-letter exception")
     // 4 碼以上的小寫字母接受，含 16 碼上限
     for k in ["abcd", "fany", "insg", "abcdefghijklmnop"] {
         check(AIConfigValidation.presetKeyProblem(k) == nil, "key \"\(k)\" with 4 to 16 letters is accepted")
@@ -1256,6 +1283,8 @@ func testPresetKeyStatusStates() {
     }
     checkEqual(st("ab"), S.tooShort, "2 letters is too short")
     checkEqual(st("abc"), S.tooShort, "3 letters is too short")
+    checkEqual(st("sum", cin: ["sum"]), S.usable, "built-in summary sum overrides CIN occupancy")
+    checkEqual(st("sum", sc: ["sum"]), S.occupiedShortcut, "built-in summary sum still cannot hijack a shortcut")
     checkEqual(st(""), S.tooShort, "empty is too short")
     checkEqual(st("ab-c"), S.invalidCharacters, "hyphen is an invalid character")
     checkEqual(st("abcdefghijklmnopq"), S.tooLong, "17 letters is too long")
@@ -1433,15 +1462,18 @@ func testContextProfileLayerOrderDecodesOldFiles() {
 }
 
 func testDefaultPresetKeysAreEmptyCodes() {
-    // 以空的字表與快捷碼檢查格式、保留碼與彼此不重複。真實字表的空碼驗證記錄在 stage1-implementation.md。
+    // 摘要 sum 為 3 碼刻意例外（只在 ,, 命名空間觸發）；其餘 key 為 4 碼以上空碼。
     let keys = AIConfigValidation.defaultPresets.map { $0.key }
-    checkEqual(keys.count, 10, "defaultPresets has exactly 10 templates")
+    checkEqual(keys.count, 13, "defaultPresets has exactly 13 templates")
     checkEqual(Set(keys).count, keys.count, "default preset keys are unique")
     for k in keys {
         checkEqual(AIConfigValidation.presetKeyStatus(k, cinCodes: [], shortcutCodes: [], otherCommandKeys: []),
-                   AIConfigValidation.CodeStatus.usable, "default key \(k) is a usable 4+ letter code")
+                   AIConfigValidation.CodeStatus.usable, "default key \(k) is usable")
     }
+    checkEqual(Set(keys).intersection(AIConfigValidation.summaryTemplateKeys),
+               AIConfigValidation.summaryTemplateKeys, "all summary templates are importable")
     check(!keys.contains("ig"), "the 2 letter default ig is replaced")
+    check(!keys.contains("summ"), "legacy summ is replaced by the sum family")
 }
 
 func testEndpointProblemRules() {
@@ -1536,14 +1568,19 @@ func testShellEntryCountAndDefaultPresets() {
     checkEqual(AIConfigValidation.shellEntryCount([:]), 0, "empty commands have no shell entries")
 
     let presets = AIConfigValidation.defaultPresets
-    checkEqual(presets.count, 10, "defaultPresets has exactly 10 templates")
+    checkEqual(presets.count, 13, "defaultPresets has exactly 13 templates")
     let keys = presets.map { $0.key }
     checkEqual(Set(keys).count, keys.count, "default preset keys are unique")
     check(presets.allSatisfy { AIConfigValidation.presetKeyProblem($0.key) == nil },
           "every default preset key passes validation")
+    for k in ["sum", "sumtw", "sumus", "sumjp"] {
+        check(keys.contains(k), "summary template \(k) is included")
+        let prompt = presets.first(where: { $0.key == k })?.prompt ?? ""
+        check(prompt.contains("{clip}"), "summary template \(k) uses clipboard")
+    }
     let names = Set(presets.map { $0.name })
-    check(["英翻中", "中翻英", "日翻中", "找詞釋義", "文言→白話", "公文書體", "三行摘要", "IG 貼文", "Threads 短文", "看程式碼"]
-          .allSatisfy { names.contains($0) }, "all 10 template names are present")
+    check(["英翻中", "中翻英", "日翻中", "找詞釋義", "文言→白話", "公文書體", "摘要（預設）", "摘要（繁體中文）", "摘要（English）", "摘要（日本語）", "IG 貼文", "Threads 短文", "看程式碼"]
+          .allSatisfy { names.contains($0) }, "all 13 template names are present")
     let ig = presets.first(where: { $0.name == "IG 貼文" })
     checkEqual(ig?.key ?? "", "insg", "IG template uses the empty 4 letter key insg")
     check((ig?.prompt ?? "").contains("{clip}") && (ig?.prompt ?? "").contains("{input}"),
@@ -2059,6 +2096,7 @@ testSuggestionLayerMergeFEAT004()
 testContextProfileLayerOrderDecodesOldFiles()
 testDefaultPresetKeysAreEmptyCodes()
 testFourLetterPresetDispatchesThroughEngine()
+testBuiltinSummaryCommandsDispatch()
 testDataDownloaderBackoff()
 testNeedsDownloadTruthTable()
 testGlobalEnglishModeRecordsAndReads()

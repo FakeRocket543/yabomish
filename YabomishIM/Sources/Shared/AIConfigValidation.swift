@@ -22,6 +22,11 @@ enum AIConfigValidation {
 
     /// 一鍵指令觸發碼長度：4 至 16 個小寫英文字母。
     static let presetKeyLength = 4...16
+    /// 內建摘要範本 `sum` 是唯一的 3 碼例外：它只在 `,,` 命名空間觸發，
+    /// 不會與直接打字的字表碼 `sum` 混淆；其餘自訂觸發碼維持 4–16 碼空碼規則。
+    static let builtinSummaryKey = "sum"
+    /// 可由「匯入預設範本」加入、且未匯入時仍以內建 prompt 提供的摘要指令。
+    static let summaryTemplateKeys: Set<String> = ["sum", "sumtw", "sumus", "sumjp"]
     /// 快捷碼長度：固定 4 碼。字表的編碼最長 4 碼，輸入法打不到更長的快捷碼。
     static let shortcutCodeLength = 4...4
 
@@ -85,6 +90,12 @@ enum AIConfigValidation {
     /// 判斷順序：格式、保留碼、快捷碼、其他指令、字表。
     static func presetKeyStatus(_ key: String, cinCodes: Set<String>?,
                                 shortcutCodes: Set<String>, otherCommandKeys: Set<String>) -> CodeStatus {
+        // 內建摘要 `sum`：3 碼保留例外；仍要避開快捷碼與其他指令衝突。
+        if key == builtinSummaryKey {
+            if shortcutCodes.contains(key) { return .occupiedShortcut }
+            if otherCommandKeys.contains(key) { return .occupiedByOtherCommand }
+            return .usable
+        }
         if let s = formatStatus(key, length: presetKeyLength) { return s }
         if isReserved(key) { return .reserved }
         if shortcutCodes.contains(key) { return .occupiedShortcut }
@@ -112,6 +123,7 @@ enum AIConfigValidation {
 
     /// 只檢查格式與保留碼（不需字表）。
     static func presetKeyProblem(_ key: String) -> String? {
+        if key == builtinSummaryKey { return nil }
         if let s = formatStatus(key, length: presetKeyLength) {
             return s.message(code: key, maxLength: presetKeyLength.upperBound)
         }
@@ -231,9 +243,10 @@ enum AIConfigValidation {
         commands.values.filter { (($0 as? [String: Any])?["type"] as? String) == "shell" }.count
     }
 
-    /// 內建一鍵指令範本（「匯入預設範本」用）。key 都是 4 碼以上的小寫字母，且彼此不重複。
-    /// 每個 key 都已在 2026-11-05 對照 YabomishPrefs 讀取的 liu.cin 與 user_shortcuts.txt 驗證為空碼
-    /// （沒有字表編碼、沒有快捷碼，也不是其他指令），見 doc/20261105/haiku/stage1-implementation.md。
+    /// 內建一鍵指令範本（「匯入預設範本」用）。key 皆為小寫、彼此不重複；
+    /// 除了摘要 `sum` 是 3 碼刻意例外，其餘皆是 4 碼以上空碼（已對照 liu.cin 與 user_shortcuts.txt）。
+    /// 摘要家族（`sum`／`sumtw`／`sumus`／`sumjp`）未匯入時也以相同 prompt 內建提供，
+    /// 匯入後可在設定程式改寫並覆蓋內建版本。
     static let defaultPresets: [(key: String, name: String, prompt: String)] = [
         // 翻譯／查詢（最常用）
         (key: "fany", name: "英翻中",
@@ -249,8 +262,14 @@ enum AIConfigValidation {
          prompt: "把以下文言文改寫成現代繁體中文白話，保留原意：\n{clip}"),
         (key: "gwen", name: "公文書體",
          prompt: "把以下內容改寫成正式公文用語（主旨／說明／辦法三段式）：\n{clip}\n補充：{input}"),
-        (key: "summ", name: "三行摘要",
-         prompt: "把以下內容濃縮成三行重點（繁中）：\n{clip}"),
+        (key: "sum", name: "摘要（預設）",
+         prompt: "請將以下內容摘要成三行重點（繁體中文）：\n{clip}"),
+        (key: "sumtw", name: "摘要（繁體中文）",
+         prompt: "把以下內容濃縮成三行重點（繁體中文）：\n{clip}"),
+        (key: "sumus", name: "摘要（English）",
+         prompt: "Summarize the following content into three key points in English:\n{clip}"),
+        (key: "sumjp", name: "摘要（日本語）",
+         prompt: "以下の内容を日本語で3行の要点にまとめてください：\n{clip}"),
         // 社群／工程
         (key: "insg", name: "IG 貼文",
          prompt: "把以下內容改寫成 Instagram 貼文（繁中）：開頭一句吸睛的話，中段條列重點，結尾附 3 至 5 個主題標籤。\n{clip}\n補充：{input}"),

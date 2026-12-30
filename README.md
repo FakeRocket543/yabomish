@@ -24,7 +24,7 @@ macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉�
 
 ### 方式一：DMG 安裝包（推薦）
 
-從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.10.dmg`）：
+從 [Releases](https://github.com/FakeRocket543/yabomish/releases) 下載（檔名帶版號，如 `Yabomish-0.5.13-beta-1.dmg`）：
 
 | 安裝包 | 內容 | 聯想語料 |
 |--------|------|------------|
@@ -162,8 +162,9 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | `,,XI` | 顯示當前語境 |
 | `,,XRS` | 重置語境（= ,,XDF） |
 | `,,AI` | AI 獨立輸入窗(Enter 送出)/`,,AI〈prompt〉` 直送到游標處（後端於設定→AI 選：本機指令預設 `fm`/API 端點/已存端點/本機 agent；首進分頁有偵測精靈） |
+| `,,SUM` | 內建摘要：把剪貼簿文字送 AI 摘要成三行重點（預設繁體中文）；`sumtw`／`sumus`／`sumjp` 三語範本可在 設定 → AI → 一鍵指令 按「匯入預設範本」後自訂，尚未匯入時也以內建 prompt 提供 |
 | `,,AFM〈文字〉` / `,,AFMR` | AFM 會話語境（記憶體保存、不存檔、切 app 即失效，上限 60 字）：`,,AFM〈文字〉` + Enter 設定語境、`,,AFMR` 回預設；單打 `,,AFM` 僅顯示用法說明（toast），不清除語境；中文語境請經浮動窗貼上 |
-| `,,INSG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,INSG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），10 組內建技能可「匯入預設範本」。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
+| `,,INSG`/`,,PR` | 自訂 preset prompt(commands.json `type:"preset"`):key 即指令 `,,INSG〈補打〉` 直啟、`,,PR` 開選單;`{clip}`=剪貼簿、`{input}`=補打；每列可綁專屬 AI 來源（設定→AI 一鍵指令），13 組內建技能可「匯入預設範本」（含摘要 `sum`／`sumtw`／`sumus`／`sumjp`）。AI 分頁「已存端點」可從服務商目錄新增、每列「套用為連線」原子搬移 URL/model/key、「存為端點…」複製預設連線 |
 | `,,H` | 命令說明 |
 | `,,V` | 貼上純文字（去格式）——0.55 秒後自動還原剪貼簿 |
 | `,,VT` | 貼上簡→繁（純字形，同樣自動還原） |

@@ -97,7 +97,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "AI 指令",         page: "AI", keywords: "ai 指令 command cli fm prompt clip"),
     .init(title: "預設 API 連線",   page: "AI", keywords: "api base url model key openai ollama opencode http 連線"),
     .init(title: "已存端點",        page: "AI", keywords: "endpoint 端點 provider 目錄 儲存 api key"),
-    .init(title: "一鍵指令",        page: "AI", keywords: "preset 預設 prompt ig th shortcut 一鍵指令"),
+    .init(title: "一鍵指令",        page: "AI", keywords: "preset 預設 prompt ig th shortcut 一鍵指令 摘要 summary sum"),
     .init(title: "設定包",          page: "AI", keywords: "backup package 設定包 備份 匯入 匯出"),
     // 說明 / 關於
     .init(title: "設定關聯圖",     page: "說明", keywords: "關聯 依賴 灰階 流程 圖解", fullOnly: true),

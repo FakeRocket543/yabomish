@@ -324,6 +324,16 @@ final class CommaCommandDispatcher {
         // ── 這裡只剩 preset 型別：,,IG 或 ,,IG〈補打〉，最長 key 前綴比對、殘餘代入 {input}。
         // 保留字不做前綴比對，preset "s" 不會吃掉 ,,SP。
         // variant-matrix llm-commands: preset fallback 亦屬 LLM 家族,編譯期剔除。
+        // 摘要家族（sum/tw/us/jp）即使尚未匯入 commands.json，也以內建 prompt 提供；
+        // 匯入範本或手動建立同名 preset 後，下面的 preset 分支優先使用使用者版本。
+        if !CommaCommandRunner.isReservedToken(cmd),
+           AIConfigValidation.summaryTemplateKeys.contains(cmd),
+           CommaCommandRunner.commands[cmd] == nil,
+           let preset = AIConfigValidation.defaultPresets.first(where: { $0.key == cmd }) {
+            let filled = preset.prompt.replacingOccurrences(of: "{input}", with: "")
+            delegate?.engineDidOpenLLMPrompt(prefill: filled, ai: nil)
+            return
+        }
         if !CommaCommandRunner.isReservedToken(cmd),
            let hit = CommaCommandRunner.resolvePreset(cmd),
            let template = hit.command.prompt {

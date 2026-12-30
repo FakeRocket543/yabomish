@@ -11,7 +11,7 @@ extension AITab {
 
     var presetSection: some View {
         SettingsSection(title: "一鍵指令",
-                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部一鍵指令讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼為 4 至 16 個小寫英文字母，1 至 3 碼一律不用，而且必須是空碼：不能與字表編碼、快捷碼或其他指令相同，也不能用內建碼（zh/p/v/c/to/pys…）或 pr、ai、x、unpin、afm、tr 開頭（會被內建指令攔截）。每列下方會即時顯示這個觸發碼是否可用，不可用時不能儲存。每列可指定專屬 AI 來源（跟隨預設／內建／本機服務／雲端／已存端點）。敏感內容建議綁 Apple Intelligence 或本機端點。") {
+                        footnote: "在輸入法打 ,,加上觸發碼就直接執行（,,ig→IG 貼文）；打 ,,PR 會列出全部一鍵指令讓你挑。提示內容可用 {clip} 代剪貼簿、{input} 代觸發碼後面接著打的字。觸發碼一般為 4 至 16 個小寫英文字母，1 至 3 碼不用，而且必須是空碼：不能與字表編碼、快捷碼或其他指令相同，也不能用內建碼（zh/p/v/c/to/pys…）或 pr、ai、x、unpin、afm、tr 開頭（會被內建指令攔截）；內建摘要 `sum` 是唯一例外（3 碼且可與字表同碼，只在 ,, 命名空間觸發）。每列下方會即時顯示這個觸發碼是否可用，不可用時不能儲存。每列可指定專屬 AI 來源（跟隨預設／內建／本機服務／雲端／已存端點）。敏感內容建議綁 Apple Intelligence 或本機端點。") {
             VStack(alignment: .leading, spacing: 8) {
                 if !presetRows.isEmpty {
                     HStack(spacing: 8) {
@@ -37,7 +37,9 @@ extension AITab {
                         if let msg = presetProblems[row.id] {
                             Text(msg).font(Typo.caption).foregroundStyle(Typo.error)
                         } else if case .usable = presetKeyStatus(for: row) {
-                            Text("✓ 空碼，可用").font(Typo.caption).foregroundStyle(Typo.success)
+                            Text(row.key == AIConfigValidation.builtinSummaryKey
+                                 ? "✓ 內建摘要指令，可用" : "✓ 空碼，可用")
+                                .font(Typo.caption).foregroundStyle(Typo.success)
                         }
                         TextField("提示內容：要求 AI 做什麼，{clip}/{input} 會被代換", text: $row.prompt, axis: .vertical)
                             .textFieldStyle(.roundedBorder)

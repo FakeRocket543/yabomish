@@ -170,9 +170,10 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 - `,,INSG` 直接啟用該 preset；`,,INSG〈補打〉` 把碼後殘餘字代入樣板的 `{input}`。
 - `,,PR` 開浮動選單瀏覽全部 preset（↑↓ 移動、1-9/0 直選、Enter 確認、Esc 取消）；`,,PR〈碼〉` 亦可前綴啟用，打不存在的碼會 toast 後自動開選單。
 - 樣板 `{clip}` = 送出當下的剪貼簿全文、`{input}` = 補打內容。選中後進 `,,AI` 浮動窗，可再編輯才送出。
-- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭的 key 會被存檔擋下。觸發碼須為 4 至 16 個小寫英文字母，規則見[第 8.12 節](/yabomish/chapters/08-preferences)。
+- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭的 key 會被存檔擋下。觸發碼一般為 4 至 16 個小寫英文字母空碼；內建摘要 `sum` 是唯一例外（3 碼、可與字表同碼，只在 `,,` 命名空間觸發，不影響字表打字）。規則見[第 8.12 節](/yabomish/chapters/08-preferences)。
 - **每個 preset 可以綁專屬 AI 來源**（設定 → AI → 一鍵指令，每列「AI 來源」下拉）：跟隨預設／Apple Intelligence（內建）／本機服務（Ollama `:11434`、LM Studio `:1234`，自動偵測）／雲端（跟隨 API 連線設定）／已存端點／pi agent（本機）。commands.json 對應欄位為 `"ai": { "mode", "command", "baseURL", "model", "apiKey", "endpoint", "keyAccount", "url", "extra" }`，缺的欄位回落全域設定。
-- 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 10 組內建範本：fany 英翻中、zhen 中翻英、jpzh 日翻中、defn 找詞釋義、wenb 文言→白話、gwen 公文書體、summ 三行摘要、insg IG 貼文、thrd Threads 短文、code 看程式碼。
+- 內建摘要：`,,SUM` 直接把剪貼簿文字送 AI 摘要成三行重點（預設繁體中文）；`sumtw`／`sumus`／`sumjp` 分別是繁中／English／日本語摘要範本，未匯入時仍以內建 prompt 提供，匯入後可在 AI → 一鍵指令自訂。
+- 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 13 組內建範本：fany 英翻中、zhen 中翻英、jpzh 日翻中、defn 找詞釋義、wenb 文言→白話、gwen 公文書體、sum 摘要（預設）、sumtw 摘要（繁體中文）、sumus 摘要（English）、sumjp 摘要（日本語）、insg IG 貼文、thrd Threads 短文、code 看程式碼。
 - **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型），存進 `ai-endpoints.json`；API key 存鑰匙圈（見下一點）；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。操作：「從服務商目錄新增…」直接長出一列端點；每列「套用為連線」原子搬移 URL/model/key（無 key 的端點會清掉預設連線的 key，避免 stale 雲端 key 外洩）；「存為端點…」把當前預設連線複製成命名端點。
 - **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不寫入檔案；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」——那個對話是系統的信任證明。
 - **風險提醒**：`,,AI`／一鍵指令送出的 prompt 與 `{clip}` 剪貼簿內容會經過 AI 服務商伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字建議綁 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。文字場景建議平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
