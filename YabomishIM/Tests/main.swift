@@ -2668,6 +2668,11 @@ func testFullWidthInputMapping() {
 }
 
 testFullWidthInputMapping()
+testFullWidthInputProperties()
+testClipboardDeliveryPolicyProperties()
+testAuthorizedKeyAccountProperties()
+testCorpusAllowlistProperties()
+testCINFuzzProperties()
 
 // Security regressions
 testSecurityCINScriptInjectionIsInert()

@@ -41,6 +41,8 @@ yabomish_data/ner/wiki_ner_entities.parquet
 site/node_modules/
 site/dist/
 site/.astro/
+verification/lean/.lake/
+verification/lean/lake-manifest.json
 *.pkg
 
 # e2e / TIS 測試工具的編譯產物（由對應 .m / .swift 重建）

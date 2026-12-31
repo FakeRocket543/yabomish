@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 驗證
+
+- 新增 deterministic property／fuzz 測試（`YabomishIM/Tests/test_properties.swift`）：`FullWidthInput` 全 ASCII 映射與非目標字元不變（順帶修正非 ASCII 數字被誤轉全型的問題，現在只轉 ASCII `0`–`9`）、`ClipboardDeliveryPolicy` 完整決策條件、`authorizedKeyAccount` URL 綁定、語料 zip 白名單，以及 CIN 文字與畸形 CINM 二進位 fuzz。
+- 新增 Lean 4 抽象規格與證明（`verification/lean/YabomishSpec.lean`、`tools/verify-lean.sh`）：驗證全型數字／字母範圍與不變性、剪貼簿自動貼上條件、Keychain 帳號與 URL 綁定。Lean 只覆蓋純邏輯模型，不取代 Swift／OS／GUI 測試。
+
 ### 修正
 
 - **Shift+Space 全型模式（還原傳統嘸蝦米行為）**：`Shift+Space` 改為切換半形／全型模式，不再只直接送入單一全型空白；全型模式下閒置數字鍵輸出全型阿拉伯數字（０–９）、`Space` 輸出全型空白（U+3000），英文模式字母輸出全型英文字母（ａ–ｚ／Ａ–Ｚ，Shift 為大寫）。中文組字／選字、注音與拼音模式、`Shift+8` 萬用碼不受影響；`,,` + `Space` 維持直接輸出全型空白。全型模式在輸入法執行期間共用，重新啟動輸入法後回到半形。版號維持 `0.5.16` 不變。

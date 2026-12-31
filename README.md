@@ -507,6 +507,12 @@ macOS 版暫時告一段落後，因為想用 iOS 版的 Yabomish，在處理的
 
 </details>
 
+## 測試與形式驗證
+
+- `./yabomish.sh test`：Swift 單元、controller e2e、settings CLI 與 skill workflow 測試（含 deterministic property／fuzz：`YabomishIM/Tests/test_properties.swift`）
+- `./tools/verify-lean.sh`：Lean 4 驗證 `verification/lean/YabomishSpec.lean` 的三個純邏輯模型（`FullWidthInput`、`ClipboardDeliveryPolicy`、`authorizedKeyAccount`）；Lean 只作抽象規格，不證明 Swift binary 或 OS 行為，也不是執行期依賴
+- 相關邊界與已知限制見 [docs/security.md](docs/security.md)
+
 ## 設定參考與 AI 助手
 
 想自己調設定或請 AI 助手幫忙改？

@@ -235,6 +235,17 @@ final class CINTable {
         binData = d
     }
 
+    /// Load raw CINM bytes directly for fuzz/regression harnesses without touching
+    /// sharedDir/liu.bin. Production code uses reload()/load(path:).
+    func loadRawBinForFuzzing(_ d: Data) {
+        locked {
+            binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
+            _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
+            _maxCodeLength = 4
+            parseBinData(d)
+        }
+    }
+
     private func parseBinHeader(_ d: Data) {
         // byte 7 與 entryCount u32 最高位元組重疊（v1 寫入 version=1 會把 entryCount 高位 OR 上 1<<24）：
         // 先讀版本再遮罩高位元組，否則 v1 bin 的 entryCount 恒多 16,777,216。

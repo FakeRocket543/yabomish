@@ -68,7 +68,8 @@
 
 ## 驗證（本輪最後一次修改後）
 
-- `./yabomish.sh test`：**997 passed, 0 failed**（含 AI keyAccount 綁定、SHA-256、freq 抑制、shell 計數與後續全型模式回歸測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
+- `./yabomish.sh test`：**1005 passed, 0 failed**（含 AI keyAccount 綁定、SHA-256、freq 抑制、shell 計數、全型模式與 deterministic property／fuzz 測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
+- `./tools/verify-lean.sh`：Lean 4 `YabomishSpec` 全部證明通過（`FullWidthInput`、`ClipboardDeliveryPolicy`、`authorizedKeyAccount` 的抽象模型）
 - `python3 tools/test_skill_workflow.py -v`：7/7 OK；discoverability `registered=True`
 - `./yabomish.sh build full`、`./yabomish.sh build nano`：成功
 - `cd site && npm run build`：13 pages 成功（含更新後的 AI keyAccount 說明）
@@ -81,7 +82,7 @@
 ## 建議下一輪自動化
 
 - 以 Windows/CI GUI host 實測密碼欄 + show-password toggles + `debugMode=true`
-- 對 CIN/CINM/corpus binary 加 fuzz harness（隨機 header/offset/entryCount，時間與 RSS 上限）
+- CIN 文字／CINM binary fuzz 已加入 `testCINFuzzProperties`；仍待補 corpus binary parser fuzz 與 RSS／時間上限檢查
 - 加 release 檢查：Hardened Runtime、notarization、stapler、entitlements 白名單
 - 加 `freq.db` 異動偵測（SQLite integrity_check、異常 count 觸發提示）
 - skill copy 同步檢查（repo skill hash 與 profile copy 不一致時提醒）

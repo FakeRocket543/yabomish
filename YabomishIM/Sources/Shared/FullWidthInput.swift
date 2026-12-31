@@ -1,15 +1,20 @@
 import Foundation
 
 /// Classic Boshiamy-style full-width direct input (toggled by Shift+Space).
-/// Only idle ASCII digits and the space key are converted; CIN composition,
-/// candidate selection digits, and punctuation keep their existing behavior.
+/// Only idle ASCII digits, English-mode ASCII letters, and the space key are
+/// converted; CIN composition, candidate selection digits, non-ASCII numeric
+/// characters, and punctuation keep their existing behavior.
 enum FullWidthInput {
     static let fullWidthSpace = "\u{3000}"
 
     static func fullWidthDigit(_ digit: Character) -> Character {
-        guard let value = digit.wholeNumberValue, (0...9).contains(value),
-              let scalar = UnicodeScalar(0xFF10 + value) else { return digit }
-        return Character(scalar)
+        // Only ASCII 0-9 are direct key outputs; other Unicode numeric characters
+        // (Arabic-Indic, Bengali, etc.) must pass through unchanged.
+        let scalars = String(digit).unicodeScalars
+        guard scalars.count == 1, let scalar = scalars.first,
+              scalar.value >= 48, scalar.value <= 57,
+              let full = UnicodeScalar(0xFF10 + (scalar.value - 48)) else { return digit }
+        return Character(full)
     }
 
     static func fullWidthLetter(_ letter: Character, upper: Bool = false) -> Character {
