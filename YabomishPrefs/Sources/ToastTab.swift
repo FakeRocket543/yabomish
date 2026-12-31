@@ -23,15 +23,15 @@ struct ToastTab: View {
             }
 
             SettingsSection(title: "常駐模式指示器",
-                            footnote: "兩個位置可獨立勾選、可同時開啟（預設皆關）。以炸蝦標示模式：彩色為中文、單色為英文；只反映 Yabomish 內部中英模式，不會改變系統 menu bar 的炸蝦圖示；切到 ABC／其他輸入法時自動隱藏；不受上方「顯示模式提示」影響。") {
+                            footnote: "兩個位置可獨立勾選、可同時開啟（預設皆關）。以炸蝦標示模式：彩色為中文、單色為英文；全型模式時旁顯示「全」，半形不顯示額外標記。只反映 Yabomish 內部中英／全半形模式，不會改變系統 menu bar 的炸蝦圖示；切到 ABC／其他輸入法時自動隱藏；不受上方「顯示模式提示」影響。") {
                 ToggleRow(label: "選單列指示器", icon: "menubar.rectangle",
-                          desc: "在 macOS 選單列右側（狀態列區）新增獨立的炸蝦標：彩色為中文、單色為英文；點擊切換中文／英文。macOS 官方稱整條為「選單列」，右側圖示區俗稱「狀態列」。",
+                          desc: "在 macOS 選單列右側（狀態列區）新增獨立的炸蝦標：彩色為中文、單色為英文，全型模式時旁顯示「全」；點擊切換中文／英文。macOS 官方稱整條為「選單列」，右側圖示區俗稱「狀態列」。",
                           on: Binding(
                               get: { ModeIndicatorPolicy.showsMenubar(style: store.modeIndicatorStyle) },
                               set: { store.setModeIndicatorMenubar($0) }))
                 InsetDivider()
                 ToggleRow(label: "右下狀態窗", icon: "rectangle.bottomhalf.filled",
-                          desc: "在畫面右下顯示可拖曳的炸蝦標：彩色為中文、單色為英文；閒置 4 秒變淡、滑過或打字恢復。",
+                          desc: "在畫面右下顯示可拖曳的炸蝦標：彩色為中文、單色為英文，全型模式時旁顯示「全」；閒置 4 秒變淡、滑過或打字恢復。",
                           on: Binding(
                               get: { ModeIndicatorPolicy.showsFloating(style: store.modeIndicatorStyle) },
                               set: { store.setModeIndicatorFloating($0) }))

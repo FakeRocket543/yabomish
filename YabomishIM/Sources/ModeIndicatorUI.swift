@@ -76,6 +76,7 @@ private enum ModeIndicatorArt {
 final class ModeIndicatorPanel: NSPanel {
     let content = ModeIndicatorContentView()
     private let iconView = NSImageView()
+    private let badgeView = NSTextField(labelWithString: "")
     private var backdrop: NSView?
 
     init() {
@@ -100,19 +101,27 @@ final class ModeIndicatorPanel: NSPanel {
         iconView.imageAlignment = .alignCenter
         iconView.imageScaling = .scaleProportionallyUpOrDown
         content.addSubview(iconView)
+        badgeView.textColor = .labelColor
+        badgeView.alignment = .center
+        badgeView.isBordered = false
+        badgeView.drawsBackground = false
+        badgeView.isEditable = false
+        badgeView.isSelectable = false
+        badgeView.isHidden = true
+        content.addSubview(badgeView)
         self.contentView = content
     }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// Update the pill icon and surface; resizes the panel while preserving
-    /// its current origin. The controller clamps/repositions afterwards.
-    func update(english: Bool, appearance: NSAppearance?) {
+    /// Update the pill icon, full-width badge, and surface; resizes the panel
+    /// while preserving its current origin. The controller clamps/repositions
+    /// afterwards.
+    func update(english: Bool, fullWidth: Bool, appearance: NSAppearance?) {
         self.appearance = appearance
         let iconSize = YabomishPrefs.modeIndicatorFontSize
-        let size = NSSize(width: max(iconSize + 24, ModeIndicatorPolicy.floatingMinWidth),
-                          height: max(ModeIndicatorPolicy.floatingHeight, iconSize + 8))
+        let size = ModeIndicatorPolicy.floatingSize(iconSize: iconSize, fullWidth: fullWidth)
         setFrame(NSRect(origin: frame.origin, size: size), display: true)
         content.frame = NSRect(origin: .zero, size: size)
         applyBackdrop(size: size)
@@ -120,11 +129,34 @@ final class ModeIndicatorPanel: NSPanel {
         image?.size = NSSize(width: iconSize, height: iconSize)
         iconView.image = image
         iconView.contentTintColor = english ? .labelColor : nil
-        iconView.frame = NSRect(x: (size.width - iconSize) / 2,
-                                y: (size.height - iconSize) / 2,
-                                width: iconSize, height: iconSize)
-        iconView.toolTip = ModeIndicatorPolicy.floatingTooltip(english: english)
-        iconView.setAccessibilityLabel(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: english))
+        let badge = ModeIndicatorPolicy.fullWidthBadge(fullWidth: fullWidth)
+        badgeView.stringValue = badge
+        badgeView.isHidden = badge.isEmpty
+        if fullWidth {
+            let badgeFontSize = max(11, min(18, iconSize * 0.65))
+            badgeView.font = .systemFont(ofSize: badgeFontSize, weight: .semibold)
+            badgeView.sizeToFit()
+            let badgeSize = badgeView.frame.size
+            let spacing = max(2, iconSize * 0.1)
+            let total = iconSize + spacing + badgeSize.width
+            let startX = max(8, (size.width - total) / 2)
+            iconView.frame = NSRect(x: startX, y: (size.height - iconSize) / 2,
+                                    width: iconSize, height: iconSize)
+            badgeView.frame = NSRect(x: startX + iconSize + spacing,
+                                     y: (size.height - badgeSize.height) / 2,
+                                     width: badgeSize.width, height: badgeSize.height)
+        } else {
+            iconView.frame = NSRect(x: (size.width - iconSize) / 2,
+                                    y: (size.height - iconSize) / 2,
+                                    width: iconSize, height: iconSize)
+            badgeView.frame = .zero
+        }
+        let tooltip = ModeIndicatorPolicy.floatingTooltip(english: english, fullWidth: fullWidth)
+        iconView.toolTip = tooltip
+        content.toolTip = tooltip
+        let label = ModeIndicatorPolicy.indicatorAccessibilityLabel(english: english, fullWidth: fullWidth)
+        iconView.setAccessibilityLabel(label)
+        content.setAccessibilityLabel(label)
     }
 
     private func applyBackdrop(size: NSSize) {
@@ -173,6 +205,7 @@ final class ModeIndicatorController: NSObject {
     private var statusItem: NSStatusItem?
     private var panel: ModeIndicatorPanel?
     private var englishMode = false
+    private var fullWidthMode = false
     private var isHovered = false
     private var idleWork: DispatchWorkItem?
     private var started = false
@@ -196,6 +229,7 @@ final class ModeIndicatorController: NSObject {
         started = true
         if let session = YabomishInputController.activeSession {
             englishMode = session.engine.isEnglishMode
+            fullWidthMode = session.fullWidthInputMode
         }
         prefsToken = DistributedNotificationCenter.default().addObserver(
             forName: .init("com.yabomish.prefsChanged"), object: nil, queue: .main
@@ -212,9 +246,12 @@ final class ModeIndicatorController: NSObject {
 
     /// Called on activation/mode changes. `sourceSelected` can be forced by
     /// activation so a transient TIS read can never hide the indicator.
-    func update(englishMode: Bool, sourceSelected: Bool? = nil) {
+    /// `fullWidthMode` is optional so callers without a session snapshot keep
+    /// the last known width state; mode-change callers pass the live state.
+    func update(englishMode: Bool, fullWidthMode: Bool? = nil, sourceSelected: Bool? = nil) {
         guard started else { return }
         self.englishMode = englishMode
+        if let fullWidthMode { self.fullWidthMode = fullWidthMode }
         refresh(sourceSelected: sourceSelected)
         noteActivity()
     }
@@ -282,9 +319,12 @@ final class ModeIndicatorController: NSObject {
             ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Yabomish")
         image?.size = NSSize(width: 18, height: 18)
         button.image = image
-        button.title = ""
-        button.toolTip = ModeIndicatorPolicy.menubarTooltip(english: englishMode)
-        button.setAccessibilityLabel(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: englishMode))
+        let badge = ModeIndicatorPolicy.fullWidthBadge(fullWidth: fullWidthMode)
+        button.title = badge
+        button.imagePosition = badge.isEmpty ? .imageOnly : .imageLeading
+        button.toolTip = ModeIndicatorPolicy.menubarTooltip(english: englishMode, fullWidth: fullWidthMode)
+        button.setAccessibilityLabel(
+            ModeIndicatorPolicy.indicatorAccessibilityLabel(english: englishMode, fullWidth: fullWidthMode))
     }
 
     @objc private func menubarClicked() {
@@ -312,7 +352,7 @@ final class ModeIndicatorController: NSObject {
             return
         }
         let p = ensurePanel()
-        p.update(english: englishMode, appearance: YabomishPrefs.resolvedAppearance)
+        p.update(english: englishMode, fullWidth: fullWidthMode, appearance: YabomishPrefs.resolvedAppearance)
         positionFloatingPanel(p)
         if !p.isVisible {
             p.alphaValue = ModeIndicatorPolicy.activeAlpha

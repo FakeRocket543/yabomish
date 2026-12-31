@@ -2215,6 +2215,22 @@ func testModeIndicatorPolicy() {
           "indicator accessibility label names English mode")
     check(ModeIndicatorPolicy.menubarTooltip(english: true).contains("點擊切換"),
           "menubar tooltip explains click toggle")
+    checkEqual(ModeIndicatorPolicy.fullWidthBadge(fullWidth: false), "",
+               "half-width indicator shows no badge")
+    checkEqual(ModeIndicatorPolicy.fullWidthBadge(fullWidth: true), "全",
+               "full-width indicator shows 全 badge")
+    check(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: false, fullWidth: true).contains("全型"),
+          "indicator accessibility label includes full-width state")
+    check(ModeIndicatorPolicy.indicatorAccessibilityLabel(english: true, fullWidth: false).contains("半形"),
+          "indicator accessibility label includes half-width state")
+    check(ModeIndicatorPolicy.menubarTooltip(english: false, fullWidth: true).contains("全型"),
+          "menubar tooltip includes full-width state")
+    check(ModeIndicatorPolicy.floatingTooltip(english: true, fullWidth: true).contains("全型"),
+          "floating tooltip includes full-width state")
+    checkEqual(ModeIndicatorPolicy.floatingSize(iconSize: 13, fullWidth: false),
+               CGSize(width: 68, height: 32), "half-width floating indicator keeps base size")
+    check(ModeIndicatorPolicy.floatingSize(iconSize: 13, fullWidth: true).width > 68,
+          "full-width floating indicator grows for badge")
     checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(2), 10, "indicator icon size clamps low")
     checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(99), 24, "indicator icon size clamps high")
     checkEqual(ModeIndicatorPolicy.normalizedFloatingFontSize(18), 18, "indicator icon size keeps valid value")

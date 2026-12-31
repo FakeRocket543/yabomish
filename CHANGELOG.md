@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 常駐模式指示器整合全型／半形狀態（#74）：`Shift+Space` 切換全型時選單列與右下狀態窗旁顯示「全」，半形不顯示；tooltip／Accessibility label 同步標示全型／半形；右下膠囊寬度自動調整，預設關閉與點擊切換中英行為不變。
+
 ### 驗證
 
 - 新增 deterministic property／fuzz 測試（`YabomishIM/Tests/test_properties.swift`）：`FullWidthInput` 全 ASCII 映射與非目標字元不變（順帶修正非 ASCII 數字被誤轉全型的問題，現在只轉 ASCII `0`–`9`）、`ClipboardDeliveryPolicy` 完整決策條件、`authorizedKeyAccount` URL 綁定、語料 zip 白名單，以及 CIN 文字與畸形 CINM 二進位 fuzz。

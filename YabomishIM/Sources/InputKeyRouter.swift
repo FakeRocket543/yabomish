@@ -79,6 +79,8 @@ final class InputKeyRouter {
             if !event.isARepeat {
                 host.fullWidthInputMode.toggle()
                 host.showModeHint(host.fullWidthInputMode ? "全型模式（空白／數字／字母）" : "半形模式")
+                ModeIndicatorController.shared.update(englishMode: host.engine.isEnglishMode,
+                                                      fullWidthMode: host.fullWidthInputMode)
             }
             return true
         }

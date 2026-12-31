@@ -191,7 +191,8 @@ extension YabomishInputController {
             engine.switchToMode(mode)
         }
         #endif
-        ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode, sourceSelected: true)
+        ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode,
+                                              fullWidthMode: fullWidthInputMode, sourceSelected: true)
         if fromOtherIM {
             showModeHint(engine.currentModeLabel)
         }
@@ -256,9 +257,9 @@ extension YabomishInputController {
                 }
             }
             syncCapsLockCaseState()
-            ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode)
-        }
-        super.setValue(value, forTag: tag, client: sender)
+            ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode, fullWidthMode: fullWidthInputMode)
+            }
+            super.setValue(value, forTag: tag, client: sender)
     }
 
     override func deactivateServer(_ sender: Any!) {

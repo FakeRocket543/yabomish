@@ -73,16 +73,29 @@ enum ModeIndicatorPolicy {
         english
     }
 
-    static func indicatorAccessibilityLabel(english: Bool) -> String {
-        "Yabomish 模式：\(english ? "英文" : "中文")"
+    /// 全型模式時在指示器旁顯示「全」；半形維持原圖示，不加多餘視覺。
+    static func fullWidthBadge(fullWidth: Bool) -> String {
+        fullWidth ? "全" : ""
     }
 
-    static func menubarTooltip(english: Bool) -> String {
-        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中文／英文）"
+    /// Selection indicator size grows only when the full-width badge is visible.
+    static func floatingSize(iconSize rawIconSize: CGFloat, fullWidth: Bool) -> CGSize {
+        let iconSize = normalizedFloatingFontSize(rawIconSize)
+        let width = max(iconSize + 24, floatingMinWidth) + (fullWidth ? 24 : 0)
+        let height = max(floatingHeight, iconSize + 8)
+        return CGSize(width: width, height: height)
     }
 
-    static func floatingTooltip(english: Bool) -> String {
-        "Yabomish 模式：\(english ? "英文" : "中文")（點擊切換中文／英文；拖曳可移動；右鍵可重設或關閉）"
+    static func indicatorAccessibilityLabel(english: Bool, fullWidth: Bool = false) -> String {
+        "Yabomish 模式：\(english ? "英文" : "中文")・\(fullWidth ? "全型" : "半形")"
+    }
+
+    static func menubarTooltip(english: Bool, fullWidth: Bool = false) -> String {
+        "Yabomish 模式：\(english ? "英文" : "中文")・\(fullWidth ? "全型" : "半形")（點擊切換中文／英文）"
+    }
+
+    static func floatingTooltip(english: Bool, fullWidth: Bool = false) -> String {
+        "Yabomish 模式：\(english ? "英文" : "中文")・\(fullWidth ? "全型" : "半形")（點擊切換中文／英文；拖曳可移動；右鍵可重設或關閉）"
     }
 
     /// TIS current input source ID may be the base bundle id or an input mode

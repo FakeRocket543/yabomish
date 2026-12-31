@@ -162,7 +162,7 @@ extension YabomishInputController: EnglishSuggestionHost {
             }
         }
         handleInputModeChangedForAFM()
-        ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode)
+        ModeIndicatorController.shared.update(englishMode: engine.isEnglishMode, fullWidthMode: fullWidthInputMode)
         return true
     }
 }
