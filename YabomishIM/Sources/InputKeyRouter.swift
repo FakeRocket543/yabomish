@@ -13,6 +13,7 @@ protocol InputKeyRoutingHost: AnyObject {
     var newEngineLastShiftDown: TimeInterval { get set }
     var newEngineShiftUsed: Bool { get set }
     var newEngineLastCapsLockOn: Bool? { get set }
+    var fullWidthInputMode: Bool { get set }
     var notFoundRange: NSRange { get }
     func candidateIndex(of text: String) -> Int
     func dismissAFMGhost()
@@ -70,6 +71,18 @@ final class InputKeyRouter {
             return false
         }
 
+        // Classic Boshiamy: Shift+Space toggles half/full-width direct input.
+        // While enabled, idle digit keys output ０-９ and Space outputs U+3000.
+        // (CIN composition and digit candidate selection are unchanged.)
+        if keyCode == 49 && flags.contains(.shift) {
+            host.newEngineShiftUsed = true
+            if !event.isARepeat {
+                host.fullWidthInputMode.toggle()
+                host.showModeHint(host.fullWidthInputMode ? "全型模式（空白／數字）" : "半形模式")
+            }
+            return true
+        }
+
         // English mode
         if host.engine.isEnglishMode {
             if flags.contains(.shift) { host.newEngineShiftUsed = true }
@@ -84,6 +97,18 @@ final class InputKeyRouter {
             if wantShift, let sh = keyCodeToShifted[keyCode] {
                 client.insertText(String(sh), replacementRange: host.notFoundRange)
                 host.engine.recordExternalCommitForAFM(String(sh))
+                return true
+            }
+            if host.fullWidthInputMode && !wantShift, keyCode == 49 {
+                let out = FullWidthInput.fullWidthSpace
+                client.insertText(out, replacementRange: host.notFoundRange)
+                host.engine.recordExternalCommitForAFM(out)
+                return true
+            }
+            if host.fullWidthInputMode && !wantShift, let digit = keyCodeToDigit[keyCode] {
+                let out = FullWidthInput.digitOutput(digit, fullWidth: true)
+                client.insertText(out, replacementRange: host.notFoundRange)
+                host.engine.recordExternalCommitForAFM(out)
                 return true
             }
             if let ch = keyCodeToChar[keyCode] ?? keyCodeToDigit[keyCode] {
@@ -120,12 +145,6 @@ final class InputKeyRouter {
                 host.engine.recordExternalCommitForAFM(out)
                 return true
             }
-            if keyCode == 49 {
-                commitOrEscapeComposing(host: host)
-                client.insertText("\u{3000}", replacementRange: host.notFoundRange)
-                host.engine.recordExternalCommitForAFM("\u{3000}")
-                return true
-            }
             commitOrEscapeComposing(host: host)
             if let ch = keyCodeToChar[keyCode], ch.isLetter {
                 let s = (!host.capsLockToggles && flags.contains(.capsLock)) ? String(ch).uppercased() : String(ch)
@@ -159,6 +178,12 @@ final class InputKeyRouter {
                 if !host.engine.currentCandidates.isEmpty {
                     host.engine.clearCandidates()
                     host.panel.hide()
+                }
+                if host.fullWidthInputMode {
+                    let out = FullWidthInput.fullWidthSpace
+                    client.insertText(out, replacementRange: host.notFoundRange)
+                    host.engine.recordExternalCommitForAFM(out)
+                    return true
                 }
                 return false
             }
@@ -255,7 +280,8 @@ final class InputKeyRouter {
 
         // Digits when idle (no composing AND no candidates)
         if host.engine.composing.isEmpty && host.engine.currentCandidates.isEmpty, let digit = keyCodeToDigit[keyCode] {
-            client.insertText(String(digit), replacementRange: host.notFoundRange)
+            client.insertText(FullWidthInput.digitOutput(digit, fullWidth: host.fullWidthInputMode),
+                              replacementRange: host.notFoundRange)
             return true
         }
 

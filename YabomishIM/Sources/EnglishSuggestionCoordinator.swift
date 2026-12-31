@@ -5,6 +5,7 @@ import InputMethodKit
 protocol EnglishSuggestionHost: AnyObject {
     var engine: InputEngine { get }
     var panel: CandidatePanel { get }
+    var fullWidthInputMode: Bool { get }
     func showCodeHintToast(_ text: String, duration: Double)
     func resolveEnglishPanelFixed() -> Bool?
     func englishCursorRect(for client: NSObjectProtocol & IMKTextInput, markedLength: Int) -> NSRect
@@ -61,6 +62,24 @@ final class EnglishSuggestionCoordinator {
             }
             reset(client: client, host: host)
             return true
+        }
+        // 全型模式：空白與閒置數字直接由輸入法輸出全型字元
+        if host.fullWidthInputMode {
+            if let digit = keyCodeToDigit[keyCode], !wantShift {
+                commitComposing(client: client, host: host)
+                let out = FullWidthInput.digitOutput(digit, fullWidth: true)
+                client.insertText(out, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+                host.engine.recordExternalCommitForAFM(out)
+                return true
+            }
+            if keyCode == 49 {
+                commitComposing(client: client, host: host)
+                let out = FullWidthInput.fullWidthSpace
+                client.insertText(out, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+                host.engine.recordExternalCommitForAFM(out)
+                showNextWord(client: client, host: host)
+                return true
+            }
         }
         // 其餘鍵（空白／Enter／Tab／標點／方向）：先落前綴再放行原按鍵
         commitComposing(client: client, host: host)

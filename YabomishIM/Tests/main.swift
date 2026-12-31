@@ -2653,6 +2653,17 @@ func testWikiWordNgramLiveBin() {
           "未知值回落 cursor(安全預設)")
 }
 
+func testFullWidthInputMapping() {
+    let full = String("0123456789".map { FullWidthInput.fullWidthDigit($0) })
+    checkEqual(full, "０１２３４５６７８９", "full-width digits ０-９")
+    checkEqual(FullWidthInput.digitOutput("7", fullWidth: true), "７", "full-width digit output")
+    checkEqual(FullWidthInput.digitOutput("7", fullWidth: false), "7", "half-width digit output")
+    checkEqual(FullWidthInput.fullWidthSpace, "\u{3000}", "full-width space U+3000")
+    checkEqual(FullWidthInput.fullWidthDigit("a"), "a", "non-digit unchanged")
+}
+
+testFullWidthInputMapping()
+
 // Security regressions
 testSecurityCINScriptInjectionIsInert()
 testSecurityCINCompilerLimits()

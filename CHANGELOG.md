@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **Shift+Space 全型模式**：還原傳統嘸蝦米操作，`Shift+Space` 切換半形／全型模式；全型模式下閒置數字鍵輸出全型阿拉伯數字（０–９）、`Space` 輸出全型空白（U+3000）。中文組字／選字、注音與拼音模式不受影響；`,,` + `Space` 仍直接輸出全型空白。
+
 ### 安全性
 
 - 語料下載解壓改為白名單：只接受 `*.bin`、`terms_*.bin`、`emoji_char_map.json`、`region_*.txt`，拒絕 `commands.json`、`ai-endpoints.json`、snippets、Plugins 等非語料檔，避免壓縮檔覆寫設定或注入指令。

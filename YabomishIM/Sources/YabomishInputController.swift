@@ -30,6 +30,14 @@ class YabomishInputController: IMKInputController {
     static let freqTracker = FreqTracker()
     static weak var activeSession: YabomishInputController?
     static var yabomishWasActive = false
+    private static var sharedFullWidthInputMode = false
+
+    /// Classic Boshiamy full-width direct input state, toggled by Shift+Space.
+    /// Shared across input contexts so switching apps keeps the chosen width mode.
+    var fullWidthInputMode: Bool {
+        get { Self.sharedFullWidthInputMode }
+        set { Self.sharedFullWidthInputMode = newValue }
+    }
 
     /// App 啟動後的一次性背景任務：字頻同步資料夾合併（syncFolder ↔ freq.db）。
     /// 於背景執行緒觸發，避免 FreqTracker 首次建立時的 SQLite／JSON I/O 落在主執行緒。

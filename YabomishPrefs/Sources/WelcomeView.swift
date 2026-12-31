@@ -197,13 +197,13 @@ struct WelcomeView: View {
                 // variant-matrix: nano=單一繁中,無注音/拼音/同音字/聯想;
                 // CommaCommandHelp 同款分流,兩教學面一致
                 keyRow("Shift", "切換中/英文(預設,可改)")
-                keyRow("Shift+Space", "全形空白")
+                keyRow("Shift+Space", "全形模式（空白／數字）")
                 keyRow("Shift+*", "萬用字元")
                 keyRow("Tab / 方向鍵", "翻頁選字")
                 #else
                 keyRow("Shift", "切換中/英文(預設,可改)")
                 keyRow(",,ZH", "注音反查模式")
-                keyRow("Shift+Space", "全形空白")
+                keyRow("Shift+Space", "全形模式（空白／數字）")
                 keyRow("Shift+*", "萬用字元")
                 keyRow("Tab / 方向鍵", "翻頁選字(預設,可改)")
                 #endif

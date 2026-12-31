@@ -716,5 +716,52 @@ do {
     check(m5.marked.isEmpty, "E18e3 選單切換標記清空")
 }
 
+// ─── E19: Shift+Space 全型模式（空白／數字）───
+do {
+    let savedToggle = YabomishPrefs.englishToggleKey
+    let savedSuggest = YabomishPrefs.englishSuggest
+    defer {
+        YabomishPrefs.englishToggleKey = savedToggle
+        YabomishPrefs.englishSuggest = savedSuggest
+        CandidatePanel.shared.hide()
+    }
+    YabomishPrefs.englishToggleKey = "shift"
+    YabomishPrefs.englishSuggest = true
+    let c = RecordingController(server: nil, delegate: nil, client: nil)!
+    let m = MockClient()
+    c.engine.setEnglishMode(false)
+    c.fullWidthInputMode = false
+    defer { c.fullWidthInputMode = false; c.engine.setEnglishMode(false) }
+
+    _ = c.handleWithNewEngine(keyEvent(18), client: m)   // 1
+    check(m.inserted.last == "1", "E19a 半形模式數字維持半形")
+
+    let t = ProcessInfo.processInfo.systemUptime
+    _ = c.handleWithNewEngine(flagsEvent(56, [.shift], ts: t), client: m)
+    _ = c.handleWithNewEngine(keyEvent(49, [.shift]), client: m)   // Shift+Space
+    _ = c.handleWithNewEngine(flagsEvent(56, [], ts: t + 0.1), client: m)
+    check(c.fullWidthInputMode, "E19b Shift+Space 進入全型模式")
+    check(!c.engine.isEnglishMode, "E19b2 全型切換不誤觸中英切換")
+
+    _ = c.handleWithNewEngine(keyEvent(18), client: m)   // 1
+    check(m.inserted.last == "１", "E19c 全型模式數字 → １ (got \(m.inserted.last ?? "nil"))")
+    _ = c.handleWithNewEngine(keyEvent(49), client: m)   // Space
+    check(m.inserted.last == "\u{3000}", "E19d 全型模式空白 → U+3000")
+
+    _ = c.handleWithNewEngine(flagsEvent(56, [.shift], ts: t + 1), client: m)
+    _ = c.handleWithNewEngine(keyEvent(49, [.shift]), client: m)
+    _ = c.handleWithNewEngine(flagsEvent(56, [], ts: t + 1.1), client: m)
+    check(!c.fullWidthInputMode, "E19e Shift+Space 再按回半形模式")
+    _ = c.handleWithNewEngine(keyEvent(19), client: m)   // 2
+    check(m.inserted.last == "2", "E19f 回半形後數字 → 2")
+
+    c.engine.setEnglishMode(true)
+    c.fullWidthInputMode = true
+    _ = c.handleWithNewEngine(keyEvent(20), client: m)   // 3
+    check(m.inserted.last == "３", "E19g 英文模式全型數字 → ３")
+    _ = c.handleWithNewEngine(keyEvent(49), client: m)
+    check(m.inserted.last == "\u{3000}", "E19h 英文模式全型空白 → U+3000")
+}
+
 print("\n=== \(passed) passed, \(failed) failed ===")
 exit(failed == 0 ? 0 : 1)
