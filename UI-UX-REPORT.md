@@ -80,3 +80,7 @@
 
 - Repo：`felix/yabomish-site`（private，default branch `main`，Forgejo id 330）。
 - 推送內容：目前完整 repo 歷史＋本次官網重設計與密度調整 commit（含本報告）。
+
+## 後續修正（同日）
+
+- 依要求移除所有 `h1`–`h6` 標題結尾的句號：首頁 `常用鍵，一覽`、`下載與系統需求`、`使用手冊，全十二章`、`使用問題與功能建議，請到 GitHub 討論區`，以及 `site/public/mock/` 測試頁全部標題；原始碼與部署後頁面均確認無標題以 `。` 或 `.` 結尾。
