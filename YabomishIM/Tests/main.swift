@@ -2660,6 +2660,11 @@ func testFullWidthInputMapping() {
     checkEqual(FullWidthInput.digitOutput("7", fullWidth: false), "7", "half-width digit output")
     checkEqual(FullWidthInput.fullWidthSpace, "\u{3000}", "full-width space U+3000")
     checkEqual(FullWidthInput.fullWidthDigit("a"), "a", "non-digit unchanged")
+    checkEqual(String("abcxyz".map { FullWidthInput.fullWidthLetter($0) }), "ａｂｃｘｙｚ",
+               "full-width lowercase English letters")
+    checkEqual(String("abcxyz".map { FullWidthInput.fullWidthLetter($0, upper: true) }), "ＡＢＣＸＹＺ",
+               "full-width uppercase English letters")
+    checkEqual(FullWidthInput.fullWidthLetter("!"), "!", "non-letter unchanged")
 }
 
 testFullWidthInputMapping()

@@ -78,7 +78,7 @@ final class InputKeyRouter {
             host.newEngineShiftUsed = true
             if !event.isARepeat {
                 host.fullWidthInputMode.toggle()
-                host.showModeHint(host.fullWidthInputMode ? "全型模式（空白／數字）" : "半形模式")
+                host.showModeHint(host.fullWidthInputMode ? "全型模式（空白／數字／字母）" : "半形模式")
             }
             return true
         }
@@ -107,6 +107,12 @@ final class InputKeyRouter {
             }
             if host.fullWidthInputMode && !wantShift, let digit = keyCodeToDigit[keyCode] {
                 let out = FullWidthInput.digitOutput(digit, fullWidth: true)
+                client.insertText(out, replacementRange: host.notFoundRange)
+                host.engine.recordExternalCommitForAFM(out)
+                return true
+            }
+            if host.fullWidthInputMode, let ch = keyCodeToChar[keyCode], ch.isLetter {
+                let out = String(FullWidthInput.fullWidthLetter(ch, upper: wantShift))
                 client.insertText(out, replacementRange: host.notFoundRange)
                 host.engine.recordExternalCommitForAFM(out)
                 return true

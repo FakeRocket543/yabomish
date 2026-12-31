@@ -77,7 +77,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 | 頓號 | `vv` + 空白鍵 |
 | 中英切換 | 快按 Shift；切換時交接尚未送出的組字緩衝（中文一般字根→英文字面；英文聯想前綴→中文組字），`,,`／PIN／特殊模式照舊清除；切換鍵可改 Caps Lock／兩者皆可／關閉（設定 → 切換） |
 | 暫時英文 | 按住 Shift |
-| 全型模式 | Shift+Space 切換（全型模式下數字→０–９、Space→全型空格；`,,` + Space 直接全型空格） |
+| 全型模式 | Shift+Space 切換（全型模式下數字→０–９、Space→全型空格、英文模式字母→ａ–ｚ／Ａ–Ｚ；`,,` + Space 直接全型空格） |
 | 命令模式 | `,,` + 命令碼 + Space |
 | 系統翻譯 | `,,TR`（複製文字或圖片；目標設定在 設定 → 翻譯） |
 | 圖片 OCR | `,,VA`（圖片辨識後套用簡繁／台灣用語轉換） |
@@ -99,6 +99,7 @@ git clone https://github.com/FakeRocket543/yabomish.git && cd yabomish && ./yabo
 ## 特色
 
 ### 核心引擎
+- **傳統全型模式** — `Shift+Space` 切換半形／全型：全型模式下閒置數字鍵輸出全型阿拉伯數字 `０–９`、`Space` 輸出全型空白、英文模式字母輸出全型英文字母 `ａ–ｚ`／`Ａ–Ｚ`；`,,` + `Space` 仍直接輸出全型空白（見「快速參考」）
 - **硬體 keyCode 對應** — Dvorak、Colemak、AZERTY 等非 QWERTY 鍵盤正常運作
 - **CIN 字表裝置端編譯** — `.cin` 匯入後在裝置上編譯為 `.bin` 二進位格式（mmap zero-copy 載入）
 - **安全輸入偵測** — 密碼欄位自動停用（設定 → 切換 可放行；安全期間一律不寫 log、不學習字頻）

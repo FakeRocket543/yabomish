@@ -761,6 +761,10 @@ do {
     check(m.inserted.last == "３", "E19g 英文模式全型數字 → ３")
     _ = c.handleWithNewEngine(keyEvent(49), client: m)
     check(m.inserted.last == "\u{3000}", "E19h 英文模式全型空白 → U+3000")
+    _ = c.handleWithNewEngine(keyEvent(0), client: m)   // a
+    check(m.inserted.last == "ａ", "E19i 英文模式全型小寫字母 → ａ")
+    _ = c.handleWithNewEngine(keyEvent(0, [.shift]), client: m)   // A
+    check(m.inserted.last == "Ａ", "E19j 英文模式全型大寫字母 → Ａ")
 }
 
 print("\n=== \(passed) passed, \(failed) failed ===")

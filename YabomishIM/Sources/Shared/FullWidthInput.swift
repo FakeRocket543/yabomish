@@ -12,6 +12,18 @@ enum FullWidthInput {
         return Character(scalar)
     }
 
+    static func fullWidthLetter(_ letter: Character, upper: Bool = false) -> Character {
+        let scalars = String(letter).unicodeScalars
+        guard scalars.count == 1, let scalar = scalars.first else { return letter }
+        let isUpper = scalar.value >= 65 && scalar.value <= 90
+        let isLower = scalar.value >= 97 && scalar.value <= 122
+        guard isUpper || isLower else { return letter }
+        let offset = isUpper ? scalar.value - 65 : scalar.value - 97
+        let base: UInt32 = (isUpper || upper) ? 0xFF21 : 0xFF41
+        guard let full = UnicodeScalar(base + offset) else { return letter }
+        return Character(full)
+    }
+
     static func digitOutput(_ digit: Character, fullWidth: Bool) -> String {
         fullWidth ? String(fullWidthDigit(digit)) : String(digit)
     }

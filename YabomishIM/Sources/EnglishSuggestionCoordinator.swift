@@ -29,6 +29,13 @@ final class EnglishSuggestionCoordinator {
         if !prefix.isEmpty, client.markedRange().length != prefix.count {
             resetState()
         }
+        if host.fullWidthInputMode, let ch = keyCodeToChar[keyCode], ch.isLetter {
+            commitComposing(client: client, host: host)
+            let out = String(FullWidthInput.fullWidthLetter(ch, upper: wantShift))
+            client.insertText(out, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            host.engine.recordExternalCommitForAFM(out)
+            return true
+        }
         if let ch = keyCodeToChar[keyCode], ch.isLetter {
             prefix.append(wantShift ? Character(ch.uppercased()) : ch)
             updateComposing(client: client, host: host)
