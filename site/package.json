@@ -1,9 +1,10 @@
 {
-  "name": "yabomish-manual",
+  "name": "yabomish-site",
   "type": "module",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:pages": "astro build --config pages/manual-pages.config.mjs",
     "preview": "astro preview"
   },
   "dependencies": {

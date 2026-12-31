@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yabomish 官網設計提案 — 3 組 Mock HTML</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;background:#0a0a11;color:#f2f2f6;line-height:1.7;min-height:100vh;padding:56px 20px 80px;
+ background-image:radial-gradient(700px 500px at 85% 0%,rgba(255,90,38,.22),transparent 60%),radial-gradient(600px 400px at 0% 100%,rgba(46,230,214,.14),transparent 60%)}
+.wrap{max-width:1180px;margin:0 auto}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:36px}
+.tag{font:700 11.5px/1 "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#ff8a5c;text-transform:uppercase}
+h1{font-size:clamp(30px,4.6vw,48px);font-weight:900;letter-spacing:-.03em;line-height:1.2;margin:12px 0 8px}
+p.lead{color:#a5a5bb;max-width:640px;font-size:15px}
+.back{font:700 12px/1 "SF Mono",ui-monospace,Menlo,monospace;border:1px solid rgba(255,255,255,.2);padding:10px 14px;border-radius:10px;color:#dcdce9;text-decoration:none}
+.back:hover{border-color:#ff8a5c;color:#ff8a5c}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:34px}
+.card{display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.12);border-radius:20px;overflow:hidden;background:#12121b;text-decoration:none;color:inherit;transition:.22s}
+.card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.32);box-shadow:0 22px 50px rgba(0,0,0,.4)}
+.preview{height:210px;display:flex;flex-direction:column;justify-content:space-between;padding:18px;position:relative;overflow:hidden}
+.preview .big{font-size:34px;font-weight:900;letter-spacing:-.03em;line-height:1.05}
+.preview .sub{font-size:12px;opacity:.85}
+.swatches{display:flex;gap:6px}
+.swatches i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.body{padding:20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.body h2{font-size:19px;font-weight:800;letter-spacing:-.01em}
+.body .k{font:700 10.5px/1 "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;opacity:.55}
+.body p{font-size:13.5px;color:#a9a9bf;line-height:1.75}
+.body .feat{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.body .feat span{font-size:11.5px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:#cfcfdd}
+.go{margin-top:auto;padding-top:14px;font:700 12.5px/1 "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em}
+.a .preview{background:linear-gradient(140deg,#ff5a26,#ff3d8b 55%,#8c6bff);color:#08080e}
+.a .go{color:#ff8a5c}
+.b .preview{background:#f2ecdd;color:#17140f;border-bottom:2px dashed #17140f}
+.b .preview .big{font-family:"Songti TC","Noto Serif TC",Georgia,serif}
+.b .go{color:#ffb49f}
+.c .preview{background:linear-gradient(150deg,#e9fafc,#c9eef3 50%,#ffe3d9);color:#0b3340}
+.c .go{color:#7fe0ec}
+.note{margin-top:28px;padding:16px 18px;border:1px dashed rgba(255,255,255,.2);border-radius:14px;color:#a5a5bb;font-size:13px}
+.note b{color:#f2f2f6}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.preview{height:170px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="tag">Design Proposals · 2026-12-31</div>
+      <h1>Yabomish 官網：四組設計提案</h1>
+      <p class="lead">四組 mock HTML，配色與版面各自獨立，內容皆為真實產品資訊（v0.5.16、實際截圖、DMG 圖示）。D 活字版印刷已選定，並套用至正式站。</p>
+    </div>
+    <a class="back" href="/">← 回官網</a>
+  </div>
+
+  <div class="grid">
+    <a class="card a" href="a.html">
+      <div class="preview">
+        <div class="sub">MOCK A</div>
+        <div class="big">YABOMISH<br>字表輸入，火力全開。</div>
+        <div class="swatches"><i style="background:#ff5a26"></i><i style="background:#ff3d8b"></i><i style="background:#ffd166"></i><i style="background:#2ee6d6"></i><i style="background:#8c6bff"></i></div>
+      </div>
+      <div class="body">
+        <div class="k">NEON TEMPLE · 霓虹廟埕</div>
+        <h2>A · 霓虹廟埕</h2>
+        <p>深色夜市霓虹：大字描邊標題、跑馬燈、螢光色塊、Bento 特色卡。高能量、最有「夜市廟會 × 科技感」的台灣味。</p>
+        <div class="feat"><span>深色</span><span>螢光橘／粉／金／青</span><span>跑馬燈</span><span>Bento 格</span></div>
+        <div class="go">打開 Mock A →</div>
+      </div>
+    </a>
+
+    <a class="card b" href="b.html">
+      <div class="preview">
+        <div class="sub">MOCK B</div>
+        <div class="big">YABOMISH. 公報<br>輸入法，原生的。</div>
+        <div class="swatches"><i style="background:#f2ecdd"></i><i style="background:#ff4f2a"></i><i style="background:#2449d8"></i><i style="background:#efb93d"></i><i style="background:#0e8f86"></i></div>
+      </div>
+      <div class="body">
+        <div class="k">RISOGRAPH EDITORIAL · 紙本印刷</div>
+        <h2>B · 紙本印刷</h2>
+        <p>孔版印刷報紙：奶油紙底、墨黑粗線與襯線大標、報頭、印章、剪角票券下載區。編輯感、溫度與個性最強。</p>
+        <div class="feat"><span>淺色紙感</span><span>硃紅／鈷藍／芥末</span><span>報紙欄目</span><span>票券下載</span></div>
+        <div class="go">打開 Mock B →</div>
+      </div>
+    </a>
+
+    <a class="card d" href="d.html">
+      <div class="preview" style="background:#f2eee4;color:#1b1a17;border-bottom:2px solid #1b1a17">
+        <div class="sub">MOCK D · CHOSEN</div>
+        <div class="big" style="font-family:'Songti TC','Noto Serif TC',Georgia,serif">快意暢打</div>
+        <div class="swatches"><i style="background:#f2eee4"></i><i style="background:#1b1a17"></i><i style="background:#c6451f"></i><i style="background:#6b6457"></i></div>
+      </div>
+      <div class="body">
+        <div class="k">LETTERPRESS · 活字版印刷</div>
+        <h2>D · 活字版印刷</h2>
+        <p>奶油紙底、墨黑與朱紅單一強調色、宋體巨字、鉛字字樣、書口編號與版權頁式下載區；依《字型結構與解剖》規格排印。已套用至正式站。</p>
+        <div class="feat"><span>紙本活字</span><span>單一朱紅</span><span>宋體＋等寬</span><span>12 欄／8 點制</span></div>
+        <div class="go" style="color:#e8896d">打開 Mock D →</div>
+      </div>
+    </a>
+
+    <a class="card c" href="c.html">
+      <div class="preview">
+        <div class="sub">MOCK C</div>
+        <div class="big">輸入法，在 Mac 上<br>更清澈、更自在。</div>
+        <div class="swatches"><i style="background:#14b3c8"></i><i style="background:#ff7a59"></i><i style="background:#ffc857"></i><i style="background:#8fe3c8"></i><i style="background:#0b3340"></i></div>
+      </div>
+      <div class="body">
+        <div class="k">AQUA GLASS · 清澈水光</div>
+        <h2>C · 清澈水光</h2>
+        <p>明亮水光玻璃：玻璃擬態卡片、氣泡與蝦子插畫、macOS 視窗疊景、三步驟開始使用。最清爽、最貼近 macOS 原生感。</p>
+        <div class="feat"><span>明亮水色</span><span>玻璃／氣泡</span><span>三步驟</span><span>產品視窗疊景</span></div>
+        <div class="go">打開 Mock C →</div>
+      </div>
+    </a>
+  </div>
+
+  <div class="note"><b>提案說明：</b>三組皆使用真實 DMG 圖示（直接取自安裝包 <code>icon.icns</code>）與實際介面截圖；頁面底部的「MOCK A／B／C」小條可互相比較。選定後再移植進 Astro 正式網站。</div>
+</div>
+</body>
+</html>

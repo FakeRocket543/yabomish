@@ -1,0 +1,72 @@
+---
+import '../styles/letterpress.css';
+
+export interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Yabomish — macOS 輸入法（純 Swift・開源）',
+  description = 'Yabomish 是純 Swift 自寫的 macOS 輸入法：零依賴、本機運作，支援嘸蝦米字表（liu.cin 需自備）、組字選字、注音／拼音查碼、三層聯想、系統翻譯、圖片 OCR、AI 指令與可自訂候選窗。MIT 開源。',
+} = Astro.props;
+
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL('/images/og-image.png', Astro.site);
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#f1f0ef" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141319" media="(prefers-color-scheme: dark)" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Yabomish" />
+  <meta property="og:locale" content="zh_TW" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={ogImage} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={ogImage} />
+<script is:inline>
+(function(){
+  var d=document.documentElement, k='yabomish-theme';
+  function sys(){ return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; }
+  var s=null; try{ s=localStorage.getItem(k); }catch(e){}
+  var cur=(s==='light'||s==='dark')?s:sys();
+  d.setAttribute('data-theme', cur);
+  function label(t){ return t==='dark' ? '切換至淺色模式' : '切換至深色模式'; }
+  window.__yabomishToggleTheme=function(){
+    var next=d.getAttribute('data-theme')==='dark'?'light':'dark';
+    d.setAttribute('data-theme', next);
+    try{ localStorage.setItem(k, next); }catch(e){}
+    document.querySelectorAll('[data-theme-toggle]').forEach(function(b){ b.setAttribute('aria-label', label(next)); b.setAttribute('title', label(next)); });
+    return next;
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    document.querySelectorAll('[data-theme-toggle]').forEach(function(b){
+      b.setAttribute('aria-label', label(d.getAttribute('data-theme')));
+      b.setAttribute('title', label(d.getAttribute('data-theme')));
+      b.addEventListener('click', function(){ window.__yabomishToggleTheme(); });
+    });
+  });
+})();
+</script>
+</head>
+<body>
+  <slot />
+</body>
+</html>

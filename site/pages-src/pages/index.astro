@@ -1,0 +1,42 @@
+---
+import Manual from '../../src/layouts/Manual.astro';
+import { chapters, keys } from '../../src/data/site';
+const base = import.meta.env.BASE_URL;
+const keyCols = [keys.slice(0, 6), keys.slice(6)];
+---
+
+<Manual title="使用手冊">
+  <div class="eyebrow"><b>Yabomish</b><i></i>使用手冊<i></i>第 0.5.16 版</div>
+  <h1 class="cover-title">使用手冊</h1>
+  <p class="cover-deck">macOS 輸入法，純 Swift、零依賴，支援嘸蝦米字表（liu.cin 需自備）。</p>
+  <p class="cover-lead">可靠、高速、打起來流暢；中英切換簡便，高速輸入不吃字。打字、查碼、繁簡轉換、系統翻譯、圖片 OCR 與聯想在本機完成（語料首次下載與 AI 功能除外）。12 章操作說明，從安裝到進階功能。</p>
+  <div class="hero-actions">
+    <a class="btn-ink" href={`${base}chapters/01-installation/`}>從第一章開始 <span class="sz">安裝與設定</span></a>
+    <a class="link-u" href={`${base}chapters/02-basic-typing/`}>基本打字 →</a>
+  </div>
+
+  <section class="cover-sec">
+    <div class="cover-sec-head"><h2>章節</h2><span>12 Chapters</span></div>
+    <div class="chapters">
+      {chapters.map(ch => (
+        <a href={`${base}chapters/${ch.slug}/`}>
+          <span class="no">{ch.num}</span>
+          <span class="ct"><b>{ch.title}</b><span>{ch.desc}</span></span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="cover-sec">
+    <div class="cover-sec-head"><h2>快速參考</h2><span>Index</span></div>
+    <div class="keys">
+      {keyCols.map(col => (
+        <div class="col">
+          {col.map(item => (
+            <div class="keyrow"><code>{item.k}</code><span class="d">{item.d}</span></div>
+          ))}
+        </div>
+      ))}
+    </div>
+  </section>
+</Manual>

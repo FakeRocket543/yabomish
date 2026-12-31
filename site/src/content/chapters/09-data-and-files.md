@@ -3,8 +3,6 @@ title: "資料與檔案"
 order: 9
 ---
 
----
-
 ## 資料路徑
 
 Yabomish 的使用者資料存放於 `~/Library/Application Support/Yabomish/`。舊版安裝可能遺留 `~/Library/YabomishIM/`，目前仍作為 `liu.cin` 匯入路徑的向後相容 fallback。
@@ -91,7 +89,7 @@ Yabomish 的語料分為四層，由底層到高層依序為：
 | `NRMM` | NER phrases | 命名實體詞組（人名、地名、組織名等） |
 | `PHMM` | phrase dictionary | 詞組辭典 |
 
-這些二進位檔由 `tools/` 目錄下的 Python pipeline 從原始語料建置而成。使用者不需手動處理——安裝時會自動從 GitHub Release 下載預建語料。
+這些二進位檔由 `tools/` 目錄下的 Python pipeline 從原始語料建置而成。使用者不需手動處理：安裝時會自動從 GitHub Release 下載預建語料。
 
 > **設計理念**：mmap 讓作業系統按需載入頁面，實際佔用的實體記憶體遠小於檔案大小。這也是 Yabomish 雖載入大量語料，記憶體佔用卻僅約 70MB 的原因。
 

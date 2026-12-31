@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'media',
-  content: ['./src/**/*.{astro,html,js,jsx,md,mdx,ts,tsx}'],
+  content: ['./src/**/*.{astro,html,js,jsx,md,mdx,ts,tsx}', './pages-src/**/*.{astro,html,js,jsx,md,mdx,ts,tsx}'],
   theme: {
     extend: {
       colors: {
@@ -11,6 +11,8 @@ export default {
           gold:   '#F2D479',  // 金黃 — code, active
           orange: '#F28D35',  // 橘 — accent, CTA
           deep:   '#F27B35',  // 深橘 — borders
+          ember:  '#9A3D16',  // 深橘文字（淺色底可讀）
+          sea:    '#3F6C80',  // 深青灰文字（淺色底可讀）
           red:    '#F24130',  // 朱紅 — warnings
         },
         // Light palette
@@ -32,6 +34,7 @@ export default {
         },
         // Text
         ink: {
+          950: '#08080e',
           50:  '#f0f0f4',
           100: '#dddde4',
           200: '#c0c0cc',

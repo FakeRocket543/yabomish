@@ -1,111 +1,316 @@
 ---
-import Manual from '../layouts/Manual.astro';
-const base = import.meta.env.BASE_URL;
+import Site from '../layouts/Site.astro';
+import { SITE, chapters, keys } from '../data/site';
 
-const chapters = [
-  { slug: '01-installation', num: '01', title: '安裝與設定', desc: 'DMG／原始碼安裝、加入輸入方式、匯入字表、更新與移除', icon: '⚙️' },
-  { slug: '02-basic-typing', num: '02', title: '基本打字', desc: '組字、送字、選字、補碼、萬用碼、中英切換', icon: '⌨️' },
-  { slug: '03-candidate-panel', num: '03', title: '選字窗', desc: '游標跟隨模式、固定位置模式、多螢幕、VoiceOver', icon: '🪟' },
-  { slug: '04-modes-and-commands', num: '04', title: '模式與命令', desc: '繁簡切換、速打慢打、日文假名、翻譯 OCR、,, 命令系統', icon: '🎛️' },
-  { slug: '05-suggestion-engine', num: '05', title: '聯想引擎', desc: '層序與 Emoji 卡、詞庫管理、用詞習慣', icon: '🧠' },
-  { slug: '06-lookup-modes', num: '06', title: '查碼模式', desc: '同音字查詢、注音反查、拼音查碼', icon: '🔍' },
-  { slug: '07-shortcuts-and-extensions', num: '07', title: '快捷碼與擴充表', desc: '空碼綁定、擴充表格式、匯入匯出、iCloud 同步', icon: '⚡' },
-  { slug: '08-preferences', num: '08', title: '偏好設定', desc: '設定程式 14 頁面完整說明', icon: '🎨' },
-  { slug: '09-data-and-files', num: '09', title: '資料與檔案', desc: '資料路徑、語料架構、資料來源與授權', icon: '📁' },
-  { slug: '10-faq', num: '10', title: '常見問題', desc: '疑難排解、已知限制', icon: '❓' },
-  { slug: '11-domain-glossary', num: '11', title: '詞庫介紹', desc: '12 一般詞庫 + 28 專業詞典完整列表', icon: '📚' },
-  { slug: '12-ios', num: '12', title: 'iOS 版', desc: '零權限鍵盤、功能現況、與 macOS 對照', icon: '📱' },
+const features = [
+  { no: '01', name: '純 Swift 自寫引擎', desc: '從 CIN 字表編譯、mmap 載入、組字、候選排序到字頻學習全部自寫；macOS 14+ 的 Apple Silicon 與 Intel 共用同一包 universal 二進位。' },
+  { no: '02', name: '本機優先，隱私優先', desc: '打字、查碼、繁簡與台灣用語轉換、系統翻譯、圖片 OCR 都在你的 Mac 上完成。網路只用在首次下載聯想語料、你設定的 AI 端點，以及開啟 AI 設定時取得 models.dev 目錄。' },
+  { no: '03', name: 'CIN 字表打字，一層不少', desc: '空白送字、1–9 選字、<span class="mono">v/r/s/f</span> 補碼、萬用碼 <span class="mono">*</span>、速打／慢打、繁簡切換、注音／拼音／同音字查碼；中英切換保留尚未送出的組字緩衝，不丟字。' },
+  { no: '04', name: '候選窗，直的橫的任你選。', desc: '游標跟隨／固定位置、右鍵調整透明度與字級、字體字色描邊自訂、Liquid Glass、多螢幕、VoiceOver；英文候選可獨立配色。' },
+  { no: '05', name: '三層聯想引擎', desc: '詞級語料、12 一般詞庫 + 28 專業詞典、bigram／trigram 智慧排序；Emoji 卡、虛詞結尾停止聯想、台灣／中國用詞習慣。' },
+  { no: '06', name: '翻譯與圖片 OCR', desc: '<code>,,TR</code> 系統本機翻譯（12 語言、自訂指令）、<code>,,VA</code> 圖片 OCR、繁簡與台灣用語轉換；文字不離開你的 Mac。' },
+  { no: '07', name: 'AI 指令與摘要', desc: '<code>,,AI</code> 獨立輸入窗、<code>,,SUM</code> 三行摘要、OpenAI 相容端點、Ollama／LM Studio／oMLX 本機服務，也能接本機 agent。' },
+  { no: '08', name: '系統整合與安全', desc: '安全輸入欄位自動停用、硬體 keyCode 支援 Dvorak／Colemak／AZERTY、全型模式、iCloud 同步擴充表；選用打字機按鍵音與錯誤提示音。' },
 ];
 
-const keys = [
-  { k: 'Space', d: '送字' },
-  { k: '1–9', d: '選字' },
-  { k: 'v r s f', d: '補碼 2–5' },
-  { k: '* (Shift+8)', d: '萬用碼' },
-  { k: 'vv + Space', d: '頓號' },
-  { k: 'Enter', d: '送出原始碼' },
-  { k: '快按 Shift', d: '中英切換' },
-  { k: '按住 Shift', d: '暫時英文' },
-  { k: 'Shift+Space', d: '全型模式（空白／數字／字母）' },
-  { k: ',, + 碼 + Space', d: '命令模式' },
-  { k: ',,ZH', d: '注音查碼' },
-  { k: ',,PIN', d: '固定排序' },
+const pillars = ['可靠', '高速', '流暢', '中英切換簡便', '高速輸入不吃字'];
+
+const plates = [
+  { cls: 'p1', href: '/images/demo-typing.gif', src: '/images/demo-typing.gif', alt: '示範 GIF：輸入 vv，候選窗顯示「、」，按 Space 送字', w: 960, h: 600, no: '圖版二', title: '游標跟隨選字窗', desc: '輸入 vv 顯示候選「、」，按 Space 送字。' },
+  { cls: 'p2', href: '/images/demo-prefs.gif', src: '/images/demo-prefs.gif', alt: '示範 GIF：YabomishPrefs 設定程式巡覽候選窗、聯想、翻譯、介面與 AI 頁面', w: 900, h: 666, no: '圖版三', title: '14 頁設定程式', desc: '巡覽候選窗、聯想、翻譯、介面與 AI 頁面；可搜尋關鍵字跳頁。' },
+  { cls: 'p3', href: '/images/demo-modes.gif', src: '/images/demo-modes.gif', alt: '示範 GIF：模式提示 HUD 顯示 Yabo、A、全型模式與半形模式', w: 960, h: 520, no: '圖版四', title: '模式提示 HUD', desc: '快按 Shift 切換中英；Shift + Space 切換全型與半形。' },
+  { cls: 'p4', href: '/images/demo-ai.gif', src: '/images/demo-ai.gif', alt: '示範 GIF（模擬）：AFM 停頓補全、,,SUM 三行摘要與 ,,TRus 翻譯', w: 960, h: 600, no: '圖版五', title: 'AI 與翻譯示範（模擬）', desc: 'AFM 停頓補全、,,SUM 三行摘要、,,TRus 英文翻譯。' },
 ];
+
+const homeKeyNames = ['Space', '1–9', 'v r s f', '快按 Shift', 'Shift+Space', ',, + 碼 + Space'];
+const homeKeys = keys.filter(k => homeKeyNames.includes(k.k));
+const keyCols = [homeKeys.slice(0, 3), homeKeys.slice(3)];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Yabomish',
+  operatingSystem: 'macOS 14.0+',
+  applicationCategory: 'UtilityApplication',
+  description: '純 Swift 自寫的 macOS 輸入法：零依賴、本機運作、支援嘸蝦米字表、MIT 開源。',
+  license: 'https://opensource.org/licenses/MIT',
+  softwareVersion: SITE.version,
+  downloadUrl: SITE.latest,
+  url: SITE.url,
+  codeRepository: SITE.github,
+};
 ---
 
-<Manual title="首頁">
-  <div class="not-prose">
+<Site>
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 
-    <!-- Hero -->
-    <div class="pt-8 pb-14 sm:pt-12 sm:pb-20 anim-in">
-      <div class="text-6xl sm:text-7xl mb-6">🦐</div>
-      <h1 class="text-[36px] sm:text-[48px] font-bold tracking-tight leading-[1.1]
-        text-ink-900 dark:text-ink-50">
-        Yabomish<br/>
-        <span class="text-mazu-cyan">使用手冊</span>
-      </h1>
-      <p class="mt-5 text-[18px] leading-relaxed max-w-lg
-        macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉換、系統翻譯、圖片 OCR 與聯想在本機完成（語料首次下載與 AI 功能除外）。<br/>
-        12 章完整指南，從安裝到進階功能。
-      </p>
-      <div class="mt-8 flex items-center gap-4">
-        <a href={`${base}chapters/01-installation/`}
-           class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[15px] font-semibold transition-all
-             bg-mazu-orange text-white shadow-sm shadow-mazu-orange/20
-             hover:bg-mazu-deep hover:shadow-md hover:shadow-mazu-orange/30
-             dark:bg-mazu-gold dark:text-ink-900 dark:shadow-mazu-gold/10
-             dark:hover:bg-mazu-gold/90">
-          開始閱讀
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-        </a>
-        <span class="text-[12px] text-ink-400">v0.5.19-beta</span>
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="wrap">
+      <span>第 0.5.16 版</span>
+      <a href={SITE.github} target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+
+  <!-- Masthead -->
+  <header class="mast">
+    <div class="wrap">
+      <a class="brand" href="/">
+        <span class="name">YABOMISH</span>
+        <span class="tag">macOS 輸入法</span>
+      </a>
+      <nav class="mainnav" aria-label="主選單">
+        <a href="#features">特色</a>
+        <a href="#plates">示範</a>
+        <a href="#download">下載</a>
+        <a href="#manual">手冊</a>
+      </nav>
+      <div class="mast-tools">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="切換深色／淺色模式" title="切換深色／淺色模式">
+          <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.3M19.2 12h2.3M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+        <a class="mast-cta" href={SITE.latest} target="_blank" rel="noopener">下載 DMG ↓</a>
       </div>
     </div>
+  </header>
+  <nav class="mobile-nav" aria-label="主選單">
+    <div class="wrap">
+      <a href="#features">特色</a>
+      <a href="#plates">示範</a>
+      <a href="#download">下載</a>
+      <a href="#manual">手冊</a>
+    </div>
+  </nav>
 
-    <!-- Chapter grid — 2 columns on desktop -->
-    <section class="mb-16">
-      <h2 class="text-[13px] font-bold uppercase tracking-[0.12em] mb-5
-        text-mazu-deep/60 dark:text-mazu-gold/40">章節導覽</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {chapters.map(ch => (
-          <a href={`${base}chapters/${ch.slug}/`}
-             class="group flex items-start gap-3.5 p-4 rounded-2xl transition-all
-               border border-paper-300/60 bg-white/30
-               hover:border-mazu-cyan/30 hover:bg-mazu-cyan/[0.03] hover:shadow-sm
-               dark:border-abyss-700/50 dark:bg-abyss-800/20
-               dark:hover:border-mazu-cyan/20 dark:hover:bg-mazu-cyan/[0.03]">
-            <div class="text-xl mt-0.5 opacity-60 group-hover:opacity-100 transition-opacity shrink-0">{ch.icon}</div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-0.5">
-                <span class="font-mono text-[10.5px] text-ink-400">{ch.num}</span>
-                <span class="text-[16px] font-semibold
-                  text-ink-800 group-hover:text-mazu-cyan
-                  dark:text-ink-100 dark:group-hover:text-mazu-cyan transition-colors">{ch.title}</span>
-              </div>
-              <p class="text-[14px] text-ink-400 dark:text-ink-400 leading-snug">{ch.desc}</p>
-            </div>
-          </a>
+  <!-- Hero -->
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1>快意暢打</h1>
+        <p class="deck">macOS 輸入法，支援嘸蝦米字表。<br>純 Swift 自寫，<span class="nw">零依賴</span>。</p>
+        <p class="lead">可靠、高速、打起來流暢，中英切換簡便，<span class="nw">高速輸入不吃字</span>；打字、查碼、翻譯與 OCR 都在本機完成，字表自備。</p>
+        <div class="hero-actions">
+          <a class="btn-line" href="#plates">觀看操作示範 ↓</a>
+          <a class="link-u" href={SITE.manual}>閱讀使用手冊 →</a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <figure class="typecase crop">
+          <svg class="regmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 0v24M0 12h24"/></svg>
+          <div class="blocks">
+            <div class="block"><span class="ch">順</span></div>
+            <div class="block red"><span class="ch">遂</span></div>
+          </div>
+          <figcaption class="caption"><span><b>圖版一</b> 鉛字兩枚 · No. 001—002</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </header>
+
+  <!-- Figures strip -->
+  <div class="figures">
+    <div class="wrap">
+      <div class="fig"><div class="n">12<small>章</small></div><div class="l">完整使用手冊</div></div>
+      <div class="fig"><div class="n">40<small>組</small></div><div class="l">一般與專業詞庫</div></div>
+      <div class="fig"><div class="n">MIT</div><div class="l">開源授權</div></div>
+    </div>
+  </div>
+
+  <!-- Pillars -->
+  <section class="pillars" aria-label="五項重點">
+    <div class="wrap">
+      <div class="pillars-grid">
+        {pillars.map(pl => (
+          <div class="pillar"><p>{pl}</p></div>
         ))}
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- Quick reference — horizontal key cards -->
-    <section>
-      <h2 class="text-[13px] font-bold uppercase tracking-[0.12em] mb-5
-        text-mazu-deep/60 dark:text-mazu-gold/40">⌨️ 快速參考</h2>
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-        {keys.map(item => (
-          <div class="flex flex-col items-center justify-center py-3.5 px-3 rounded-xl text-center
-            border border-paper-300/50 bg-white/20
-            dark:border-abyss-700/40 dark:bg-abyss-800/20">
-            <code class="text-[13px] font-semibold font-mono mb-1.5 px-2 py-0.5 rounded-md
-              text-mazu-deep bg-mazu-orange/8 border border-mazu-orange/15
-              dark:text-mazu-gold dark:bg-mazu-gold/10 dark:border-mazu-gold/15">{item.k}</code>
-            <span class="text-[13px] text-ink-500 dark:text-ink-300">{item.d}</span>
+  <!-- Features -->
+  <section class="sec" id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>基本功能介紹</h2>
+        <p class="lead">字表編譯、組字、候選排序、字頻學習與聯想引擎由 Swift 自寫，沒有包裝現成引擎。</p>
+      </div>
+
+      <div class="specs">
+        {features.map(f => (
+          <div class="spec-row">
+            <div class="spec-no">{f.no}</div>
+            <div class="spec-name">{f.name}</div>
+            <div class="spec-desc" set:html={f.desc}></div>
           </div>
         ))}
       </div>
-    </section>
+    </div>
+  </section>
 
-  </div>
-</Manual>
+  <!-- Plates -->
+  <section class="sec" id="plates">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>操作示範</h2>
+        <p class="lead">選字窗、設定程式、模式提示與 AI 指令的 GIF 示範；點圖可看原尺寸。</p>
+      </div>
+
+      <div class="plates">
+        {plates.map(p => (
+          <figure class={`plate ${p.cls}`}>
+            <a href={p.href} target="_blank" rel="noopener" aria-label={`${p.title}：看原圖`}>
+              <div class="mat crop"><div class="screen"><img class="gif" src={p.src} alt={p.alt} width={p.w} height={p.h} loading="lazy" decoding="async" /></div></div>
+            </a>
+            <figcaption class="cap">
+              <div class="row"><span class="no">{p.no}</span><span class="t">{p.title}</span></div>
+              <div class="d">{p.desc}</div>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Keys band -->
+  <section class="band" id="keys">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>常用鍵，一覽。</h2>
+        <p class="lead">打字時最常用的一頁。完整快捷鍵、擴充表與自訂命令請見手冊。</p>
+      </div>
+      <div class="keys">
+        {keyCols.map(col => (
+          <div class="col">
+            {col.map(item => (
+              <div class="keyrow"><code>{item.k}</code><span class="d">{item.d}</span></div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div class="more"><a class="link-u" href="/manual/chapters/02-basic-typing/">完整快捷鍵：手冊第二章 →</a></div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section class="sec" id="download">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>下載與系統需求。</h2>
+        <p class="lead">輸入法與設定程式一起安裝。Developer ID 簽署、Apple 公證、staple。</p>
+      </div>
+
+      <div class="dl-grid">
+        <div class="dl-main">
+          <div class="hero-actions">
+            <a class="btn-ink" href={SITE.latest} target="_blank" rel="noopener">
+              下載 Yabomish 0.5.16
+              <span class="sz">DMG · 5.5 MB</span>
+            </a>
+            <a class="link-u" href={SITE.releases} target="_blank" rel="noopener">所有版本（含 beta／nano）↗</a>
+          </div>
+
+          <div class="meta-table">
+            <div class="meta-row"><span class="k">檔案</span><span class="v m">Yabomish-0.5.16.dmg</span></div>
+            <div class="meta-row"><span class="k">大小</span><span class="v m">5.5 MB</span></div>
+            <div class="meta-row"><span class="k">日期</span><span class="v m">2026-12-31</span></div>
+            <div class="meta-row"><span class="k">架構</span><span class="v">Apple Silicon／Intel（universal）</span></div>
+            <div class="meta-row"><span class="k">簽署</span><span class="v">Developer ID・Apple 公證・staple</span></div>
+          </div>
+
+          <div class="lic">
+            <b>字表需自備：</b>嘸蝦米字表 <code>liu.cin</code> 有版權，請自行取得；Yabomish 不散布字表。匯入後於裝置端編譯為 <code>.bin</code>，不上傳、不外流。「嘸蝦米」為行易有限公司之註冊商標，本專案與其無關。
+          </div>
+        </div>
+
+        <aside class="dl-side">
+          <div class="version-block">
+            <div class="version"><small>v</small>0.5.16</div>
+            <div class="seal">已<br>公證</div>
+          </div>
+          <div class="req">
+            <div class="req-row"><span>macOS 26 以上（Tahoe）</span><span class="v ok">本體 ＋ AFM ✓</span></div>
+            <div class="req-row"><span>macOS 15／14</span><span class="v ok">本體 ✓・無 AFM</span></div>
+            <div class="req-row"><span>macOS 13 及更舊</span><span class="v no">不支援</span></div>
+            <div class="req-row"><span>首次聯想語料</span><span class="v">基本 15 MB／全量 100 MB</span></div>
+            <div class="req-row"><span>nano 精簡版</span><span class="v">約 2 MB・全離線</span></div>
+          </div>
+          <p class="req-note">AFM 為 Apple Foundation Models（macOS 26+ 本機模型）。系統翻譯需 macOS 26 以上與已安裝的語言包；macOS 14／15 仍可用其他功能。</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- Manual -->
+  <section class="sec" id="manual">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>使用手冊，全十二章。</h2>
+        <p class="lead">從安裝到進階功能：操作說明、快捷鍵、設定對照與疑難排解，與 repo 文件同步更新。</p>
+        <div class="manual-link"><a class="link-u" href={SITE.manual}>閱讀完整手冊 →</a></div>
+      </div>
+
+      <div class="chapters">
+        {chapters.map(ch => (
+          <a href={`/manual/chapters/${ch.slug}/`}>
+            <span class="no">{ch.num}</span>
+            <span class="ct"><b>{ch.title}</b></span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Talk -->
+  <section class="sec" id="talk">
+    <div class="wrap">
+      <div class="talk-grid">
+        <div class="talk-copy">
+          <h2>使用問題與功能建議，<br>請到 GitHub 討論區。</h2>
+          <p>操作問題、功能建議與開發討論請到 GitHub Discussions；Bug 回報請開 Issues。討論公開留存，方便日後查閱。</p>
+        </div>
+        <div class="talk-links">
+          <a class="btn-ink" href={SITE.discussions} target="_blank" rel="noopener">前往 GitHub 討論區 →</a>
+          <a class="link-u" href={`${SITE.github}/issues`} target="_blank" rel="noopener">Issues（問題回報）↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="wrap">
+      <div class="foot">
+        <div class="f-brand">
+          <div class="fb"><img src="/appicon.png" alt="" width="28" height="28" loading="lazy" />Yabomish · macOS 輸入法</div>
+          <p>純 Swift 自寫的 macOS 輸入法，支援嘸蝦米字表。開源 MIT；字表（liu.cin）需自行取得，本專案不散布字表，資料留在你的 Mac。</p>
+        </div>
+        <div class="f-col">
+          <h3>網站</h3>
+          <ul>
+            <li><a href="#features">特色</a></li>
+            <li><a href="#plates">示範</a></li>
+            <li><a href="#download">下載</a></li>
+            <li><a href={SITE.manual}>使用手冊</a></li>
+          </ul>
+        </div>
+        <div class="f-col">
+          <h3>專案</h3>
+          <ul>
+            <li><a href={SITE.github} target="_blank" rel="noopener">GitHub 原始碼</a></li>
+            <li><a href={SITE.releases} target="_blank" rel="noopener">Releases</a></li>
+            <li><a href={SITE.discussions} target="_blank" rel="noopener">討論區（Discussions）</a></li>
+            <li><a href={`${SITE.github}/issues`} target="_blank" rel="noopener">Issues（問題回報）</a></li>
+            <li><a href={`${SITE.github}/blob/main/docs/security.md`} target="_blank" rel="noopener">安全性說明</a></li>
+            <li><a href={`${SITE.github}/blob/main/CHANGELOG.md`} target="_blank" rel="noopener">更新日誌</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="f-bottom">
+        <span>© 2026 Yabomish · MIT License · 第 0.5.16 版 · 2026-12-31</span>
+        <span>嘸蝦米字表需自行取得，本專案不散布字表；「嘸蝦米」為行易有限公司之註冊商標。</span>
+      </div>
+    </div>
+  </footer>
+</Site>

@@ -1,6 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
-import Manual from '../../layouts/Manual.astro';
+import Manual from '../../../src/layouts/Manual.astro';
 
 export async function getStaticPaths() {
   const chapters = await getCollection('chapters');
@@ -16,6 +16,5 @@ const slug = chapter.id.replace(/\.md$/, '');
 ---
 
 <Manual title={chapter.data.title} currentSlug={slug}>
-  <h1>{chapter.data.title}</h1>
   <Content />
 </Manual>

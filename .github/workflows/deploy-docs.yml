@@ -24,11 +24,11 @@ jobs:
           node-version: 20
       - run: npm ci
         working-directory: site
-      - run: npm run build
+      - run: npm run build:pages
         working-directory: site
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: site/dist
+          path: site/dist-pages
 
   deploy:
     if: github.server_url == 'https://github.com'  # Forgejo 無 Pages,skip 防噪音

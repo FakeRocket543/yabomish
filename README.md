@@ -1,8 +1,8 @@
 # Yabomish 🦐
 
-macOS 嘸蝦米輸入法，純 Swift、零依賴。打字、查碼、繁簡轉換、系統翻譯與圖片 OCR 在本機運作。網路只在以下情況使用：首次打字時下載聯想語料；使用 AI 功能時，prompt 與 `{clip}` 會送到你設定的端點（Apple Intelligence 與 127.0.0.1 的本機服務不離開這台 Mac）；開啟設定程式的 AI 分頁時，若本次尚未載入，會向 models.dev 取得服務商目錄。
+macOS 輸入法，純 Swift、零依賴，支援嘸蝦米字表（liu.cin 需自備）。可靠、高速、打起來流暢；中英切換簡便，高速輸入不吃字。打字、查碼、繁簡轉換、系統翻譯與圖片 OCR 在本機運作。網路只在以下情況使用：首次打字時下載聯想語料；使用 AI 功能時，prompt 與 `{clip}` 會送到你設定的端點（Apple Intelligence 與 127.0.0.1 的本機服務不離開這台 Mac）；開啟設定程式的 AI 分頁時，若本次尚未載入，會向 models.dev 取得服務商目錄。
 
-📖 **[使用手冊](https://fakerocket543.github.io/yabomish/)**
+📖 **[官方網站](https://yabomish.lcn.tw/) · [使用手冊](https://fakerocket543.github.io/yabomish/) · [討論區](https://github.com/FakeRocket543/yabomish/discussions)**
 
 ## 需求與相容性
 

@@ -4,6 +4,6 @@ import mdx from '@astrojs/mdx';
 
 export default defineConfig({
   integrations: [tailwind(), mdx()],
-  site: 'https://fakerocket543.github.io',
-  base: '/yabomish/',
+  site: 'https://yabomish.lcn.tw',
+  base: '/',
 });

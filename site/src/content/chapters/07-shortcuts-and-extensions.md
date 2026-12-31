@@ -3,7 +3,7 @@ title: "快捷碼與擴充表"
 order: 7
 ---
 
-Yabomish 提供兩套自訂機制——**快捷碼**與**擴充表**，讓你把常用的文字片段、指令、簽名檔綁定到短碼上，打幾個字母就能送出整段內容。
+Yabomish 提供兩套自訂機制：**快捷碼**與**擴充表**，讓你把常用的文字片段、指令、簽名檔綁定到短碼上，打幾個字母就能送出整段內容。
 
 ---
 
@@ -11,7 +11,7 @@ Yabomish 提供兩套自訂機制——**快捷碼**與**擴充表**，讓你把
 
 ### 什麼是快捷碼？
 
-嘸蝦米字表中，並非所有 4 碼的組合都有對應的字。這些「空碼」可以拿來綁定你自訂的文字，稱為**快捷碼**。
+嘸蝦米字表以 4 碼組合為主，其中有些組合沒有對應的字。這些「空碼」可以拿來綁定自訂的文字，稱為**快捷碼**。
 
 打碼 → 空白鍵送出，就像打一般的字一樣，只是送出的是你預先設定的整段內容。
 
@@ -57,7 +57,7 @@ alog	print("DEBUG: \(#function) line \(#line)")
 ~/Library/Application Support/Yabomish/tables/*.txt
 ```
 
-此資料夾下的所有 `.txt` 檔案都會被載入。`tables/` 只載入使用者自行放置的 `.txt` 擴充表；Emoji 聯想不是擴充表，而是由語料檔 `emoji_char_map.json` 驅動（隨安裝或首次語料下載提供）。
+此資料夾下的所有 `.txt` 檔案都會被載入。`tables/` 只載入使用者放置的 `.txt` 擴充表；Emoji 聯想來自語料檔 `emoji_char_map.json`，不屬於擴充表（隨安裝或首次語料下載提供）。
 
 ### 檔案格式
 
@@ -113,9 +113,9 @@ python3 tools/yabomishctl.py set syncFolder <路徑> --allow-risky
 | `freq.json`（字頻快照） | 你的選字習慣與頻率統計 |
 | `tables/` 擴充表 | 包含快捷碼在內的所有擴充表檔案 |
 
-> 一般使用者可忽略本節——單機使用不需要任何設定。字表檔案（`liu.cin` / `liu.bin`）不在同步範圍內，每台電腦需各自匯入。
+> 一般使用者可忽略本節：單機使用不需要任何設定。字表檔案（`liu.cin` / `liu.bin`）不在同步範圍內，每台電腦需各自匯入。
 
-> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM——需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 90 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
+> 進階：`syncFolder` 存在 UserDefaults suite（stable 為 `com.yabomishim.inputmethod.YabomishIM`，dev／nano 各自獨立）。若不用 CLI 而直接 `defaults write`，須指定正確 variant 的 suite，且不會自動通知 IM：需重啟輸入法或自行補發 `com.yabomish.prefsChanged`。完整 90 鍵與允許值見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`）。
 
 ---
 
@@ -159,25 +159,25 @@ macOS、iOS 共用同一份檔案格式（檔案格式相同，可手動複製�
 
 安全設計：
 
-- **僅允許本機位址**——`url` 只接受 `127.0.0.1`、`localhost`、`::1`，scheme 限 `http`。網域、區網 IP、HTTPS 一律拒絕，防止設定檔被竄改後外傳資料。
-- **只送出 `send` 字串本身**——不送鍵擊紀錄、不送輸入內容、無任何背景流量。
+- **僅允許本機位址**：`url` 只接受 `127.0.0.1`、`localhost`、`::1`，scheme 限 `http`。網域、區網 IP、HTTPS 一律拒絕，防止設定檔被竄改後外傳資料。
+- **只送出 `send` 字串本身**：不送鍵擊紀錄、不送輸入內容、無任何背景流量。
 - 回覆支援純文字或 `{"text"|"reply"|"response"|"content": "..."}` JSON 格式（60 秒逾時）。
 
 ### `preset` 型別與 `,,AI`
 
-`preset` 是「一個碼綁一段 prompt 樣板」的 AI 快捷方式——key 本身就是指令：
+`preset` 是「一個碼綁一段 prompt 樣板」的 AI 快捷方式：key 本身就是指令：
 
 - `,,INSG` 直接啟用該 preset；`,,INSG〈補打〉` 把碼後殘餘字代入樣板的 `{input}`。
 - `,,PR` 開浮動選單瀏覽全部 preset（↑↓ 移動、1-9/0 直選、Enter 確認、Esc 取消）；`,,PR〈碼〉` 亦可前綴啟用，打不存在的碼會 toast 後自動開選單。
 - 樣板 `{clip}` = 送出當下的剪貼簿全文、`{input}` = 補打內容。選中後進 `,,AI` 浮動窗，可再編輯才送出。
-- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭的 key 會被存檔擋下。觸發碼一般為 4 至 16 個小寫英文字母空碼；內建摘要 `sum` 是唯一例外（3 碼、可與字表同碼，只在 `,,` 命名空間觸發，不影響字表打字）。規則見[第 8.12 節](/yabomish/chapters/08-preferences)。
+- 比對為**最長前綴**。保留碼（如 `zh`、`p`、`s`）不做前綴比對；以 `pr`、`ai`、`x`、`unpin`、`afm`、`tr` 開頭的 key 會被存檔擋下。觸發碼一般為 4 至 16 個小寫英文字母空碼；內建摘要 `sum` 是唯一例外（3 碼、可與字表同碼，只在 `,,` 命名空間觸發，不影響字表打字）。規則見[第 8.12 節](/manual/chapters/08-preferences/)。
 - **每個 preset 可以綁專屬 AI 來源**（設定 → AI → 一鍵指令，每列「AI 來源」下拉）：跟隨預設／Apple Intelligence（內建）／本機服務（自動偵測 Ollama `:11434`、LM Studio `:1234`；oMLX `:8000` 請用「已存端點」參照）／雲端（跟隨 API 連線設定）／已存端點／pi agent（本機）。commands.json 對應欄位為 `"ai": { "mode", "command", "baseURL", "model", "apiKey", "endpoint", "keyAccount", "url", "extra" }`，缺的欄位回落全域設定。
 - 內建摘要：`,,SUM` 直接把剪貼簿文字送 AI 摘要成三行重點（預設繁體中文）；`sumtw`／`sumus`／`sumjp` 分別是繁中／English／日本語摘要範本，未匯入時仍以內建 prompt 提供，匯入後可在 AI → 一鍵指令自訂。
 - 刪光一鍵指令後，設定 → AI 按「**匯入預設範本**」可救回 13 組內建範本：fany 英翻中、zhen 中翻英、jpzh 日翻中、defn 找詞釋義、wenb 文言→白話、gwen 公文書體、sum 摘要（預設）、sumtw 摘要（繁體中文）、sumus 摘要（English）、sumjp 摘要（日本語）、insg IG 貼文、thrd Threads 短文、code 看程式碼。
 - **已存端點**：設定 → AI →「已存端點」可儲存常用 API 組合（名稱／Base URL／模型），存進 `ai-endpoints.json`；API key 存鑰匙圈（見下一點）；一鍵指令的「AI 來源」選「端點：〈名稱〉」即以參照使用（commands.json 寫 `"ai": {"endpoint": "名稱"}`），之後改網址或模型一次生效，不用逐列改。操作：「從服務商目錄新增…」直接長出一列端點；每列「套用為連線」原子搬移 URL/model/key（無 key 的端點會清掉預設連線的 key，避免 stale 雲端 key 外洩）；「存為端點…」把當前預設連線複製成命名端點。
-- **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不寫入檔案；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」——那個對話是系統的信任證明。`keyAccount: "endpoint/<名稱>"` 只會在目標 Base URL 與該端點相符時使用，`default` 只會用於全域 Base URL，避免被改寫的 preset 把已存 API key 外送到其他伺服器。
-- **風險提醒**：`,,AI`／一鍵指令送出的 prompt 與 `{clip}` 剪貼簿內容會經過 AI 服務商伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險——敏感文字建議綁 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。文字場景建議平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
-- **進階參數（extra）**：API 連線的「進階參數」欄與 preset/endpoint 的 `"extra"` dict 會原樣灌進 chat.completions body——各家 effort/reasoning/thinking 欄位自行對應（OpenAI `"reasoning_effort"`、Anthropic `"thinking"`）；`model`／`messages` 保留鍵不給覆寫。
+- **API key 存系統鑰匙圈**：API 連線與各端點的 key 存 macOS Keychain，不寫入檔案；舊版存在 plist 的 key 會自動遷移。輸入法首次讀取時系統會問「總是允許」：那個對話是系統的信任證明。`keyAccount: "endpoint/<名稱>"` 只會在目標 Base URL 與該端點相符時使用，`default` 只會用於全域 Base URL，避免被改寫的 preset 把已存 API key 外送到其他伺服器。
+- **風險提醒**：`,,AI`／一鍵指令送出的 prompt 與 `{clip}` 剪貼簿內容會經過 AI 服務商伺服器。雲端（尤其中國端點的 LLM 與服務商）有記錄與監管風險：敏感文字建議綁 Apple Intelligence 或本機自架，第三方端點自行評估後再綁定。文字場景建議平價模型（gpt-5-mini、gemini-2.5-flash、claude-haiku 級），並在服務商後台設定每月上限與 key 到期日。
+- **進階參數（extra）**：API 連線的「進階參數」欄與 preset/endpoint 的 `"extra"` dict 會原樣灌進 chat.completions body：各家 effort/reasoning/thinking 欄位自行對應（OpenAI `"reasoning_effort"`、Anthropic `"thinking"`）；`model`／`messages` 保留鍵不給覆寫。
 - **設定包**：AI 分頁底部可「匯出／匯入設定包」：commands.json＋ai-endpoints.json＋AI 連線存一個 JSON 備份；API key 在鑰匙圈不隨檔走，匯入後到各端點補 key 即可。匯入時若有不合規的觸發碼或與快捷碼同碼，整包不寫入，並列出最多 5 個問題鍵。
 
 `,,AI` 本身也可單獨用：

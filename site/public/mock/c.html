@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock C · 清澈水光 — Yabomish 官網提案</title>
+<style>
+:root{
+  --ink:#0b3340; --ink2:#2f5662; --aqua:#14b3c8; --aqua2:#0b6b7e;
+  --coral:#ff7a59; --coral2:#ff9b7f; --gold:#ffc857; --mint:#8fe3c8;
+  --glass:rgba(255,255,255,.56); --glass2:rgba(255,255,255,.34); --stroke:rgba(255,255,255,.8);
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Monaco,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);color:var(--ink);line-height:1.7;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  background:
+   radial-gradient(820px 560px at 6% -4%, rgba(255,232,180,.85), transparent 62%),
+   radial-gradient(760px 520px at 96% 4%, rgba(255,214,205,.85), transparent 62%),
+   linear-gradient(180deg,#e9fafc 0%,#d3f0f4 40%,#effbf7 78%,#e3f7f6 100%);
+  background-attachment:fixed;}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.mono{font-family:var(--mono)}
+.bub{position:fixed;border-radius:50%;pointer-events:none;z-index:0;background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95),rgba(255,255,255,.16) 55%,rgba(255,255,255,0) 72%);border:1px solid rgba(255,255,255,.6);animation:bob 9s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(-1deg)}}
+
+/* mock bar */
+.mockbar{position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:99;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:7px 5px;border-radius:16px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:700 12px/1 var(--mono);color:var(--ink2);
+  box-shadow:0 12px 34px rgba(11,51,64,.18)}
+.mockbar b{font-size:9px;letter-spacing:.1em;padding:2px 0;opacity:.7}
+.mockbar a{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:10px;color:var(--ink2);transition:.2s}
+.mockbar a:hover{background:rgba(11,51,64,.08);color:var(--ink)}
+.mockbar a.on{background:var(--ink);color:#fff}
+
+/* nav */
+.nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;width:min(1120px,calc(100% - 28px));
+  display:flex;align-items:center;gap:18px;padding:8px 10px 8px 12px;border-radius:999px;
+  background:rgba(255,255,255,.62);border:1px solid var(--stroke);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  box-shadow:0 14px 40px rgba(11,51,64,.12)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.01em;font-size:15.5px}
+.brand img{width:32px;height:32px;border-radius:10px;box-shadow:0 4px 12px rgba(11,51,64,.2)}
+.navlinks{display:flex;gap:2px;margin-left:8px}
+.navlinks a{padding:8px 13px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink2);transition:.2s}
+.navlinks a:hover{background:rgba(255,255,255,.75);color:var(--ink)}
+.navcta{margin-left:auto;padding:10px 18px;border-radius:999px;background:var(--coral);color:#0b2a33;font-weight:800;font-size:14px;
+  box-shadow:0 8px 22px rgba(255,122,89,.38);transition:.2s;border:1px solid rgba(255,255,255,.5)}
+.navcta:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(255,122,89,.5)}
+
+/* hero */
+.hero{position:relative;padding:96px 0 24px;text-align:center;z-index:1}
+.nw{white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:9px;padding:8px 15px;border-radius:999px;background:rgba(255,255,255,.66);
+  border:1px solid var(--stroke);font:700 12px/1 var(--mono);letter-spacing:.06em;color:var(--aqua2);
+  box-shadow:0 6px 18px rgba(11,51,64,.08)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 4px rgba(255,122,89,.2)}
+h1.hero-h{margin:14px auto 0;max-width:920px;font-size:clamp(36px,5.8vw,64px);font-weight:800;letter-spacing:-.03em;line-height:1.16;color:var(--ink)}
+h1.hero-h span{background:linear-gradient(96deg,var(--aqua2) 0%,var(--aqua) 38%,var(--coral) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{margin:12px auto 0;max-width:780px;font-size:16.5px;line-height:1.9;color:var(--ink2)}
+.hero .lead b{color:var(--ink);font-weight:700}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:14px 26px;border-radius:999px;font-weight:800;font-size:15px;transition:.22s;border:0;cursor:pointer}
+.btn-coral{background:linear-gradient(180deg,var(--coral2),var(--coral));color:#0b2a33;box-shadow:0 12px 28px rgba(255,122,89,.42),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn-coral:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(255,122,89,.52)}
+.btn-glass{background:rgba(255,255,255,.6);border:1px solid var(--stroke);color:var(--ink);box-shadow:0 8px 20px rgba(11,51,64,.08)}
+.btn-glass:hover{background:rgba(255,255,255,.92);transform:translateY(-2px)}
+
+/* diorama */
+.diorama{position:relative;height:410px;max-width:1000px;margin:16px auto 0}
+.halo{position:absolute;left:50%;top:48%;width:480px;height:480px;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.9) 0%,rgba(143,227,200,.48) 34%,rgba(20,179,200,.22) 60%,transparent 72%);
+  filter:blur(2px)}
+.orbit{display:none}
+.app-big{position:absolute;left:8%;top:78px;width:116px;z-index:4;animation:floaty 7s ease-in-out infinite}
+.app-big img{width:116px;height:116px;border-radius:28px;filter:drop-shadow(0 24px 34px rgba(11,51,64,.28))}
+.app-big .tag{position:absolute;left:50%;top:-30px;transform:translateX(-50%);white-space:nowrap;padding:8px 13px;border-radius:999px;
+  background:rgba(255,255,255,.86);border:1px solid var(--stroke);font:700 11.5px/1 var(--mono);color:var(--aqua2);box-shadow:0 8px 20px rgba(11,51,64,.12)}
+.win-main{position:absolute;left:50%;top:18px;transform:translateX(-48%) rotate(-2deg);width:min(320px,46%);z-index:3;
+  border-radius:22px;overflow:hidden;background:rgba(255,255,255,.4);padding:8px;
+  box-shadow:0 34px 70px rgba(11,51,64,.24),0 0 0 1px rgba(255,255,255,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.win-main .inner{border-radius:16px;overflow:hidden;background:#15151d}
+.win-main .bar{display:flex;align-items:center;gap:5px;padding:8px 12px;background:#1c1c26;color:#b9b9cd;font:600 10.5px/1 var(--mono)}
+.win-main .bar i{width:8px;height:8px;border-radius:50%;background:#3a3a4a}
+.win-main .bar i:nth-child(1){background:#ff5f57}.win-main .bar i:nth-child(2){background:#febc2e}.win-main .bar i:nth-child(3){background:#28c840}
+.win-main .bar span{margin-left:7px}
+.win-main img{width:100%}
+.win-side{position:absolute;right:4%;top:124px;width:196px;z-index:2;transform:rotate(4deg);border-radius:18px;overflow:hidden;
+  background:rgba(255,255,255,.5);padding:6px;box-shadow:0 24px 50px rgba(11,51,64,.2),0 0 0 1px rgba(255,255,255,.75);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.win-side img{border-radius:12px}
+.chip{position:absolute;z-index:5;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;
+  background:rgba(255,255,255,.82);border:1px solid var(--stroke);font-weight:800;font-size:12.5px;color:var(--ink);
+  box-shadow:0 10px 24px rgba(11,51,64,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.chip.a{right:6%;top:28px;transform:rotate(3deg)}
+.chip.b{left:4%;bottom:24px;transform:rotate(-3deg)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--aqua);box-shadow:0 0 0 4px rgba(20,179,200,.16)}
+.chip.b .dot{background:var(--coral);box-shadow:0 0 0 4px rgba(255,122,89,.18)}
+.chip.c .dot{background:var(--gold);box-shadow:0 0 0 4px rgba(255,200,87,.22)}
+.shrimp-deco{position:absolute;left:25%;bottom:8px;width:64px;opacity:.85;z-index:1;transform:rotate(-14deg);animation:floaty 8s ease-in-out infinite reverse}
+.nav,.pill,.chip,.stat,.step,.shot,.duo-card,.req{box-shadow:0 14px 34px rgba(11,51,64,.10),inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.35)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:10px;position:relative;z-index:1}
+.stat{padding:18px 16px;text-align:center;border-radius:22px;background:var(--glass);border:1px solid var(--stroke);
+  box-shadow:0 12px 28px rgba(11,51,64,.07);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.stat b{display:block;font-size:23px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.stat span{font-size:12.5px;color:var(--ink2);margin-top:3px;display:block}
+
+/* sections */
+section{padding:64px 0;position:relative;z-index:1}
+.sec-head{text-align:center;max-width:700px;margin:0 auto 34px}
+.eyebrow{display:inline-block;font:700 12px/1 var(--mono);letter-spacing:.14em;color:var(--aqua2);background:rgba(255,255,255,.55);
+  border:1px solid var(--stroke);padding:7px 12px;border-radius:999px;margin-bottom:14px}
+.sec-head h2{font-size:clamp(27px,4vw,42px);font-weight:800;letter-spacing:-.025em;line-height:1.22}
+.sec-head h2 em{font-style:normal;color:var(--coral)}
+.sec-head p{color:var(--ink2);margin-top:12px;font-size:15.5px}
+
+/* feature cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{padding:24px;border-radius:26px;background:var(--glass);border:1px solid var(--stroke);
+  box-shadow:0 16px 34px rgba(11,51,64,.08),inset 0 1px 0 rgba(255,255,255,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  transition:.24s}
+.card:hover{transform:translateY(-4px);background:rgba(255,255,255,.74);box-shadow:0 22px 44px rgba(11,51,64,.12)}
+.tile{width:46px;height:46px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:23px;margin-bottom:16px;
+  background:linear-gradient(145deg,#d5f6fb,#aeeaf2);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 14px rgba(20,179,200,.16)}
+.tile.coral{background:linear-gradient(145deg,#ffe1d8,#ffbcab);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 14px rgba(255,122,89,.18)}
+.tile.gold{background:linear-gradient(145deg,#fff0cc,#ffe09a);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 14px rgba(255,200,87,.2)}
+.tile.mint{background:linear-gradient(145deg,#ddf9ef,#b1ecd9);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 14px rgba(143,227,200,.2)}
+.card h3{font-size:18px;font-weight:800;margin-bottom:6px;letter-spacing:-.01em}
+.card p{font-size:14px;line-height:1.78;color:var(--ink2)}
+.card code{font:700 11.5px/1 var(--mono);color:var(--aqua2);background:rgba(255,255,255,.75);border:1px solid var(--stroke);padding:2px 5px;border-radius:6px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.step{position:relative;padding:24px;border-radius:26px;background:var(--glass);border:1px solid var(--stroke);
+  box-shadow:0 14px 30px rgba(11,51,64,.08);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.step .n{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 15px/1 var(--mono);
+  background:var(--ink);color:#fff;margin-bottom:14px;box-shadow:0 8px 16px rgba(11,51,64,.22)}
+.step h3{font-size:17px;font-weight:800;margin-bottom:5px}
+.step p{font-size:13.5px;color:var(--ink2);line-height:1.7}
+.step code{font:700 11.5px/1 var(--mono);color:var(--aqua2);background:rgba(255,255,255,.8);border:1px solid var(--stroke);padding:2px 5px;border-radius:6px}
+
+/* showcase */
+.gallery{display:grid;grid-template-columns:1.25fr .75fr;gap:14px}
+.shot{border-radius:26px;background:var(--glass);border:1px solid var(--stroke);padding:10px;
+  box-shadow:0 18px 40px rgba(11,51,64,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:.24s;display:flex;flex-direction:column}
+.shot:hover{transform:translateY(-3px);background:rgba(255,255,255,.78)}
+.shot .ph{border-radius:18px;overflow:hidden;background:#101017;display:flex;align-items:center;justify-content:center;flex:1;min-height:220px}
+.shot.big .ph{min-height:420px}
+.shot .ph img{width:100%;height:100%;max-height:420px;object-fit:contain}
+.shot.stack{display:flex;flex-direction:column;gap:10px;background:none;border:0;box-shadow:none;padding:0;backdrop-filter:none}
+.shot.stack .mini{flex:1;border-radius:22px;background:var(--glass);border:1px solid var(--stroke);padding:8px;
+  box-shadow:0 14px 30px rgba(11,51,64,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.shot.stack .mini .ph{min-height:170px;max-height:200px;border-radius:15px}
+.shot .cap{display:flex;justify-content:space-between;gap:10px;padding:12px 8px 4px;font-size:13px;color:var(--ink2)}
+.shot .cap b{color:var(--ink);font-weight:800}
+.shot .cap span{font:700 10.5px/1.6 var(--mono);letter-spacing:.06em;color:var(--aqua2)}
+
+/* download */
+.dl{position:relative;overflow:hidden;border-radius:32px;padding:38px;background:
+  linear-gradient(135deg,rgba(255,255,255,.82),rgba(255,255,255,.42));
+  border:1px solid var(--stroke);box-shadow:0 26px 60px rgba(11,51,64,.14);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.dl::before{content:"";position:absolute;right:-110px;top:-120px;width:400px;height:400px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,122,89,.34),transparent 68%)}
+.dl::after{content:"";position:absolute;left:-90px;bottom:-140px;width:360px;height:360px;border-radius:50%;
+  background:radial-gradient(circle,rgba(20,179,200,.26),transparent 68%)}
+.dl-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.15fr .85fr;gap:30px;align-items:center}
+.dl-app{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+.dl-app img{width:78px;height:78px;border-radius:20px;box-shadow:0 14px 28px rgba(11,51,64,.25)}
+.dl-app .t{font:700 11.5px/1 var(--mono);letter-spacing:.12em;color:var(--coral);text-transform:uppercase}
+.dl-app .v{font-size:20px;font-weight:800;letter-spacing:-.01em;margin-top:5px}
+.dl h2{font-size:clamp(28px,4vw,42px);font-weight:800;letter-spacing:-.025em;line-height:1.2}
+.dl p{margin-top:10px;color:var(--ink2);font-size:14.5px;max-width:460px}
+.dl .ctas{justify-content:flex-start;margin-top:22px}
+.dl-meta{margin-top:12px;font:600 11.5px/1 var(--mono);color:var(--ink2);letter-spacing:.02em}
+.req{padding:22px;border-radius:22px;background:rgba(255,255,255,.66);border:1px solid var(--stroke);box-shadow:0 12px 26px rgba(11,51,64,.08)}
+.req h4{font:700 11.5px/1 var(--mono);letter-spacing:.14em;color:var(--aqua2);margin-bottom:12px}
+.req ul{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.req li{display:flex;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px dashed rgba(11,51,64,.16)}
+.req li:last-child{border:0;padding:0}
+.req li span{color:var(--ink2)}
+.req li b{font:700 11.5px/1.5 var(--mono);color:var(--ink)}
+.note{margin-top:14px;padding:14px 18px;border-radius:18px;background:rgba(255,232,164,.6);border:1px solid rgba(255,255,255,.8);
+  font-size:13px;line-height:1.7;color:#5c4a1f}
+.note b{color:#3d2f10}
+
+/* manual + discuss */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duo-card{padding:26px;border-radius:26px;background:var(--glass);border:1px solid var(--stroke);
+  box-shadow:0 16px 36px rgba(11,51,64,.09);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  display:flex;flex-direction:column;justify-content:space-between;min-height:180px;transition:.24s}
+.duo-card:hover{transform:translateY(-4px);background:rgba(255,255,255,.78)}
+.duo-card .k{font:700 11.5px/1 var(--mono);letter-spacing:.14em;color:var(--aqua2);margin-bottom:14px}
+.duo-card h3{font-size:23px;font-weight:800;letter-spacing:-.015em;line-height:1.35}
+.duo-card p{font-size:14px;color:var(--ink2);margin-top:8px}
+.duo-card .go{margin-top:18px;font-weight:800;font-size:14px;color:var(--coral);display:inline-flex;align-items:center;gap:7px}
+.duo-card.gh{background:linear-gradient(150deg,rgba(11,51,64,.92),rgba(12,125,146,.86));color:#eaf8fa;border-color:rgba(255,255,255,.3)}
+.duo-card.gh .k{color:var(--mint)}
+.duo-card.gh p{color:#bfe2e8}
+.duo-card.gh .go{color:var(--gold)}
+
+/* footer */
+footer{position:relative;margin-top:40px;padding:54px 0 96px;color:#d6eef2;background:linear-gradient(180deg,#0b3340,#082a35);z-index:1;overflow:hidden}
+footer::before{content:"";position:absolute;left:0;right:0;top:-1px;height:46px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 46' preserveAspectRatio='none'%3E%3Cpath d='M0 46 L0 22 Q180 -8 360 20 T720 22 T1080 18 T1440 24 L1440 46 Z' fill='%230b3340'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.foot{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+.foot .fb{display:flex;align-items:center;gap:9px;font-weight:800;color:#fff;font-size:15px}
+.foot .fb img{width:28px;height:28px;border-radius:9px}
+.foot nav{display:flex;flex-wrap:wrap;gap:16px;font-size:13.5px}
+.foot nav a:hover{color:#fff}
+.foot .fine{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12px;color:#8fb8c1;padding-top:16px;border-top:1px solid rgba(255,255,255,.12)}
+
+@media (max-width:980px){
+  .cards{grid-template-columns:1fr 1fr}
+  .gallery{grid-template-columns:1fr}
+  .shot.stack{flex-direction:row}
+  .shot.stack .mini{flex:1}
+  .dl-grid{grid-template-columns:1fr}
+  .duo{grid-template-columns:1fr}
+  .navlinks{display:none}
+  .diorama{height:520px}
+  .win-main{width:62%;left:44%;top:86px}
+  .app-big{left:2%;top:150px}
+  .win-side{right:0;top:250px;width:230px}
+  .chip.a{right:2%;top:58px}
+  .chip.b{left:2%;bottom:6px}
+  .chip.c{right:14%;bottom:0}
+}
+@media (max-width:700px){
+  .wrap{padding:0 18px}
+  .brand span{display:none}
+  .nav{padding:8px 10px}
+  .hero{padding-top:116px}
+  .diorama{height:auto;display:flex;flex-direction:column;gap:18px;align-items:center;margin-top:26px}
+  .halo,.orbit,.win-side,.shrimp-deco,.chip{display:none}
+  .app-big{position:static;width:112px;animation:none}
+  .app-big img{width:112px;height:112px;border-radius:28px}
+  .app-big .tag{top:-26px}
+  .win-main{position:static;transform:none;width:100%;max-width:430px}
+  .stats{grid-template-columns:1fr 1fr}
+  .cards,.steps{grid-template-columns:1fr}
+  .shot.stack{flex-direction:column}
+  .shot.big .ph{min-height:260px}
+  .dl{padding:26px 20px;border-radius:24px}
+  .foot nav{gap:12px}
+  .mockbar{right:auto;left:50%;top:auto;bottom:10px;transform:translateX(-50%);flex-direction:row;padding:5px}
+  .mockbar b{display:none}
+  .mockbar a{width:30px;height:30px}
+  section{padding:46px 0}
+  h1.hero-h{font-size:35px}
+}
+@media (max-width:700px){.br-d{display:none}}
+@media (prefers-reduced-motion:reduce){.bub,.app-big,.shrimp-deco{animation:none}}
+</style>
+</head>
+<body>
+<div class="bub" style="left:4%;top:16%;width:70px;height:70px;animation-delay:-2s"></div>
+<div class="bub" style="right:6%;top:30%;width:34px;height:34px;animation-delay:-4s"></div>
+<div class="bub" style="left:10%;top:64%;width:24px;height:24px;animation-delay:-1s"></div>
+<div class="bub" style="right:12%;top:70%;width:54px;height:54px;animation-delay:-6s"></div>
+
+<div class="mockbar" aria-label="Mock 切換">
+  <b>M</b>
+  <a href="a.html" title="A · 霓虹廟埕">A</a>
+  <a href="b.html" title="B · 紙本印刷">B</a>
+  <a class="on" href="c.html" title="C · 清澈水光">C</a>
+  <a href="/" title="回官網">↩</a>
+</div>
+
+<nav class="nav">
+  <a class="brand" href="#"><img src="/appicon.png" alt="Yabomish"><span>Yabomish</span></a>
+  <div class="navlinks">
+    <a href="#features">特色</a>
+    <a href="#start">開始使用</a>
+    <a href="#showcase">畫面</a>
+    <a href="#download">下載</a>
+    <a href="/manual/">手冊</a>
+    <a href="https://github.com/FakeRocket543/yabomish/discussions" target="_blank" rel="noopener">討論區</a>
+  </div>
+  <a class="navcta" href="https://github.com/FakeRocket543/yabomish/releases/latest" target="_blank" rel="noopener">下載 DMG</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="pill"><i></i>v0.5.16 穩定版 · macOS 14+ · MIT 開源</div>
+    <h1 class="hero-h">輸入法，在 Mac 上<br><span>更清澈、更自在</span></h1>
+    <p class="lead">
+      純 Swift 自寫的 macOS 輸入法——<span class="nw">零依賴</span>。<br class="br-d">打字、查碼、繁簡、翻譯、OCR 與聯想都在本機完成；<b><span class="nw">字表自備</span>，資料留在你的 Mac。</b>
+    </p>
+    <div class="ctas">
+      <a class="btn btn-coral" href="https://github.com/FakeRocket543/yabomish/releases/latest" target="_blank" rel="noopener">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5m-5 5V4"/></svg>
+        下載 Yabomish-0.5.16.dmg
+      </a>
+      <a class="btn btn-glass" href="/manual/">閱讀使用手冊 →</a>
+    </div>
+
+    <div class="diorama">
+      <div class="halo"></div>
+      <div class="orbit" aria-hidden="true"></div>
+      <img class="shrimp-deco" src="/logo-shrimp.svg" alt="" aria-hidden="true">
+      <div class="app-big">
+        <img src="/appicon-1024.png" alt="Yabomish 圖示">
+        <div class="tag">Developer ID 簽署 · Apple 公證</div>
+      </div>
+      <div class="win-main">
+        <div class="inner">
+          <div class="bar"><i></i><i></i><i></i><span>Yabomish — 游標跟隨選字窗</span></div>
+          <img src="/images/demo-typing.gif" alt="游標跟隨選字窗" width="640" height="640">
+        </div>
+      </div>
+      <div class="win-side"><img src="/images/prefs-candidate.webp" alt="設定程式候選窗分頁"></div>
+      <div class="chip a"><span class="dot"></span>純 Swift · 零依賴</div>
+      <div class="chip b"><span class="dot"></span>本機優先 · 隱私優先</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>12 章</b><span>完整使用手冊</span></div>
+      <div class="stat"><b>14 頁</b><span>設定程式</span></div>
+      <div class="stat"><b>12+28</b><span>一般與專業詞庫</span></div>
+      <div class="stat"><b>MIT</b><span>開源授權</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">WHY YABOMISH</div>
+      <h2>把字表輸入的體驗，<em>做到 macOS 的每一層</em>。</h2>
+      <p>字表編譯、組字、候選排序、字頻學習與聯想引擎由 Swift 自寫，沒有包裝現成引擎。</p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <div class="tile">🪟</div>
+        <h3>選字窗，按你的樣子</h3>
+        <p>游標跟隨／固定位置、右鍵調整透明度與字級、字體字色描邊自訂、Liquid Glass、多螢幕、VoiceOver；英文候選可獨立配色。</p>
+      </article>
+      <article class="card">
+        <div class="tile mint">🔍</div>
+        <h3>查碼與學習</h3>
+        <p>注音反查、拼音查碼、同音字、查字歷史、字頻與 bigram／trigram 智慧排序、鄰鍵容錯——越打越順。</p>
+      </article>
+      <article class="card">
+        <div class="tile gold">🧠</div>
+        <h3>三層聯想引擎</h3>
+        <p>詞級語料 + 12 一般詞庫 + 28 專業詞典；Emoji 卡、虛詞結尾停止聯想、台灣／中國用詞習慣。</p>
+      </article>
+      <article class="card">
+        <div class="tile coral">🌐</div>
+        <h3>翻譯與圖片 OCR</h3>
+        <p><code>,,TR</code> 系統本機翻譯（12 語言、自訂指令）、<code>,,VA</code> 圖片 OCR、繁簡與台灣用語轉換，全程離線。</p>
+      </article>
+      <article class="card">
+        <div class="tile">🤖</div>
+        <h3>AI 指令與摘要</h3>
+        <p><code>,,AI</code> 獨立輸入窗、<code>,,SUM</code> 三行摘要、OpenAI 相容端點、Ollama／LM Studio／oMLX 本機服務，也能接本機 agent。</p>
+      </article>
+      <article class="card">
+        <div class="tile mint">🛡️</div>
+        <h3>系統整合與隱私</h3>
+        <p>安全輸入欄位自動停用、硬體 keyCode 支援 Dvorak／Colemak／AZERTY、iCloud 同步擴充表。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">GET STARTED</div>
+      <h2>三步驟，<em>從第一碼開始</em>。</h2>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>下載 DMG，安裝</h3><p>輸入法 + 設定程式一個安裝包；Developer ID 簽署、Apple 公證、staple。</p></div>
+      <div class="step"><div class="n">2</div><h3>匯入 <code>liu.cin</code> 字表</h3><p>嘸蝦米字表需自備；匯入後於裝置端編譯為 <code>.bin</code>，不上傳、不外流。</p></div>
+      <div class="step"><div class="n">3</div><h3>加入輸入方式，開打</h3><p>首次打字可下載聯想語料（基本 ~15MB／全量 ~100MB／或暫不使用）。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="showcase">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">SHOWCASE</div>
+      <h2>看得見的細節，<em>都用得到</em>。</h2>
+      <p>候選窗、右鍵選單、常駐模式指示器到 14 頁設定程式——全部是實際介面，不是概念圖。</p>
+    </div>
+    <div class="gallery">
+      <a class="shot big" href="/images/prefs-candidate.webp" target="_blank" rel="noopener">
+        <div class="ph"><img src="/images/prefs-candidate.webp" alt="14 頁設定程式"></div>
+        <div class="cap"><b>14 頁設定程式</b><span>PREFS / CANDIDATE</span></div>
+      </a>
+      <div class="shot stack">
+        <a class="mini" href="/images/demo-modes.gif" target="_blank" rel="noopener">
+          <div class="ph"><img src="/images/demo-modes.gif" alt="常駐模式指示器"></div>
+          <div class="cap"><b>常駐模式指示器</b><span>MENUBAR + HUD</span></div>
+        </a>
+        <a class="mini" href="/images/demo-prefs.gif" target="_blank" rel="noopener">
+          <div class="ph"><img src="/images/demo-prefs.gif" alt="候選窗右鍵選單"></div>
+          <div class="cap"><b>候選窗右鍵選單</b><span>FIXED ↔ FOLLOW</span></div>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="dl">
+      <div class="dl-grid">
+        <div>
+          <div class="dl-app">
+            <img src="/appicon.png" alt="Yabomish">
+            <div><div class="t">最新穩定版</div><div class="v">Yabomish v0.5.16</div></div>
+          </div>
+          <h2>一個安裝包，從第一碼開始。</h2>
+          <p>輸入法 + 設定程式一起安裝；Developer ID 簽署、Apple 公證、staple。下載連結指向 GitHub Releases。</p>
+          <div class="ctas">
+            <a class="btn btn-coral" href="https://github.com/FakeRocket543/yabomish/releases/latest" target="_blank" rel="noopener">↓ 下載 Yabomish-0.5.16.dmg</a>
+            <a class="btn btn-glass" href="https://github.com/FakeRocket543/yabomish/releases" target="_blank" rel="noopener">所有版本（含 beta／nano）↗</a>
+          </div>
+          <div class="dl-meta">Yabomish-0.5.16.dmg · 5.5 MB · 2026-12-31 · macOS 14+ Universal</div>
+        </div>
+        <div class="req">
+          <h4>SYSTEM REQUIREMENTS</h4>
+          <ul>
+            <li><span>macOS 26+（Tahoe）</span><b>本體 + AFM ✓</b></li>
+            <li><span>macOS 15／14</span><b>本體 ✓ · 無 AFM</b></li>
+            <li><span>macOS 13 及更舊</span><b>不支援</b></li>
+            <li><span>Apple Silicon／Intel</span><b>UNIVERSAL</b></li>
+            <li><span>nano 精簡版</span><b>~2MB · 全離線</b></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="note"><b>字表需自備：</b>嘸蝦米字表 <b>liu.cin</b> 有版權，請自行取得；Yabomish 不散布字表。匯入後在裝置端編譯為 <b>.bin</b>，不上傳、不外流。</div>
+  </div>
+</section>
+
+<section id="community">
+  <div class="wrap">
+    <div class="duo">
+      <a class="duo-card" href="/manual/">
+        <div>
+          <div class="k">MANUAL · 12 CHAPTERS</div>
+          <h3>使用手冊，從安裝到進階功能。</h3>
+          <p>完整操作說明、快捷鍵、設定對照與疑難排解；與 repo 文件同步更新。</p>
+        </div>
+        <span class="go">閱讀手冊 →</span>
+      </a>
+      <a class="duo-card gh" href="https://github.com/FakeRocket543/yabomish/discussions" target="_blank" rel="noopener">
+        <div>
+          <div class="k">DISCUSSION · ON GITHUB</div>
+          <h3>有問題、想許願？到 GitHub 討論區。</h3>
+          <p>使用問題、功能許願與開發討論都在 GitHub Discussions；Bug 回報請開 Issues。</p>
+        </div>
+        <span class="go">前往 GitHub 討論區 ↗</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="fb"><img src="/appicon.png" alt=""> Yabomish · macOS 輸入法</div>
+      <nav>
+        <a href="https://github.com/FakeRocket543/yabomish" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/FakeRocket543/yabomish/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="/manual/">手冊</a>
+        <a href="https://github.com/FakeRocket543/yabomish/discussions" target="_blank" rel="noopener">討論區</a>
+        <a href="https://github.com/FakeRocket543/yabomish/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/FakeRocket543/yabomish/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新日誌</a>
+      </nav>
+      <div class="fine">
+        <span>© 2026 Yabomish · MIT License</span>
+        <span>嘸蝦米字表（liu.cin）需自行取得，本專案不散布字表。</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
