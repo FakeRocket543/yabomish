@@ -1,7 +1,7 @@
 # IME 安全性測試與威脅研究
 
 日期：2026-12-31  
-分支：`security/ime-hardening`（base：`69cacfe`）
+分支：`security/ime-hardening`（已併入 `main`；base：`69cacfe`）
 
 ## 測試範圍
 
@@ -45,7 +45,7 @@
 | 惡意 CIN 內容 | `.cin` 塞 `$(touch marker)`、反引號、`; touch`、`<script>`，經 `CINTable.load(cinPath:)` 載入 | 通過：marker 檔 0 個、無 crash、payload 只當字面資料 |
 | 畸形 CIN / bin | 亂數 bytes、NUL、截斷、假 entryCount、假 offset、錯誤版本（獨立 `CINTable` probe） | 通過：5 種輸入皆安全拒絕為空表、無 crash |
 | CIN 超大檔 | unit test 用 sparse >100 MB 檔與超行數檔呼叫 `CINCompiler.compile` | 通過：回傳 0、不產生 bin |
- | 語料 zip 覆寫 | 建構含 `commands.json` + `bigram.bin` 的 zip；另建合法白色名單 zip | 通過：惡意 zip 被拒且不寫 `commands.json`；合法 zip 正常解壓 |
+| 語料 zip 覆寫 | 建構含 `commands.json` + `bigram.bin` 的 zip；另建合法白色名單 zip | 通過：惡意 zip 被拒且不寫 `commands.json`；合法 zip 正常解壓 |
 | AI Keychain 目標綁定 | 單元測試：endpoint 相符／不符、default 相符／不符、任意帳號 | 通過：只有相符的 Base URL 才會回傳可讀取的 keyAccount；不符與任意帳號皆回 nil |
 | 語料 SHA-256 | `testSecurityCorpusSHA256Verification`：相符／不符／缺檔 | 通過：相符才回 true，不符與缺檔回 false |
 | 安全輸入字頻抑制 | `testSecuritySuppressedFrequencyRecording`：suppress 時 record/bigram/lookup/pin；解除後恢復 | 通過：抑制期間無 pin／無查字歷史、不影響排序；解除後正常記錄 |
@@ -68,7 +68,7 @@
 
 ## 驗證（本輪最後一次修改後）
 
-- `./yabomish.sh test`：**989 passed, 0 failed**（含 AI keyAccount 綁定、SHA-256、freq 抑制、shell 計數回歸測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
+- `./yabomish.sh test`：**997 passed, 0 failed**（含 AI keyAccount 綁定、SHA-256、freq 抑制、shell 計數與後續全型模式回歸測試）；settings CLI 22 項 OK、skill workflow 7 項 OK
 - `python3 tools/test_skill_workflow.py -v`：7/7 OK；discoverability `registered=True`
 - `./yabomish.sh build full`、`./yabomish.sh build nano`：成功
 - `cd site && npm run build`：13 pages 成功（含更新後的 AI keyAccount 說明）

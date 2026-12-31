@@ -79,9 +79,9 @@ struct HelpTab: View {
                 guide("中英文切換", icon: "globe", steps: [
                     "單擊 Shift → 切換中／英文",
                     "按住 Shift → 暫時英文，放開回中文",
-                    "Shift + Space → 切換全形／半形模式",
-                    "全形模式：Space → 全形空白、數字 → 全形數字、英文模式字母 → 全形英文",
-                    ",, + Space → 全形空白（另一種方式）",
+                    "Shift + Space → 切換全型／半形模式",
+                    "全型模式：Space → 全型空白、數字 → 全型數字、英文模式字母 → 全型英文",
+                    ",, + Space → 全型空白（另一種方式）",
                 ])
 
                 #if !MINIMAL
@@ -152,7 +152,7 @@ struct HelpTab: View {
                 section("切換", icon: "arrow.left.arrow.right", items: [
                     ("Shift 單擊", "中／英文切換"),
                     ("Shift 按住", "暫時英文模式"),
-                    ("Shift + Space", "切換全形／半形模式"),
+                    ("Shift + Space", "切換全型／半形模式"),
                 ])
 
                 section("命令模式（,, 開頭）", icon: "command", items: {
