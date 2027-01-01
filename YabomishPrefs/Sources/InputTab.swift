@@ -1,6 +1,5 @@
 import SwiftUI
 
-
 private struct InputOption: Identifiable {
     let id: String
     let label: String
@@ -37,17 +36,6 @@ struct InputTab: View {
     var body: some View {
         let _ = store.generation   // IM 選單／,,SG 等外部偏好變更時重繪
         SettingsPage {
-                // CIN import — 已匯入時塌成一行狀態列
-                if cinImported && !showImportForm {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Typo.success)
-                        Text("已匯入 liu.cin（\(PrefsFileImporter.formatBytes(cinSize))）").font(Typo.body)
-                        Spacer()
-                        Button("重新匯入⋯") { showImportForm = true }
-                    }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Typo.cardOff))
-                } else {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("嘸蝦米字表（liu.cin）", systemImage: "doc.badge.arrow.up").font(Typo.h2)
@@ -59,6 +47,7 @@ struct InputTab: View {
                                 // Using UTType(filenameExtension: "cin") caused .cin files
                                 // to appear grayed-out / unselectable in NSOpenPanel.
                                 // Solution: use broad types [.plainText, .data] + allowsOtherFileTypes.
+                                // Use broad types [.plainText, .data] + allowsOtherFileTypes.
                                 NSApp.activate(ignoringOtherApps: true)
                                 let panel = NSOpenPanel()
                                 panel.allowedContentTypes = [.plainText, .data]
@@ -148,10 +137,6 @@ struct InputTab: View {
 
     /// 檢查 sharedDir/liu.cin 是否存在且非空；成功匯入後同步更新
     private func refreshCinState() {
-        let size = PrefsFileImporter.cinSize(inSharedDir: sharedDir)
-        cinImported = size > 0
-        cinSize = size
-        if cinImported { showImportForm = false }
     }
 
     private func importTable(from url: URL) {

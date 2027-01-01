@@ -41,7 +41,6 @@ enum AppConstants {
             "freq.db", "freq.db-wal", "freq.db-shm",
             "commands.json", "ai-endpoints.json",
             "user_snippets.json", "tables/user_shortcuts.txt",
-            "liu.cin", "liu.bin", "debug.log", "debug.log.old",
             "word_quick.tsv",
         ] {
             let p = path + "/" + name
