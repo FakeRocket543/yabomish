@@ -56,3 +56,6 @@
 - 表格由使用者自行選擇排列；預設不變，沒有新 schema 開關。
 - 補碼模式表頭列變大、4字多 1 碼；混合 4/5 碼前綴 UX 已由既有 `hasPrefix` 與新增測試覆蓋，但輸入法實機打字仍建議後續 live 驗證。
 - 預設表頭 `codes3/codes4/max3/max4` 數字含義改為詞長分組，屬本次刻意的統計修正，已在 CHANGELOG 註明。
+
+## 延伸量測
+- 4字第五碼 HHHHT 的詳細撞碼／重複率（殘餘重複率 19.84%、有重複候選詞比例 8.95%、最大同碼 21）見 `docs/audits/20270102-wordquick-fifth-code-collision-report.md`；重現腳本 `tools/wordquick_fifth_code_stats.py`。
