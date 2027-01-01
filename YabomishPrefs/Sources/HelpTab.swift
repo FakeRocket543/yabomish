@@ -103,10 +103,10 @@ struct HelpTab: View {
                 ])
 
                 guide("4 碼詞快拼（實驗）", icon: "text.word.spacing", steps: [
-                    "設定程式 →「輸入」→「4 碼詞快拼（實驗）」；預設關閉，排列預設 HHHH（每字首碼，最好想像），其他排列可自填 4 個 H/T",
-                    "先用 tools/build_word_quick.py 以本機 liu.cin＋開放詞頻產生 .tsv（預設 Wiki ≥100、HHHH），再到設定程式匯入詞碼表",
-                    "混合模式：一般嘸蝦米單字照常打；4 個字母時合併一般字與 4 字詞候選（一般 CIN 精確字優先，再接同碼詞），Space 選第1、v/r/s/f 選第2–5，候選窗可選第6以後；同碼候選全部保留",
-                    "詞碼表存於 Application Support/\(dataDirName)/word_quick.tsv；16 種排列量測與限制見 docs/audits/20270101-word-quickinput-poc.md",
+                    "設定程式 →「輸入」→「4 碼詞快拼（實驗）」；預設關閉，2／3／4 字詞合併同一張表：4字預設 HHHH、3字預設 HHH（可自填 4／3 個 H/T），2字固定 HTHT（每字首碼＋尾碼）",
+                    "先用 tools/build_wiki_word_freq.py --lengths 2,3,4 與 tools/build_word_quick.py 以本機 liu.cin＋開放詞頻產生 .tsv（預設 Wiki ≥100、--lengths 2,3,4），再到設定程式匯入詞碼表",
+                    "混合模式：一般嘸蝦米單字照常打；3 碼時一般 CIN 字優先再接 3 字詞，4 碼時一般 CIN 字優先再接 2／4 字詞；Space 選第1、v/r/s/f 選第2–5，候選窗可選第6以後；同碼候選全部保留",
+                    "3 字 HHH 撞碼嚴重（平均 14.2 詞/碼、最大 227、top-5 91.5%）；詞碼表存於 Application Support/\(dataDirName)/word_quick.tsv；量測與限制見 docs/audits/20270101-word-quickinput-poc.md",
                 ])
 
                 guide("固定同碼字排序", icon: "pin.fill", steps: [
@@ -129,7 +129,7 @@ struct HelpTab: View {
                     "omp 不會自動掃描 repo 的 skills，需以 omp --skill=skills/yabomish-settings 載入，或把該目錄複製／連結到 agent 的 skills 目錄",
                     "載入後直接對 agent 說：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」。agent 會先讀 schema、驗證，再用 tools/yabomishctl.py 寫入並廣播 com.yabomish.prefsChanged",
                     "也可自己執行：python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable；set typewriterSoundEnabled true（schema／get／validate／set／apply／profile／backup／restore）",
-                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 92 鍵見 docs/settings-reference.md",
+                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 93 鍵見 docs/settings-reference.md",
                 ])
 
                 guide("翻譯", icon: "translate", steps: [

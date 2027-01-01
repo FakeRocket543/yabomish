@@ -35,9 +35,12 @@ struct InputTab: View {
     @State private var wordQuickImported = false
     @State private var wordQuickSize: Int64 = 0
     @State private var wordQuickHeaderPattern: String?
+    @State private var wordQuickHeaderPattern3: String?
     @State private var wordQuickSummary = ""
     @State private var wordQuickPatternDraft = WordQuickPattern.defaultPattern
+    @State private var wordQuickPattern3Draft = WordQuickPattern.defaultPattern3
     @State private var wordQuickPatternError: String?
+    @State private var wordQuickPattern3Error: String?
 
     /// 匯入結果回饋（成功／失敗共用同一個 alert）
     struct ImportResult: Identifiable {
@@ -103,11 +106,11 @@ struct InputTab: View {
                     }
                 }
 
-                // ── 4 碼詞快拼（實驗）──
+                // ── 2／3／4 字詞快拼（實驗）──
                 SettingsSection(title: "4 碼詞快拼（實驗）",
-                                footnote: "4 字詞每字取 1 碼：H＝首碼、T＝尾碼；預設 HHHH＝每字首碼（第1–4字都取首碼，最好想像）。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由 tools/build_word_quick.py 以本機 liu.cin 與開放詞頻產生後匯入，不內建字表。其他排列可自填 4 個 H/T；16 種排列表與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
-                    ToggleRow(label: "啟用 4 碼詞快拼", icon: "text.word.spacing",
-                              desc: "以 4 個字母查 4 字詞；關閉時維持一般嘸蝦米",
+                                footnote: "2／3／4 字詞合併同一張表：4字預設 HHHH（每字首碼）、3字預設 HHH（每字首碼）、2字固定 HTHT（每字首碼＋尾碼，共4碼）；H＝首碼、T＝尾碼。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由 tools/build_word_quick.py 以本機 liu.cin 與開放詞頻產生後匯入，不內建字表。3／4字排列可自填 H/T；量測與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
+                    ToggleRow(label: "啟用詞快拼", icon: "text.word.spacing",
+                              desc: "2／3／4 字詞查詢；一般嘸蝦米單字仍照常輸入（混合模式）",
                               on: $store.wordQuickEnabled)
                     if store.wordQuickEnabled && !wordQuickImported {
                         Text("已啟用但尚未匯入詞碼表，目前不會生效。")
@@ -126,7 +129,7 @@ struct InputTab: View {
                                 Text(wordQuickSummary)
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             } else if !wordQuickImported {
-                                Text("請以 tools/build_word_quick.py 產生 .tsv（預設 Wiki ≥100、HHHH）後匯入")
+                                Text("請以 tools/build_word_quick.py 產生 .tsv（預設 2／3／4 字、Wiki ≥100、HHHH／HHH／HTHT）後匯入")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -144,23 +147,32 @@ struct InputTab: View {
                             .font(.system(size: 15))
                             .foregroundStyle(Typo.accent)
                             .frame(width: 22)
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
-                                Text("排列").font(Typo.body)
+                                Text("4字排列").font(Typo.body)
                                 TextField("HHHH", text: $wordQuickPatternDraft)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 13, design: .monospaced))
-                                    .frame(width: 72)
+                                    .frame(width: 64)
                                     .onSubmit { commitWordQuickPattern() }
+                                Text("3字排列").font(Typo.body)
+                                TextField("HHH", text: $wordQuickPattern3Draft)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(size: 13, design: .monospaced))
+                                    .frame(width: 56)
+                                    .onSubmit { commitWordQuickPattern3() }
                                 Text("H＝首碼、T＝尾碼").font(Typo.caption).foregroundStyle(.secondary)
                             }
-                            if let error = wordQuickPatternError {
+                            if let error = wordQuickPatternError ?? wordQuickPattern3Error {
                                 Text(error).font(Typo.caption).foregroundStyle(.red)
                             } else if let header = wordQuickHeaderPattern, header != store.wordQuickPattern {
-                                Text("目前詞碼表標頭為 \(header)；請確認排列一致或重新產生對應的表。")
+                                Text("目前詞碼表標頭為 4字 \(header)、3字 \(wordQuickHeaderPattern3 ?? "HHH")；請確認排列一致或重新產生對應的表。")
+                                    .font(Typo.caption).foregroundStyle(.orange)
+                            } else if let header3 = wordQuickHeaderPattern3, header3 != store.wordQuickPattern3 {
+                                Text("目前詞碼表標頭為 3字 \(header3)；請確認排列一致或重新產生對應的表。")
                                     .font(Typo.caption).foregroundStyle(.orange)
                             } else {
-                                Text("預設 HHHH（每字首碼）；可自填 4 個 H/T，搭配 --pattern 產生詞碼表。")
+                                Text("預設 4字 HHHH、3字 HHH（每字首碼）；2字固定 HTHT（每字首碼＋尾碼）；可自填 3／4字 H/T，搭配 --pattern／--pattern3 產生詞碼表。")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -210,6 +222,7 @@ struct InputTab: View {
             refreshCinState()
             refreshWordQuickState()
             wordQuickPatternDraft = store.wordQuickPattern
+            wordQuickPattern3Draft = store.wordQuickPattern3
         }
         .onChange(of: store.generation) { _, _ in refreshWordQuickState() }
         .onChange(of: store.wordQuickPattern) { _, newValue in
@@ -218,17 +231,36 @@ struct InputTab: View {
                 wordQuickPatternError = nil
             }
         }
+        .onChange(of: store.wordQuickPattern3) { _, newValue in
+            if wordQuickPattern3Draft != newValue {
+                wordQuickPattern3Draft = newValue
+                wordQuickPattern3Error = nil
+            }
+        }
         .onChange(of: wordQuickPatternDraft) { _, newValue in
             let upper = newValue.uppercased()
             if upper != newValue {
                 wordQuickPatternDraft = upper
                 return
             }
-            if WordQuickPattern.isValid(newValue) {
+            if WordQuickPattern.isValid(newValue, length: 4) {
                 wordQuickPatternError = nil
                 if store.wordQuickPattern != newValue { store.wordQuickPattern = newValue }
             } else {
-                wordQuickPatternError = "需為 4 個 H／T（例：HHHH）"
+                wordQuickPatternError = "4字排列需為 4 個 H／T（例：HHHH）"
+            }
+        }
+        .onChange(of: wordQuickPattern3Draft) { _, newValue in
+            let upper = newValue.uppercased()
+            if upper != newValue {
+                wordQuickPattern3Draft = upper
+                return
+            }
+            if WordQuickPattern.isValid(newValue, length: 3) {
+                wordQuickPattern3Error = nil
+                if store.wordQuickPattern3 != newValue { store.wordQuickPattern3 = newValue }
+            } else {
+                wordQuickPattern3Error = "3字排列需為 3 個 H／T（例：HHH）"
             }
         }
         .alert(importAlertTitle,
@@ -269,24 +301,30 @@ struct InputTab: View {
         wordQuickSize = size
         guard exists else {
             wordQuickHeaderPattern = nil
+            wordQuickHeaderPattern3 = nil
             wordQuickSummary = ""
             return
         }
         let header = wordQuickHeader(at: path)
         wordQuickHeaderPattern = header.pattern
+        wordQuickHeaderPattern3 = header.pattern3
         var parts: [String] = []
-        if let pattern = header.pattern { parts.append("排列 \(pattern)") }
+        if let pattern = header.pattern { parts.append("4字 \(pattern)") }
+        if let pattern3 = header.pattern3 { parts.append("3字 \(pattern3)") }
+        if let pattern2 = header.pattern2 { parts.append("2字 \(pattern2)") }
         if let words = header.words { parts.append("\(words) 詞") }
         if let codes = header.codes { parts.append("\(codes) 碼") }
         wordQuickSummary = parts.joined(separator: "・")
     }
 
-    /// 讀取產生器寫在 TSV 開頭的中繼資料（# word-quick pattern=... words=... codes=...）。
-    private func wordQuickHeader(at path: String) -> (pattern: String?, words: Int?, codes: Int?) {
+    /// 讀取產生器寫在 TSV 開頭的中繼資料（# word-quick pattern=... pattern3=... pattern2=... words=... codes=...）。
+    private func wordQuickHeader(at path: String) -> (pattern: String?, pattern3: String?, pattern2: String?, words: Int?, codes: Int?) {
         guard let fh = try? FileHandle(forReadingFrom: URL(fileURLWithPath: path)),
-              let data = try? fh.read(upToCount: 8192) else { return (nil, nil, nil) }
+              let data = try? fh.read(upToCount: 8192) else { return (nil, nil, nil, nil, nil) }
         try? fh.close()
         var pattern: String?
+        var pattern3: String?
+        var pattern2: String?
         var words: Int?
         var codes: Int?
         let text = String(decoding: data, as: UTF8.self)
@@ -295,7 +333,13 @@ struct InputTab: View {
                 let token = String(tokenSub)
                 if token.hasPrefix("pattern=") {
                     let p = String(token.dropFirst(8)).uppercased()
-                    if WordQuickPattern.isValid(p) { pattern = p }
+                    if WordQuickPattern.isValid(p, length: 4) { pattern = p }
+                } else if token.hasPrefix("pattern3=") {
+                    let p = String(token.dropFirst(9)).uppercased()
+                    if WordQuickPattern.isValid(p, length: 3) { pattern3 = p }
+                } else if token.hasPrefix("pattern2=") {
+                    let p = String(token.dropFirst(9)).uppercased()
+                    if WordQuickPattern.isValid(p, length: 4) { pattern2 = p }
                 } else if token.hasPrefix("words=") {
                     words = Int(token.dropFirst(6))
                 } else if token.hasPrefix("codes=") {
@@ -303,18 +347,29 @@ struct InputTab: View {
                 }
             }
         }
-        return (pattern, words, codes)
+        return (pattern, pattern3, pattern2, words, codes)
     }
 
     private func commitWordQuickPattern() {
         let candidate = wordQuickPatternDraft.uppercased()
-        guard WordQuickPattern.isValid(candidate) else {
-            wordQuickPatternError = "需為 4 個 H／T（例：HHHH）"
+        guard WordQuickPattern.isValid(candidate, length: 4) else {
+            wordQuickPatternError = "4字排列需為 4 個 H／T（例：HHHH）"
             return
         }
         wordQuickPatternDraft = candidate
         wordQuickPatternError = nil
         if store.wordQuickPattern != candidate { store.wordQuickPattern = candidate }
+    }
+
+    private func commitWordQuickPattern3() {
+        let candidate = wordQuickPattern3Draft.uppercased()
+        guard WordQuickPattern.isValid(candidate, length: 3) else {
+            wordQuickPattern3Error = "3字排列需為 3 個 H／T（例：HHH）"
+            return
+        }
+        wordQuickPattern3Draft = candidate
+        wordQuickPattern3Error = nil
+        if store.wordQuickPattern3 != candidate { store.wordQuickPattern3 = candidate }
     }
 
     private func chooseWordQuickTable() {
@@ -343,10 +398,12 @@ struct InputTab: View {
         }
         guard let table = WordQuickTable(contentsOf: src.path), !table.isEmpty else {
             importResult = ImportResult(success: false,
-                                        message: "這不是有效的 4 碼詞快拼詞碼表（需為 4 字母 code＋詞，UTF-8、≤64MB、≤500,000 行）：\n\(src.lastPathComponent)")
+                                        message: "這不是有效的詞快拼詞碼表（需為 3 或 4 字母 code＋2／3／4 字詞，UTF-8、≤64MB、≤1,000,000 行）：\n\(src.lastPathComponent)")
             return
         }
-        let headerPattern = wordQuickHeader(at: src.path).pattern
+        let header = wordQuickHeader(at: src.path)
+        let headerPattern = header.pattern
+        let headerPattern3 = header.pattern3
         let dest = sharedDir + "/word_quick.tsv"
         let fm = FileManager.default
         do {
@@ -365,10 +422,17 @@ struct InputTab: View {
                 wordQuickPatternDraft = headerPattern
                 wordQuickPatternError = nil
             }
+            if let headerPattern3 {
+                store.wordQuickPattern3 = headerPattern3
+                wordQuickPattern3Draft = headerPattern3
+                wordQuickPattern3Error = nil
+            }
             DistributedNotificationCenter.default().post(name: .init("com.yabomish.reloadTables"), object: nil)
             refreshWordQuickState()
+            let headerNote = [headerPattern.map { "4字 \($0)" }, headerPattern3.map { "3字 \($0)" }, header.pattern2.map { "2字 \($0)" }]
+                .compactMap { $0 }.joined(separator: "、")
             importResult = ImportResult(success: true, title: "詞碼表匯入成功",
-                                        message: "已匯入 \(src.lastPathComponent)（\(table.wordCount) 詞／\(table.codeCount) 碼）→\n\(dest)\n輸入法已收到重載通知。\(headerPattern.map { "\n表頭排列：\($0)" } ?? "")")
+                                        message: "已匯入 \(src.lastPathComponent)（\(table.wordCount) 詞／\(table.codeCount) 碼）→\n\(dest)\n輸入法已收到重載通知。\(headerNote.isEmpty ? "" : "\n表頭排列：\(headerNote)")")
         } catch {
             importResult = ImportResult(success: false, message: error.localizedDescription)
         }

@@ -4,15 +4,17 @@ import Foundation
 /// Position i belongs to character i: H = first code letter, T = last code letter.
 enum WordQuickPattern {
     static let defaultPattern = "HHHH"
+    static let defaultPattern3 = "HHH"
 
-    static func isValid(_ raw: String) -> Bool {
+    static func isValid(_ raw: String, length: Int = 4) -> Bool {
         let s = raw.uppercased()
-        return s.count == 4 && s.allSatisfy { $0 == "H" || $0 == "T" }
+        return s.count == length && s.allSatisfy { $0 == "H" || $0 == "T" }
     }
 
-    static func normalized(_ raw: String) -> String {
+    static func normalized(_ raw: String, length: Int = 4) -> String {
         let s = raw.uppercased()
-        return isValid(s) ? s : defaultPattern
+        if isValid(s, length: length) { return s }
+        return length == 3 ? defaultPattern3 : defaultPattern
     }
 }
 
@@ -21,7 +23,10 @@ enum WordQuickPattern {
 /// Entries are generated on-device from the user's own Boshiamy table and open
 /// word-frequency corpora; no Boshiamy-derived table is bundled in the app.
 final class WordQuickTable {
+    /// Maximum allowed code length (4 for 4-code-only and mixed 3/4-code tables).
     let codeLength: Int
+    /// Exact code lengths accepted by this table (legacy single-length [4], or mixed [3, 4]).
+    let codeLengths: Set<Int>
     private let wordsByCode: [String: [String]]
     private let codePrefixes: Set<String>
     private let wordCountValue: Int
@@ -29,15 +34,25 @@ final class WordQuickTable {
     var isEmpty: Bool { wordsByCode.isEmpty }
     var codeCount: Int { wordsByCode.count }
     var wordCount: Int { wordCountValue }
+    var maxCodeLength: Int { codeLength }
+    func acceptsCodeLength(_ length: Int) -> Bool { codeLengths.contains(length) }
 
-    init(entries: [String: [String]], codeLength: Int = 4) {
-        let len = max(1, min(8, codeLength))
+    convenience init(entries: [String: [String]], codeLength: Int = 4) {
+        self.init(entries: entries, allowedCodeLengths: [codeLength])
+    }
+
+    init(entries: [String: [String]], allowedCodeLengths: Set<Int>) {
+        let allowed = allowedCodeLengths.isEmpty
+            ? [4]
+            : Set(allowedCodeLengths.map { max(1, min(8, $0)) })
+        let len = allowed.max() ?? 4
         self.codeLength = len
+        self.codeLengths = allowed
         var map: [String: [String]] = [:]
         var total = 0
         for (rawCode, words) in entries {
             let code = rawCode.lowercased()
-            guard code.count == len,
+            guard allowed.contains(code.count),
                   code.unicodeScalars.allSatisfy({ $0.value >= 97 && $0.value <= 122 }) else { continue }
             var seen = Set<String>()
             var kept: [String] = []
@@ -52,7 +67,7 @@ final class WordQuickTable {
         }
         var prefixes = Set<String>()
         for code in map.keys {
-            for n in 1..<len { prefixes.insert(String(code.prefix(n))) }
+            for n in 1..<code.count { prefixes.insert(String(code.prefix(n))) }
         }
         self.wordsByCode = map
         self.codePrefixes = prefixes
@@ -61,8 +76,8 @@ final class WordQuickTable {
 
     /// Load TSV: `<code>\t<word>[\t...]`; lines starting with `#` are comments.
     /// Rows are expected in priority order (highest merged frequency first).
-    convenience init?(contentsOf path: String, codeLength: Int = 4,
-                      maxBytes: Int64 = 64_000_000, maxLines: Int = 500_000) {
+    convenience init?(contentsOf path: String, allowedLengths: Set<Int> = [3, 4],
+                      maxBytes: Int64 = 64_000_000, maxLines: Int = 1_000_000) {
         let fm = FileManager.default
         guard let attrs = try? fm.attributesOfItem(atPath: path),
               let size = (attrs[.size] as? NSNumber)?.int64Value,
@@ -79,10 +94,17 @@ final class WordQuickTable {
             guard parts.count >= 2 else { return }
             let code = parts[0].lowercased()
             let word = parts[1].trimmingCharacters(in: .whitespaces)
-            guard code.count == codeLength, !word.isEmpty else { return }
+            guard allowedLengths.contains(code.count), !word.isEmpty else { return }
             entries[code, default: []].append(word)
         }
-        self.init(entries: entries, codeLength: codeLength)
+        self.init(entries: entries, allowedCodeLengths: allowedLengths)
+    }
+
+    /// Legacy single-length loader overload (`codeLength: 4` etc.).
+    convenience init?(contentsOf path: String, codeLength: Int,
+                      maxBytes: Int64 = 64_000_000, maxLines: Int = 1_000_000) {
+        self.init(contentsOf: path, allowedLengths: [codeLength],
+                  maxBytes: maxBytes, maxLines: maxLines)
     }
 
     func lookup(_ code: String) -> [String] {

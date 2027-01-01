@@ -19,4 +19,13 @@ extension YabomishPrefs {
             refreshSnapshot()
         }
     }
+
+    /// 3 字詞每字 1 碼的 H/T 排列；預設 HHH（每字首碼）。
+    static var wordQuickPattern3: String {
+        get { snapshotValue(\.wordQuickPattern3) }
+        set {
+            defaults.set(WordQuickPattern.normalized(newValue, length: 3), forKey: "wordQuickPattern3")
+            refreshSnapshot()
+        }
+    }
 }

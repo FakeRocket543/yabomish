@@ -88,6 +88,7 @@ struct YabomishPrefs {
         var wordCorpus = "wiki"
         var wordQuickEnabled = false
         var wordQuickPattern = "HHHH"
+        var wordQuickPattern3 = "HHH"
         var regionVariant = "tw"
         var charSuggest = true
         var emojiSuggest = true
@@ -198,6 +199,8 @@ struct YabomishPrefs {
         s.wordQuickEnabled = defaults.object(forKey: "wordQuickEnabled") as? Bool ?? false
         s.wordQuickPattern = defaults.string(forKey: "wordQuickPattern") ?? "HHHH"
         if !WordQuickPattern.isValid(s.wordQuickPattern) { s.wordQuickPattern = WordQuickPattern.defaultPattern }
+        s.wordQuickPattern3 = defaults.string(forKey: "wordQuickPattern3") ?? "HHH"
+        if !WordQuickPattern.isValid(s.wordQuickPattern3, length: 3) { s.wordQuickPattern3 = WordQuickPattern.defaultPattern3 }
         s.regionVariant = defaults.string(forKey: "regionVariant") ?? "tw"
         s.charSuggest = defaults.object(forKey: "charSuggest") as? Bool ?? true
         s.emojiSuggest = defaults.object(forKey: "emojiSuggest") as? Bool ?? true

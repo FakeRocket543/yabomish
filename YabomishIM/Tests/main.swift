@@ -2693,6 +2693,7 @@ testWordQuickTableParsing()
 testWordQuickEngineFlow()
 testWordQuickReload()
 testWordQuickHybridWithCIN()
+testWordQuickMixedLengths()
 testOptionalWordQuickGeneratedTable()
 testOptionalRealCINWordQuickHybrid()
 

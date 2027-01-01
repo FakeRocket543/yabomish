@@ -51,7 +51,7 @@
 - repo 內附 `skills/yabomish-settings/SKILL.md` 與 `tools/yabomishctl.py`（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把該目錄複製／連結到 agent 的 skills 目錄
 - 載入後可直接請 agent：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」；agent 會先讀 schema、驗證，再用 `python3 tools/yabomishctl.py` 寫入並廣播 `com.yabomish.prefsChanged`
 - 也可自行操作：`python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable`、`set typewriterSoundEnabled true`；支援 `schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`，`--suite dev|nano` 可指定變體
-- CLI 與設定程式共用同一個 UserDefaults suite，寫入前驗證、失敗 rollback、成功自動廣播；直接 `defaults write` 不會通知 IM，需重啟或補發通知。完整 92 鍵見 `docs/settings-reference.md`
+- CLI 與設定程式共用同一個 UserDefaults suite，寫入前驗證、失敗 rollback、成功自動廣播；直接 `defaults write` 不會通知 IM，需重啟或補發通知。完整 93 鍵見 `docs/settings-reference.md`
 
 ## 情境 FAQ
 
@@ -82,10 +82,10 @@
 
 ### 4 碼詞快拼（實驗）怎麼用？
 
-- 預設關閉；設定程式 →「輸入」→「4 碼詞快拼（實驗）」：排列預設 `HHHH`（每字首碼，最好想像；H＝首碼、T＝尾碼），可自填 4 個 `H`/`T`
-- 先用 `tools/build_word_quick.py` 以本機 `liu.cin`＋開放詞頻產生 `.tsv`（預設 Wiki ≥100、`--pattern HHHH`），再到設定程式「匯入詞碼表⋯」
-- 匯入後啟用（混合模式）：一般嘸蝦米單字照常打；4 個字母時合併一般字與 4 字詞候選（一般 CIN 精確字優先，再接同碼詞候選），Space 選第1、`v/r/s/f` 選第2–5、候選窗可選第6以後；同碼候選全部保留
-- 詞碼表存於 Application Support/`word_quick.tsv`（0600），不內建字表；16 種排列統計與限制見 `docs/audits/20270101-word-quickinput-poc.md`
+- 預設關閉；設定程式 →「輸入」→「4 碼詞快拼（實驗）」：2／3／4 字詞合併同一張表；4字排列預設 `HHHH`、3字預設 `HHH`，可自填 4／3 個 `H`/`T`；2字固定 `HTHT`（每字首碼＋尾碼）
+- 先用 `tools/build_wiki_word_freq.py --lengths 2,3,4` 與 `tools/build_word_quick.py`（本機 `liu.cin`＋開放詞頻，預設 Wiki ≥100、`--lengths 2,3,4`）產生 `.tsv`，再到設定程式「匯入詞碼表⋯」
+- 匯入後啟用（混合模式）：一般嘸蝦米單字照常打；3 個字母時合併一般字與 3 字詞候選，4 個字母時合併一般字與 2／4 字詞候選（一般 CIN 精確字優先，再接同碼詞候選），Space 選第1、`v/r/s/f` 選第2–5、候選窗可選第6以後；同碼候選全部保留
+- 詞碼表存於 Application Support/`word_quick.tsv`（0600），不內建字表；2／3／4 字合併表量測（3 字 HHH 撞碼較重）與限制見 `docs/audits/20270101-word-quickinput-poc.md`
 
 ### 複製外文想翻譯，或複製截圖想變成文字
 
@@ -162,4 +162,4 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
-- 完整設定鍵參考（92 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+- 完整設定鍵參考（93 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`

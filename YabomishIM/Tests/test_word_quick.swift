@@ -15,8 +15,10 @@ func testWordQuickTableParsing() {
     thht\t詞甲\t0.9
     thht\t詞乙\t0.8
     THHT\t詞乙\t0.7
-    bad\t忽略
-    thh\t太短
+    hhh\t三字詞\t0.6
+    hhh\t三字二\t0.5
+    xx\t兩碼太短\t0.4
+    xxxxx\t五碼太長\t0.3
     thht\t詞丙
     """
     try? content.write(toFile: path, atomically: true, encoding: .utf8)
@@ -24,13 +26,20 @@ func testWordQuickTableParsing() {
         check(false, "WordQuickTable failed to load valid TSV")
         return
     }
-    checkEqual(table.codeLength, 4, "word quick code length")
-    checkEqual(table.codeCount, 1, "only valid 4-letter code accepted")
+    checkEqual(table.codeLength, 4, "mixed table max code length 4")
+    checkEqual(table.codeLengths, [3, 4], "mixed table accepts 3 and 4 code lengths")
+    check(table.acceptsCodeLength(3) && table.acceptsCodeLength(4), "accepts 3/4 lengths")
+    checkEqual(table.codeCount, 2, "valid 3- and 4-letter codes accepted; invalid lengths ignored")
     checkEqual(table.lookup("THHT"), ["詞甲", "詞乙", "詞丙"],
-               "word quick lookup preserves priority and deduplicates")
+               "4-code lookup preserves priority and deduplicates")
+    checkEqual(table.lookup("hhh"), ["三字詞", "三字二"], "3-code lookup works in same table")
+    check(table.lookup("xx").isEmpty && table.lookup("xxxxx").isEmpty, "invalid code lengths ignored")
     check(table.lookup("unknown").isEmpty, "unknown word quick code returns empty")
-    checkEqual(table.wordCount, 3, "word count counts unique words per code")
+    checkEqual(table.wordCount, 5, "word count counts unique words across 3/4 codes")
     check(WordQuickTable(contentsOf: path, maxBytes: 10) == nil, "word quick file size cap")
+    let legacy = WordQuickTable(contentsOf: path, codeLength: 4)
+    checkEqual(legacy?.codeCount, 1, "legacy single-length loader ignores 3-code entries")
+    check(!table.acceptsCodeLength(2) && !table.acceptsCodeLength(5), "other lengths rejected")
 
     let direct = WordQuickTable(entries: ["aaaa": ["測試詞", "測試詞", ""]], codeLength: 4)
     checkEqual(direct.lookup("AAAA"), ["測試詞"], "programmatic entries normalize and dedupe")
@@ -39,6 +48,10 @@ func testWordQuickTableParsing() {
     check(!WordQuickPattern.isValid("HHHX"), "non-H/T pattern rejected")
     checkEqual(WordQuickPattern.normalized("hhhh"), "HHHH", "valid pattern uppercased")
     checkEqual(WordQuickPattern.normalized("xxxx"), "HHHH", "invalid pattern falls back to default HHHH")
+    check(WordQuickPattern.isValid("hth", length: 3), "3-char pattern accepted")
+    check(!WordQuickPattern.isValid("HHHH", length: 3), "4 chars rejected for 3-char pattern")
+    checkEqual(WordQuickPattern.normalized("HTH", length: 3), "HTH", "3-char pattern uppercased")
+    checkEqual(WordQuickPattern.normalized("HHHH", length: 3), "HHH", "invalid 3-char pattern falls back HHH")
 }
 
 func testWordQuickReload() {
@@ -227,6 +240,74 @@ func testWordQuickHybridWithCIN() {
     checkEqual(engine.currentCandidates, ["字"], "ordinary CIN exact lookup after disabling word quick")
     engine.handleSpace()
     checkEqual(mock.commits.last, "字", "ordinary CIN commits after disabling")
+}
+
+func testWordQuickMixedLengths() {
+    let table = WordQuickTable(entries: [
+        "hhh": ["三字詞", "三字二"],
+        "hhhx": ["四字詞"],
+        "aaaa": ["二字詞", "四字同碼"],
+    ], allowedCodeLengths: [3, 4])
+    check(table.hasPrefix("hh"), "3/4 mixed prefix hh tracked")
+    check(table.hasPrefix("hhh"), "hhh is prefix of hhhx")
+    check(table.hasPrefix("aaa"), "aaaa prefix aaa tracked")
+    check(!table.hasPrefix("aaaa"), "exact 4-code not strict prefix")
+
+    let cinPath = NSTemporaryDirectory() + "yabomish-wordquick-mixed-\(UUID().uuidString).cin"
+    defer { try? FileManager.default.removeItem(atPath: cinPath) }
+    let keys = (97...122).compactMap { v in UnicodeScalar(v).map { "\(Character($0)) \(Character($0))" } }
+        .joined(separator: "\n")
+    let cin = """
+    %gen_inp
+    %cname Test
+    %selkey 1234567890
+    %keyname begin
+    \(keys)
+    %keyname end
+    %chardef begin
+    a 好
+    hhh 甲
+    hhhx 丙
+    %chardef end
+    """
+    try? cin.write(toFile: cinPath, atomically: true, encoding: .utf8)
+    let cinTable = CINTable()
+    cinTable.load(cinPath: cinPath)
+    let engine = InputEngine(cinTable: cinTable)
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.setWordQuickMode(enabled: true, table: table)
+
+    // 3-code word candidates appear at 3 letters after ordinary CIN candidates.
+    for ch in "hhh" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "hhh", "3-letter code composes")
+    checkEqual(engine.currentCandidates, ["甲", "三字詞", "三字二"],
+               "3-code hybrid keeps CIN char first then 3-char words")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, "甲", "space commits ordinary CIN 3-letter char first")
+    for ch in "hhh" { engine.handleLetter(String(ch)) }
+    engine.selectCandidate(at: 1)
+    checkEqual(mock.commits.last, "三字詞", "candidate selection picks 3-char word")
+
+    // Typing a 4th letter moves from 3-code words to 4-code hybrid candidates.
+    for ch in "hhh" { engine.handleLetter(String(ch)) }
+    engine.handleLetter("x")
+    checkEqual(engine.composing, "hhhx", "4th letter extends code")
+    checkEqual(engine.currentCandidates, ["丙", "四字詞"],
+               "4-code hybrid keeps CIN char and 4-char word")
+    check(engine.handleVRSF("v"), "v selects second 4-code candidate")
+    checkEqual(mock.commits.last, "四字詞", "v commits 4-char word")
+
+    // 2-char and 4-char words share 4-code candidates in the same table.
+    for ch in "aaaa" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates, ["二字詞", "四字同碼"],
+               "2-char and 4-char words share same 4-code list")
+    engine.selectCandidate(at: 0)
+    checkEqual(mock.commits.last, "二字詞", "2-char word commits from shared 4-code")
+    for ch in "aaaa" { engine.handleLetter(String(ch)) }
+    check(engine.handleVRSF("v"), "v selects second shared 4-code candidate")
+    checkEqual(mock.commits.last, "四字同碼", "4-char word selected at same code")
+    engine.handleEscape()
 }
 
 func testOptionalRealCINWordQuickHybrid() {

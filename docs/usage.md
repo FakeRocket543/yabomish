@@ -248,7 +248,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **單一來源**：設定程式直接讀寫與輸入法共用的 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立），不另存設定副本。三種 variant 的 suite 不同，調錯版本會看起來「沒生效」。
 - **即時套用**：設定程式每個 setter 寫入後呼叫 `postChange()`，透過 `DistributedNotificationCenter` 廣播 `com.yabomish.prefsChanged`；IM 收到立刻重讀偏好快照（`refreshSnapshot()`），AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令。匯入字表／快捷碼則廣播 `com.yabomish.reloadTables`。
 - **反向同步**：IM 端 `,,SG`、`,,FM`、語境等修改也會廣播 `com.yabomish.prefsChanged`，開著的設定視窗收到後重讀並重繪。
-- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 92 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
+- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 93 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」不是灰階依賴，而是執行期 HUD 總開關（見〈模式提示〉）。候選窗「組字顯示」只影響中文組字顯示，不影響查表或英文大小寫。
 
 ### AI 助手與本機 skill
@@ -280,7 +280,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **同音字選後自動退出** — 選字後自動退出同音字模式（預設關閉）
 - **Shift＋數字鍵** — 候選中直接輸出符號或數字（nano 版無此段）
 - **固定同碼字排序／查字歷史** — 分頁底部可展開管理固定順序與反查記錄
-- **4 碼詞快拼（實驗）** — 預設關閉。4 字詞每字取 1 碼（H＝首碼、T＝尾碼），預設排列 **HHHH（每字首碼，最直覺好想像；top-1 96.80%、top-5 99.96%、最大同碼 100）**，也可自填其他 4 個 H/T；先用 `tools/build_word_quick.py`（以本機 `liu.cin`＋開放詞頻，預設 Wiki ≥100、`--pattern HHHH`）產生詞碼表，再於此區匯入 `word_quick.tsv` 並啟用。**混合模式**：一般嘸蝦米單字照常打，4 碼時合併一般字與詞候選（一般字精確候選優先，再接同碼詞候選；同詞去重；若一般 CIN 無精確字則詞候選優先於 fuzzy）；Space 選第1、`v/r/s/f` 選第2–5、候選窗其餘。16 種排列量測、碰撞與限制見 `docs/audits/20270101-word-quickinput-poc.md`；詞碼表不內建、不提交。
+- **4 碼詞快拼（實驗，2／3／4 字詞合併）** — 預設關閉。合併同一張表：**4 字 `HHHH`（4 碼，每字首碼）、3 字 `HHH`（3 碼，每字首碼）、2 字固定 `HTHT`（4 碼，每字首碼＋尾碼）**；H＝首碼、T＝尾碼。4字／3字排列可在設定頁自填 H/T。先用 `tools/build_wiki_word_freq.py --lengths 2,3,4` 與 `tools/build_word_quick.py`（本機 `liu.cin`＋開放詞頻，預設 Wiki ≥100、`--lengths 2,3,4`）產生詞碼表，再匯入並啟用。**混合模式**：一般嘸蝦米單字照常打；3 碼時一般 CIN 精確字優先再接 3 字詞；4 碼時一般 CIN 精確字優先再接 2／4 字詞候選（同詞去重；CIN 無精確字時詞候選優先於 fuzzy）；Space 選第1、`v/r/s/f` 選第2–5、候選窗其餘。合併表量測：559,152 詞／199,808 碼（2字 230,017、3字 248,363、4字 80,772；3字 HHH 撞碼嚴重 top-5 91.52%、最大同碼 227）；詳見 `docs/audits/20270101-word-quickinput-poc.md`；詞碼表不內建、不提交。
 
 ### 翻譯
 

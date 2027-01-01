@@ -666,7 +666,7 @@ final class InputEngine {
     /// Matching 4-code words at exact word code length (nil/empty outside that).
     private func _wordQuickCandidates(_ code: String) -> [String] {
         guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable,
-              code.count == table.codeLength, !code.contains("*") else { return [] }
+              table.acceptsCodeLength(code.count), !code.contains("*") else { return [] }
         return table.lookup(code)
     }
 
