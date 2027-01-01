@@ -4,6 +4,7 @@
 
 ### 新增
 
+- 本機 deterministic 輸入校訂提示（#89，`proofreadEnabled` 預設關）：送字後偵測連續重複字／常見虛詞雙字／相鄰重複詞，並以 `WikiCorpus.containsWord` 詞庫精確比對最新中文詞，提示「可能重複」或「詞庫查無此詞」（不自動改字、不阻塞輸入）；schema 98→99 鍵。
 - 快捷碼頁「詞庫查詢」加入 `NLTokenizer` 繁中斷詞預覽（NaturalLanguage framework、純本機、無模型下載）；新增共用 `ChineseWordSegmenter`（詞＋原字串 range）供搜尋、剪貼簿與日後輸入校訂使用。（#85）
 
 ### 實驗（分支 feat/word-quickinput）

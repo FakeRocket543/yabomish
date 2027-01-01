@@ -12,6 +12,7 @@ private let inputOptions: [InputOption] = {
     var options: [InputOption] = [
         .init(id: "autoCommit",           label: "自動送字",  icon: "arrow.right.circle",    desc: "滿碼自動送出"),
         .init(id: "showCodeHint",         label: "拆碼提示",  icon: "eye",                   desc: "送字後顯示碼"),
+        .init(id: "proofreadEnabled",    label: "輸入校訂提示", icon: "checkmark.seal",      desc: "送字後提示重複字詞或詞庫查無此詞（本機、不改字）"),
     ]
     #if !MINIMAL
     options += [
@@ -623,6 +624,7 @@ struct InputTab: View {
         switch key {
         case "autoCommit":            return $store.autoCommit
         case "showCodeHint":          return $store.showCodeHint
+        case "proofreadEnabled":      return $store.proofreadEnabled
         case "homophoneMultiReading": return $store.homophoneMultiReading
         case "homophoneAutoExit":     return $store.homophoneAutoExit
         case "fuzzyMatch":            return $store.fuzzyMatch

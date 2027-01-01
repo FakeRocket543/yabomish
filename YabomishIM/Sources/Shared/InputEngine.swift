@@ -1,4 +1,5 @@
 import Foundation
+import Carbon
 
 /// Platform-independent input engine extracted from YabomishInputController.
 /// The keyboard view controller calls methods here; the engine calls back via delegate.
@@ -16,6 +17,8 @@ protocol InputEngineDelegate: AnyObject {
     /// 預設轉呼叫 engineDidShowToast，保持既有平台與測試相容。
     func engineDidShowModeHint(_ text: String)
     func engineDidShowCodeHint(_ text: String, duration: Double)
+    /// 本機 deterministic 輸入校訂提示（#89）；預設沿用 code hint 平台路徑。
+    func engineDidShowProofHint(_ text: String, duration: Double)
     func engineDidDeleteBack()
     func engineDidSuggest(_ suggestions: [String])
     /// AFM 背景補全請求（context = 最近送出文字）；platform 端 debounce 1.2s 後呼叫模型，完成時組字仍空才回 engineDidSuggest。預設 no-op。
@@ -56,6 +59,7 @@ extension InputEngineDelegate {
     func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
     func engineDidRepositionPanel() {}
     func engineDidOpenPrefs() {}
+    func engineDidShowProofHint(_ text: String, duration: Double) { engineDidShowCodeHint(text, duration: duration) }
 }
 
 final class InputEngine {
@@ -801,6 +805,7 @@ final class InputEngine {
         let sentenceEnders: Set<Character> = ["。", "！", "？", ".", "!", "?", "\n", "；", ";"]
         if let last = text.last, sentenceEnders.contains(last) { _recentCommitted = "" }
         recordCommitForAFM(text)
+        maybeShowProofHint()
 
         _composing = ""; _currentCandidates = []
         _isWildcard = false
@@ -829,6 +834,20 @@ final class InputEngine {
         // AFM 背景補全（預設關）：platform 端 debounce 後呼叫，組字仍空才顯示。
         maybeTriggerAFM()
         #endif
+    }
+
+    /// 本機 deterministic 輸入校訂（#89）：僅在獨立偏好開啟且非安全輸入時提示；
+    /// 不自動改字、不阻塞輸入。詞庫未載入時只做重複偵測。
+    private func maybeShowProofHint() {
+        guard prefs.proofreadEnabled, !IsSecureEventInputEnabled() else { return }
+        let window = InputProofreader.recentWindow(_recentCommitted)
+        guard !window.isEmpty else { return }
+        let contains: ((String) -> Bool?)? = { word in
+            WikiCorpus.shared.containsWord(word)
+        }
+        let issues = InputProofreader.analyze(window, tokenize: nil, containsWord: contains)
+        guard let first = issues.first else { return }
+        delegate?.engineDidShowProofHint(first.message, duration: 1.8)
     }
 
     /// Commit candidates[0]：有 snippet 時送出展開文字（MINIMAL build 無 snippet 來源，恆走 _commitText）。

@@ -10,6 +10,8 @@ final class WikiCorpus {
     func reloadDomains() {}
     func isRegionDemoted(_ term: String) -> Bool { false }
     func suggestDomainTerms(prefix: String, limit: Int = 3) -> [String] { [] }
+    /// MINIMAL 無詞庫，回 nil 讓校訂略過 OOV 提示（不誤報）。
+    func containsWord(_ word: String) -> Bool? { nil }
 }
 #else
 /// Wiki corpus: trigram suggestions + NER phrase completion via mmap binary files.
@@ -559,6 +561,57 @@ final class WikiCorpus {
             } else if cmp < 0 { lo = mid + 1 } else { hi = mid - 1 }
         }
         return []
+    }
+
+    /// 詞庫是否收錄此詞（精確比對 WBMM 的 key+suffix；資料未載入時回 nil）。
+    func containsWord(_ word: String) -> Bool? {
+        guard word.count >= 2 else { return nil }
+        var searched = false
+        if let d = wbData, wbKeyCount > 0 {
+            searched = true
+            if wbmmContains(data: d, keyCount: wbKeyCount, keyIndexOff: wbKeyIndexOff,
+                            valIndexOff: wbValIndexOff, word: word) { return true }
+        }
+        if let d = wnData, wnKeyCount > 0 {
+            searched = true
+            if wbmmContains(data: d, keyCount: wnKeyCount, keyIndexOff: wnKeyIndexOff,
+                            valIndexOff: wnValIndexOff, word: word) { return true }
+        }
+        return searched ? false : nil
+    }
+
+    private func wbmmContains(data d: Data, keyCount: Int, keyIndexOff: Int,
+                              valIndexOff: Int, word: String) -> Bool {
+        for plen in 1...word.count {
+            let prefix = String(word.prefix(plen))
+            let target = Array(prefix.utf8)
+            var lo = 0, hi = keyCount - 1
+            while lo <= hi {
+                let mid = (lo + hi) / 2
+                let eo = keyIndexOff + mid * 12
+                guard eo + 12 <= d.count else { break }
+                let so = Int(d.u32(eo))
+                let sl = Int(d.u16(eo + 4))
+                guard so >= 0, so + sl <= d.count else { break }
+                let cmp = compareUTF8(d, off: so, len: sl, with: target)
+                if cmp == 0 {
+                    let vs = Int(d.u32(eo + 6))
+                    let vc = Int(d.u16(eo + 10))
+                    for j in 0..<vc {
+                        let vo = valIndexOff + (vs + j) * 6
+                        guard vo + 6 <= d.count else { break }
+                        let vso = Int(d.u32(vo))
+                        let vsl = Int(d.u16(vo + 4))
+                        guard vso >= 0, vso + vsl <= d.count else { continue }
+                        if let suffix = String(data: d[vso..<(vso + vsl)], encoding: .utf8),
+                           prefix + suffix == word { return true }
+                    }
+                    break
+                }
+                if cmp < 0 { lo = mid + 1 } else { hi = mid - 1 }
+            }
+        }
+        return false
     }
 
     private func compareUTF8(_ d: Data, off: Int, len: Int, with target: [UInt8]) -> Int {

@@ -51,7 +51,7 @@
 - repo 內附 `skills/yabomish-settings/SKILL.md` 與 `tools/yabomishctl.py`（不隨 App 安裝包打包；只有安裝版時可用 GUI 或 clone repo）；omp 不會自動掃描 repo 的 `skills/`，需以 `omp --skill=skills/yabomish-settings` 載入，或把該目錄複製／連結到 agent 的 skills 目錄
 - 載入後可直接請 agent：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」；agent 會先讀 schema、驗證，再用 `python3 tools/yabomishctl.py` 寫入並廣播 `com.yabomish.prefsChanged`
 - 也可自行操作：`python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable`、`set typewriterSoundEnabled true`；支援 `schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`，`--suite dev|nano` 可指定變體
-- CLI 與設定程式共用同一個 UserDefaults suite，寫入前驗證、失敗 rollback、成功自動廣播；直接 `defaults write` 不會通知 IM，需重啟或補發通知。完整 98 鍵見 `docs/settings-reference.md`
+- CLI 與設定程式共用同一個 UserDefaults suite，寫入前驗證、失敗 rollback、成功自動廣播；直接 `defaults write` 不會通知 IM，需重啟或補發通知。完整 99 鍵見 `docs/settings-reference.md`
 
 ## 情境 FAQ
 
@@ -164,6 +164,8 @@
 - 完整手冊：docs/usage.md（專案 repo 內）
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
-- 完整設定鍵參考（98 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+- 完整設定鍵參考（99 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
 
 - 快捷碼頁「詞庫查詢」支援繁中斷詞預覽（macOS NaturalLanguage `NLTokenizer`，本機、不需下載模型；#85）。
+
+- 輸入頁「輸入校訂提示」（`proofreadEnabled`，預設關）：本機 deterministic 提示重複字詞或詞庫查無此詞，不自動改字；AFM 校訂為獨立後續功能（#90）。

@@ -42,7 +42,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_schema_has_constraints_and_profiles(self):
         keys = self.schema["keys"]
-        self.assertEqual(len(keys), 98)
+        self.assertEqual(len(keys), 99)
         self.assertTrue(keys["aiAPIKey"]["sensitive"])
         self.assertFalse(keys["aiAPIKey"]["writable"])
         self.assertTrue(keys["aiCommand"]["risky"])
@@ -62,6 +62,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(keys["wordQuickWikiThreshold"]["default"], 100)
         self.assertEqual(keys["wordQuickWikiThreshold"]["allowed"], [50, 100, 200])
         self.assertFalse(keys["wordQuickAdvEnabled"]["default"])
+        self.assertFalse(keys["proofreadEnabled"]["default"])
         self.assertNotIn("nano", keys["aiCommand"]["variants"])
         self.assertIn("nano", keys["modeIndicatorStyle"]["variants"])
         self.assertFalse(keys["pendingInputMode"]["writable"])
@@ -130,6 +131,7 @@ class SchemaTests(unittest.TestCase):
             ("wordQuickWikiThreshold", 200),
             ("wordQuickUseMoedict", False),
             ("wordQuickAdvEnabled", True),
+            ("proofreadEnabled", True),
         ]
         for key, value in good:
             self.assertEqual(yc.validate_value(key, value, keys[key]), [], f"unexpected error for {key}={value!r}")
