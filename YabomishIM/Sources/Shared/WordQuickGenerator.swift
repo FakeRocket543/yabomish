@@ -17,6 +17,9 @@ struct WordQuickBuildConfig: Sendable {
     var pattern2: String
     var threshold: Int
     var maxSourceBytes: Int64
+    /// General dictionaries: local general-domain WBMM bins (enabled on 一般詞庫 page).
+    var generalPaths: [String]
+    var generalBoost: Double
     /// Advanced mode: local professional-dictionary WBMM bins (enabled on 專業詞庫 page).
     var advPaths: [String]
     var advBoost: Double
@@ -31,6 +34,8 @@ struct WordQuickBuildConfig: Sendable {
          pattern2: String = "HTHT",
          threshold: Int = 100,
          maxSourceBytes: Int64 = 256_000_000,
+         generalPaths: [String] = [],
+         generalBoost: Double = 0.5,
          advPaths: [String] = [],
          advBoost: Double = 0.5) {
         self.cinPath = cinPath
@@ -43,6 +48,8 @@ struct WordQuickBuildConfig: Sendable {
         self.pattern2 = pattern2
         self.threshold = threshold
         self.maxSourceBytes = maxSourceBytes
+        self.generalPaths = generalPaths
+        self.generalBoost = generalBoost
         self.advPaths = advPaths
         self.advBoost = advBoost
     }
@@ -63,6 +70,7 @@ struct WordQuickBuildResult: Sendable, Equatable {
     let missing: Int
     let fileBytes: Int64
     let header: String
+    let generalTerms: Int
     let advTerms: Int
 }
 
@@ -132,8 +140,8 @@ enum WordQuickGenerator {
         let pat2 = try validatedPattern(config.pattern2, length: 4, name: "2字排列")
 
         guard config.moedictPath != nil || config.newsPath != nil || config.wikiPath != nil
-                || !config.advPaths.isEmpty else {
-            throw WordQuickBuildError.missingInput("至少需要開啟一個語料（萌典／維基／新聞）或專業詞庫 adv")
+                || !config.generalPaths.isEmpty || !config.advPaths.isEmpty else {
+            throw WordQuickBuildError.missingInput("至少需要開啟一個語料（萌典／維基／新聞）、一般詞庫或專業詞庫 adv")
         }
 
         let canon = try loadBoshiamy(path: config.cinPath, maxBytes: config.maxSourceBytes)
@@ -156,11 +164,20 @@ enum WordQuickGenerator {
             wiki = try loadFrequency(path: path, lengths: lengths, canon: canon,
                                      maxBytes: config.maxSourceBytes, exactColumns: true)
         }
+        var generalWords = Set<String>()
+        if !config.generalPaths.isEmpty {
+            generalWords = try loadDomainTerms(paths: config.generalPaths, label: "一般詞庫",
+                                               lengths: lengths, canon: canon,
+                                               maxBytes: config.maxSourceBytes)
+        }
         var advWords = Set<String>()
         if !config.advPaths.isEmpty {
-            advWords = try loadAdvTerms(paths: config.advPaths, lengths: lengths,
-                                        canon: canon, maxBytes: config.maxSourceBytes)
+            advWords = try loadDomainTerms(paths: config.advPaths, label: "專業詞庫",
+                                           lengths: lengths, canon: canon,
+                                           maxBytes: config.maxSourceBytes)
         }
+        let domainWords = generalWords.union(advWords)
+        let domainBoost = max(config.generalBoost, config.advBoost)
 
         var newsTotals: [Int: Int] = [:]
         var wikiTotals: [Int: Int] = [:]
@@ -172,7 +189,7 @@ enum WordQuickGenerator {
         for (w, fq) in wiki where fq >= config.threshold {
             words.insert(w)
         }
-        words.formUnion(advWords)
+        words.formUnion(domainWords)
         guard !words.isEmpty else { throw WordQuickBuildError.noWords }
 
         var entries: [String: [Entry]] = [:]
@@ -195,7 +212,7 @@ enum WordQuickGenerator {
             let wTotal = max(wikiTotals[n] ?? 1, 1)
             let baseScore = Double(news[word] ?? 0) / Double(nTotal)
                 + Double(wiki[word] ?? 0) / Double(wTotal)
-            let score = baseScore + (advWords.contains(word) ? config.advBoost : 0)
+            let score = baseScore + (domainWords.contains(word) ? domainBoost : 0)
             entries[code, default: []].append(Entry(word: word,
                                                       score: score,
                                                       news: news[word] ?? 0,
@@ -249,6 +266,7 @@ enum WordQuickGenerator {
             + "words2=\(wordsByLen[2] ?? 0) words3=\(wordsByLen[3] ?? 0) "
             + "words4=\(wordsByLen[4] ?? 0) codes3=\(codes3) codes4=\(codes4) "
             + "max3=\(max3) max4=\(max4)"
+            + (generalWords.isEmpty ? "" : " general=1 general_terms=\(generalWords.count)")
             + (advWords.isEmpty ? "" : " adv=1 adv_terms=\(advWords.count)") + "\n"
 
         var output = header
@@ -318,6 +336,7 @@ enum WordQuickGenerator {
                                     missing: missing,
                                     fileBytes: fileBytes,
                                     header: header,
+                                    generalTerms: generalWords.count,
                                     advTerms: advWords.count)
     }
 
@@ -455,19 +474,20 @@ enum WordQuickGenerator {
         return out
     }
 
-    // MARK: - Professional dictionaries (WBMM)
+    // MARK: - General / professional dictionaries (WBMM)
 
-    /// Extract 2/3/4-char terms from professional-dictionary WBMM bins (prefix+suffix),
-    /// used only in the opt-in adv mode; no network, no bundled derived table output.
-    private static func loadAdvTerms(paths: [String], lengths: Set<Int>,
-                                     canon: [Character: String],
-                                     maxBytes: Int64) throws -> Set<String> {
+    /// Extract 2/3/4-char terms from domain-dictionary WBMM bins (prefix+suffix),
+    /// used only in opt-in general/adv modes; no network, no bundled derived table output.
+    private static func loadDomainTerms(paths: [String], label: String,
+                                        lengths: Set<Int>,
+                                        canon: [Character: String],
+                                        maxBytes: Int64) throws -> Set<String> {
         var out = Set<String>()
         for path in paths {
             let data = try readData(path, maxBytes: maxBytes)
             guard data.count >= 16, data[0] == 0x57, data[1] == 0x42,
                   data[2] == 0x4D, data[3] == 0x4D else {
-                throw WordQuickBuildError.invalidBinary("專業詞庫檔案格式錯誤（非 WBMM）：\(path)")
+                throw WordQuickBuildError.invalidBinary("\(label)檔案格式錯誤（非 WBMM）：\(path)")
             }
             func u16(_ off: Int) -> Int {
                 Int(data[off]) | Int(data[off + 1]) << 8
@@ -482,7 +502,7 @@ enum WordQuickGenerator {
             let keyCount = u32(4), keyOff = u32(8), valOff = u32(12)
             guard keyCount >= 0, keyCount <= 2_000_000, keyOff >= 16, valOff >= keyOff,
                   keyOff + keyCount * 12 <= valOff, valOff <= data.count else {
-                throw WordQuickBuildError.invalidBinary("專業詞庫索引損毀：\(path)")
+                throw WordQuickBuildError.invalidBinary("\(label)索引損毀：\(path)")
             }
             let valCount = (data.count - valOff) / 6
             var vals: [String] = []

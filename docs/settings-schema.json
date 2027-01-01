@@ -1865,6 +1865,22 @@
       "internal": false,
       "deprecated": false
     },
+    "wordQuickGeneralDictEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "輸入",
+      "description": "蝦米詞快拼一般詞庫（納入一般詞庫頁已啟用的一般詞典詞彙並優先；一般詞庫頁開關）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
     "wordQuickPattern": {
       "type": "string",
       "default": "HHHH",

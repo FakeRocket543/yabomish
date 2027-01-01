@@ -2696,6 +2696,7 @@ func testFullWidthInputMapping() {
 
 testChineseWordSegmenter()
 testInputProofreader()
+testWordQuickGeneralDictionarySource()
 testFullWidthInputMapping()
 testFullWidthInputProperties()
 testClipboardDeliveryPolicyProperties()

@@ -71,11 +71,29 @@ struct WordQuickBuildSheet: View {
         }
 #endif
     }
+    /// WBMM 一般詞庫檔案：只取一般詞庫頁目前啟用的 domain。
+    private var generalPaths: [String] {
+#if MINIMAL
+        return []
+#else
+        guard store.wordQuickGeneralDictEnabled else { return [] }
+        let fm = FileManager.default
+        return DomainData.generalDomains.filter { store.domainEnabled($0.id) }.compactMap { entry in
+            let candidates = PrefsStore.imResourcesCandidates.map { "\($0)/\(entry.file).bin" }
+                + [NSHomeDirectory() + "/Library/YabomishIM/\(entry.file).bin"]
+            return candidates.first { fm.fileExists(atPath: $0) }
+        }
+#endif
+    }
+    private var generalMissing: Bool { store.wordQuickGeneralDictEnabled && generalPaths.isEmpty }
+
     private var advMissing: Bool { store.wordQuickAdvEnabled && advPaths.isEmpty }
 
     private var canGenerate: Bool {
-        !isBuilding && cinExists && anyCorpusEnabled && !missingMoedict && !missingNews
-            && !missingWiki && !advMissing && !sourceRoot.trimmingCharacters(in: .whitespaces).isEmpty
+        !isBuilding && cinExists
+            && (anyCorpusEnabled || !generalPaths.isEmpty || !advPaths.isEmpty)
+            && !missingMoedict && !missingNews && !missingWiki && !generalMissing && !advMissing
+            && !sourceRoot.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
@@ -150,6 +168,29 @@ struct WordQuickBuildSheet: View {
                     SettingsGroupBox {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
+                                Image(systemName: store.wordQuickGeneralDictEnabled ? "checkmark.circle.fill" : "minus.circle")
+                                    .foregroundStyle(store.wordQuickGeneralDictEnabled ? (generalMissing ? Color.orange : Typo.success) : Color.secondary)
+                                    .frame(width: 22)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("一般詞庫（一般詞典）：\(store.wordQuickGeneralDictEnabled ? "已開啟" : "未開啟")")
+                                        .font(Typo.body)
+                                    if store.wordQuickGeneralDictEnabled {
+                                        Text(generalMissing ? "一般詞庫頁尚未啟用任何詞庫，或找不到詞庫檔案；請到「一般詞庫」頁開啟至少一個。"
+                                                            : "將納入一般詞庫頁已啟用的 \(generalPaths.count) 個詞典詞彙並優先排序。")
+                                            .font(Typo.caption).foregroundStyle(generalMissing ? Color.orange : Color.secondary)
+                                    } else {
+                                        Text("可在「一般詞庫」頁開啟「詞快拼一般詞庫」。")
+                                            .font(Typo.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                    }
+                    SettingsGroupBox {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
                                 Image(systemName: store.wordQuickAdvEnabled ? "checkmark.circle.fill" : "minus.circle")
                                     .foregroundStyle(store.wordQuickAdvEnabled ? (advMissing ? Color.orange : Typo.success) : Color.secondary)
                                     .frame(width: 22)
@@ -192,7 +233,7 @@ struct WordQuickBuildSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Label("已在本機生成並寫入（不需自行匯入）", systemImage: "checkmark.circle.fill")
                                     .foregroundStyle(Typo.success).font(Typo.body)
-                                Text("\(result.wordCount) 詞／\(result.codeCount) 碼（2字 \(result.words2)、3字 \(result.words3)、4字 \(result.words4)；最大同碼 3字 \(result.max3)、4字 \(result.max4)；\(result.advTerms) adv 詞；\(formatBytes(result.fileBytes))）")
+                                Text("\(result.wordCount) 詞／\(result.codeCount) 碼（2字 \(result.words2)、3字 \(result.words3)、4字 \(result.words4)；最大同碼 3字 \(result.max3)、4字 \(result.max4)；\(result.generalTerms) 一般詞庫詞、\(result.advTerms) adv 詞；\(formatBytes(result.fileBytes))）")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                                 Text(result.outputPath).font(Typo.caption).foregroundStyle(.secondary)
                                     .textSelection(.enabled).lineLimit(2)
@@ -217,10 +258,12 @@ struct WordQuickBuildSheet: View {
                     Text("本機生成中（Swift；559k 詞約需數秒）…").font(Typo.caption).foregroundStyle(.secondary)
                 } else if !cinExists {
                     Text("需要先有本機 liu.cin").font(Typo.caption).foregroundStyle(.orange)
-                } else if !anyCorpusEnabled {
-                    Text("請至少開啟一種語料（萌典／維基／新聞）").font(Typo.caption).foregroundStyle(.orange)
+                } else if !anyCorpusEnabled && generalPaths.isEmpty && advPaths.isEmpty {
+                    Text("請至少開啟一種語料（萌典／維基／新聞）或詞庫（一般／專業）").font(Typo.caption).foregroundStyle(.orange)
                 } else if missingMoedict || missingNews || missingWiki {
                     Text("已開啟的語料在來源資料夾中找不到，請確認路徑或檔案名稱").font(Typo.caption).foregroundStyle(.orange)
+                } else if generalMissing {
+                    Text("一般詞庫已開啟，但一般詞庫頁沒有已啟用的詞庫").font(Typo.caption).foregroundStyle(.orange)
                 } else if advMissing {
                     Text("adv 已開啟，但專業詞庫頁沒有已啟用的詞庫").font(Typo.caption).foregroundStyle(.orange)
                 }
@@ -290,8 +333,9 @@ struct WordQuickBuildSheet: View {
         guard !isBuilding else { return }
         errorMessage = nil
         result = nil
-        guard anyCorpusEnabled, !missingMoedict, !missingNews, !missingWiki, !advMissing, cinExists else {
-            errorMessage = "生成條件不足，請確認字表、語料來源資料夾與至少一種語料。"
+        guard (anyCorpusEnabled || !generalPaths.isEmpty || !advPaths.isEmpty),
+              !missingMoedict, !missingNews, !missingWiki, !generalMissing, !advMissing, cinExists else {
+            errorMessage = "生成條件不足，請確認字表、語料來源資料夾與至少一種語料或詞庫。"
             return
         }
         let config = WordQuickBuildConfig(
@@ -304,6 +348,7 @@ struct WordQuickBuildSheet: View {
             pattern3: store.wordQuickPattern3,
             pattern2: "HTHT",
             threshold: store.wordQuickWikiThreshold,
+            generalPaths: generalPaths,
             advPaths: advPaths)
         let outPath = sharedDir + "/word_quick.tsv"
         isBuilding = true

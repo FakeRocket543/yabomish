@@ -63,4 +63,8 @@ extension PrefsStore {
         get { access(keyPath: \.wordQuickAdvEnabled); return ud.object(forKey: "wordQuickAdvEnabled") as? Bool ?? false }
         set { withMutation(keyPath: \.wordQuickAdvEnabled) { ud.set(newValue, forKey: "wordQuickAdvEnabled") }; postChange() }
     }
+    var wordQuickGeneralDictEnabled: Bool {
+        get { access(keyPath: \.wordQuickGeneralDictEnabled); return ud.object(forKey: "wordQuickGeneralDictEnabled") as? Bool ?? false }
+        set { withMutation(keyPath: \.wordQuickGeneralDictEnabled) { ud.set(newValue, forKey: "wordQuickGeneralDictEnabled") }; postChange() }
+    }
 }

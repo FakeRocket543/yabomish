@@ -129,7 +129,7 @@ struct InputTab: View {
                     InsetDivider()
                     ToggleRow(label: "啟用蝦米詞快拼", icon: "text.word.spacing",
                               desc: "2／3／4 字詞查詢；一般嘸蝦米單字仍照常輸入（混合模式）",
-                              disabledReason: anyCorpusEnabled ? nil : "至少開啟一種語料（萌典／維基／新聞）",
+                              disabledReason: anyCorpusEnabled ? nil : "至少開啟一種語料（萌典／維基／新聞）或詞庫（一般／專業）",
                               on: $store.wordQuickEnabled)
                     if store.wordQuickEnabled && !wordQuickImported {
                         Text("已啟用但尚未匯入詞碼表，目前不會生效。")
@@ -390,6 +390,7 @@ struct InputTab: View {
 
     private var anyCorpusEnabled: Bool {
         store.wordQuickUseMoedict || store.wordQuickUseWiki || store.wordQuickUseNews
+            || store.wordQuickGeneralDictEnabled || store.wordQuickAdvEnabled
     }
     private var currentSourcesToken: String {
         var parts: [String] = []
