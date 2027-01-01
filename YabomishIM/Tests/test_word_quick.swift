@@ -477,3 +477,119 @@ func testOptionalWordQuickGeneratedTable() {
           "generated 4-code/100 table contains expected volume")
     check(!table.lookup("aaaa").isEmpty, "generated table lookup returns aaaa candidates")
 }
+
+/// Test-only preference double for autoCommit=true behavior without touching UserDefaults.
+private struct SupplementAutoCommitPrefs: IMEPreferences {
+    var autoCommit = true
+    var suggestEnabled = false
+    var fuzzyMatch = false
+    var showCodeHint = false
+    var suggestStrategy = ""
+    var wordCorpus = ""
+    var wordQuickEnabled = false
+    var charSuggest = false
+    var emojiSuggest = false
+    var emojiFirst = false
+    var suggestLayerOrder: [String] = []
+    var regionVariant = ""
+    var punctuationPairing = false
+    var homophoneAutoExit = false
+    var afmSuggest = false
+    var afmNextSentence = false
+    var afmPauseSeconds = 0.0
+    var afmCandidateCount = 0
+    var afmInEnglishMode = false
+    var outputSimplified = false
+    func domainEnabled(_ key: String) -> Bool { false }
+    func domainPriority(_ key: String) -> Int { 0 }
+}
+
+func testWordQuickSupplementEdgeCases() {
+    // Finding 1: 4-code exact candidates + non-matching 5th letter in a 5-code table
+    // commits the previous top candidate and starts fresh composing with the new letter.
+    let table = WordQuickTable(entries: [
+        "thht": ["四碼一", "四碼二"],
+        "qqqqt": ["五碼其他"],
+    ], allowedCodeLengths: [3, 4, 5])
+    let engine = InputEngine(cinTable: CINTable())
+    engine.setWordQuickMode(enabled: true, table: table)
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    for ch in "thht" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "thht", "4-code exact composed before invalid 5th")
+    checkEqual(engine.currentCandidates, ["四碼一", "四碼二"], "4-code candidates available")
+    engine.handleLetter("z")
+    checkEqual(mock.commits.last, "四碼一", "invalid 5th letter commits previous top candidate")
+    checkEqual(engine.composing, "z", "invalid 5th letter starts fresh composing with typed letter")
+    engine.handleEscape()
+
+    // Finding 2: VRSF must not intercept a letter that extends a word-quick prefix.
+    let vrsfTable = WordQuickTable(entries: [
+        "thht": ["四碼一", "四碼二"],
+        "thhtv": ["五碼V"],
+    ], allowedCodeLengths: [4, 5])
+    let engine2 = InputEngine(cinTable: CINTable())
+    engine2.setWordQuickMode(enabled: true, table: vrsfTable)
+    let mock2 = MockEngineDelegate()
+    engine2.delegate = mock2
+    for ch in "thht" { engine2.handleLetter(String(ch)) }
+    checkEqual(engine2.currentCandidates, ["四碼一", "四碼二"], "VRSF prefix test has multiple candidates")
+    check(!engine2.handleVRSF("v"), "v is not treated as VRSF select when thhtv is a word-quick prefix")
+    engine2.handleLetter("v")
+    checkEqual(engine2.composing, "thhtv", "v extends to 5-code word-quick prefix")
+    checkEqual(engine2.currentCandidates, ["五碼V"], "5-code candidate reached via letter v")
+    engine2.handleSpace()
+    checkEqual(mock2.commits.last, "五碼V", "space commits 5-code candidate reached via v")
+    engine2.handleEscape()
+
+    // Finding 3: English marked-prefix handoff accepts 5-code prefix when table max is 5.
+    let adaptTable = WordQuickTable(entries: ["thhth": ["五碼補"]], allowedCodeLengths: [5])
+    let engine3 = InputEngine(cinTable: CINTable())
+    engine3.setWordQuickMode(enabled: true, table: adaptTable)
+    check(engine3.adoptComposingCode("THHTH"), "adoptComposingCode accepts 5-letter prefix with 5-code table")
+    checkEqual(engine3.composing, "thhth", "handoff composes 5-letter word code")
+    checkEqual(engine3.currentCandidates, ["五碼補"], "handoff shows 5-code candidates")
+    engine3.handleEscape()
+
+    // Finding 4: empty table reports codeLength 0 and reload rejects empty file.
+    let empty = WordQuickTable(entries: [:], allowedCodeLengths: [3, 4, 5])
+    checkEqual(empty.codeLength, 0, "empty table codeLength is 0")
+    check(empty.codeLengths.isEmpty, "empty table has no accepted code lengths")
+    let emptyPath = NSTemporaryDirectory() + "yabomish-empty-wordquick-\(UUID().uuidString).tsv"
+    try? "# word-quick pattern=HHHHT\n# code\tword\tscore\n".write(toFile: emptyPath, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(atPath: emptyPath) }
+    let engine4 = InputEngine(cinTable: CINTable())
+    check(!engine4.reloadWordQuick(enabled: true, tablePath: emptyPath), "empty word quick table is rejected")
+    check(!engine4.isWordQuickMode, "empty table does not activate word quick mode")
+}
+
+func testWordQuickSupplementAutoCommit() {
+    let prefs = SupplementAutoCommitPrefs(autoCommit: true)
+    let table = WordQuickTable(entries: [
+        "hhh": ["三字舊"],
+        "hhht": ["三字補"],
+        "thht": ["四碼舊"],
+        "thhth": ["五碼補"],
+    ], allowedCodeLengths: [3, 4, 5])
+    let engine = InputEngine(cinTable: CINTable(), prefs: prefs)
+    engine.setWordQuickMode(enabled: true, table: table)
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+
+    // Exact 3-code with a 4-code extension must not auto-commit at hhh.
+    for ch in "hhh" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "hhh", "autoCommit defers 3-code prefix while hhht exists")
+    check(mock.commits.isEmpty, "autoCommit did not commit 3-code prefix")
+    engine.handleLetter("t")
+    checkEqual(mock.commits.last, "三字補", "autoCommit commits unique 4-code supplement once complete")
+    check(engine.composing.isEmpty, "autoCommit clears composing after hhht")
+
+    // Exact 4-code with a 5-code extension must not auto-commit at thht; typing h commits thhth.
+    for ch in "thht" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "thht", "autoCommit defers 4-code prefix while thhth exists")
+    checkEqual(mock.commits.last, "三字補", "autoCommit did not commit 4-code prefix")
+    engine.handleLetter("h")
+    checkEqual(mock.commits.last, "五碼補", "autoCommit commits unique 5-code supplement once complete")
+    check(engine.composing.isEmpty, "autoCommit clears composing after thhth")
+    engine.handleEscape()
+}

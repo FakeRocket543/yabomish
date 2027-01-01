@@ -84,10 +84,11 @@ final class WordQuickTable {
         for code in map.keys {
             for n in 1..<code.count { prefixes.insert(String(code.prefix(n))) }
         }
+        // Empty tables report no usable code length (0) instead of inheriting
+        // the loader's default [3,4,5] max; callers reject empty tables.
         let present = Set(map.keys.map(\.count))
-        let lengths = present.isEmpty ? allowed : present
-        self.codeLength = lengths.max() ?? allowed.max() ?? 4
-        self.codeLengths = lengths
+        self.codeLength = present.max() ?? 0
+        self.codeLengths = present
         self.wordsByCode = map
         self.codePrefixes = prefixes
         self.wordCountValue = total

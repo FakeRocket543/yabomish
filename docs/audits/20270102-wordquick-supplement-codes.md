@@ -39,10 +39,18 @@
 ## 測試
 - Swift unit tests 新增／更新：
   - `WordQuickPattern` 補碼驗證；`WordQuickTable` 5 碼載入、實際長度與前綴；`WordQuickGenerator` 小 fixture 補碼（HHHT／HHHHT、boost、header、lookup）；`InputEngine` 混合 3/4/5 碼：3碼前綴不提早送出、4碼 exact Space、5碼 VRSF/backspace 5→4/6碼溢出；schema 100 鍵與 CLI/skill 測試。
-  - 預設 `./yabomish.sh test`：**1227 passed, 0 failed**。
-  - 真實資料 parity：**1262 passed, 0 failed**；預設表（559,152 詞／199,808 碼）與補碼表（289,231 碼、最大 80）皆與 Python 參考表 **byte-identical**。
+  - 預設 `./yabomish.sh test`：**1251 passed, 0 failed**（含 reviewer 回歸修正後新增測試）。
+  - 真實資料 parity：**1286 passed, 0 failed**；預設表（559,152 詞／199,808 碼）與補碼表（289,231 碼、最大 80）皆與 Python 參考表 **byte-identical**。
 - Build：`./yabomish.sh build full`、`./yabomish.sh build nano` 成功；`gen_prefs_table --check`、`bash -n`、`git diff --check` 通過。
 - Prefs UI e2e（隔離 suite）：AX 按「4字補碼 HHHHT」「3字補碼 HHHT」→ prefs 值確認為 `HHHHT`／`HHHT`；Build sheet 顯示「4字：HHHHT（5碼）　3字：HHHT（4碼）」；按生成後顯示「559,152 詞／289,231 碼（最大同碼 3字 80、4字 21）」，表頭 `pattern=HHHHT pattern3=HHHT ... codes=289231 max_per_code=80 ... codes3=131678 codes4=76850 max3=80 max4=21`、0600；測試後已還原 dev 詞碼表。
+
+## Self review／reviewer 修正
+- 獨立 subagent reviewer 檢出並已修正：
+  1. 5碼表 maxLen=5 時，4碼精確候選後多打一個不符的字母會停在 5碼無候選並清空，遺失先前候選與新字母 → 現在會先還原先前的 exact code／candidates 並送出第 1 候選，再以新字母重新組字（同時涵蓋 3碼後多打無效第 4 碼）。
+  2. 4→5碼（或 3→4碼）前綴的延伸字母若是 v/r/s/f，會被 `handleVRSF` 當成選第 2–5 候選 → 新增 `_wordQuickExtendsOrCompletes` 判斷（前綴或完整碼），VRSF 讓位給字母延伸；`composing` 為空時不誤擋 bigram VRSF。
+  3. 英文 marked prefix 回填 `adoptComposingCode` 原本上限只取 `cinTable.maxCodeLength`（4），拒絕 5 碼 → 改取 CIN 與 wordQuick 表最大碼長的較大值。
+  4. 空白／全無效的詞碼表原本以 allowed [3,4,5] 回報 codeLength=5，可能讓空的表提高 maxLen → 空表 `codeLength=0/codeLengths=[]`，`reloadWordQuick` 拒絕空表。
+- 新增回歸測試：4碼＋無效第5碼 commit/restart、VRSF 前綴讓位、5碼 handoff、空表拒絕、autoCommit=true 下 3→4 與 4→5 前綴延後送出。預設測試由 1227 增至 **1251 passed**；真實 parity **1286 passed** 仍 byte-identical。
 
 ## 已知限制／後續
 - 表格由使用者自行選擇排列；預設不變，沒有新 schema 開關。
