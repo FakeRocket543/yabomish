@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 快捷碼頁「詞庫查詢」加入 `NLTokenizer` 繁中斷詞預覽（NaturalLanguage framework、純本機、無模型下載）；新增共用 `ChineseWordSegmenter`（詞＋原字串 range）供搜尋、剪貼簿與日後輸入校訂使用。（#85）
+
 ### 實驗（分支 feat/word-quickinput）
 
 - 新增可關閉的詞快拼 PoC：`WordQuickTable`、`InputEngine.setWordQuickMode`；**混合模式**保留一般 CIN 單字（1–3 碼前綴、snippet、fuzzy、autoCommit、VRSF 不再攔一般前綴），3 碼合併一般 CIN 字與 3 字詞候選、4 碼合併一般 CIN 精確候選（優先）與 2／4 字詞候選（去重；無精確 CIN 字時詞優先於 fuzzy）；同碼詞沿用 VRSF（Space 第1、v/r/s/f 第2–5）並可用候選窗選第6以後

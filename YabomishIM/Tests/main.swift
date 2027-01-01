@@ -2694,6 +2694,7 @@ func testFullWidthInputMapping() {
     checkEqual(FullWidthInput.fullWidthLetter("!"), "!", "non-letter unchanged")
 }
 
+testChineseWordSegmenter()
 testFullWidthInputMapping()
 testFullWidthInputProperties()
 testClipboardDeliveryPolicyProperties()

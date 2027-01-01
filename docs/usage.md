@@ -337,6 +337,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 
 - **空碼綁定**：用 4 碼空碼綁定自訂文字、agent 指令、prompt template。新增與匯入時會檢查碼長度、字表與一鍵指令的衝突
 - **匯入匯出** — 支援 tab-separated .txt 格式
+- **詞庫查詢斷詞預覽** — 在詞庫查詢輸入文字時，以 macOS NaturalLanguage `NLTokenizer` 繁中斷詞顯示「斷詞：詞／詞」；純本機、不需下載模型（#85）
 
 ### 候選窗
 

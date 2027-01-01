@@ -204,7 +204,7 @@ build_im() {
     swiftc -module-name YabomishIM \
         -target "$ARCH-apple-macos14.0" \
         -sdk "$(xcrun --show-sdk-path)" -O $FLAGS \
-        -framework AVFoundation -framework Carbon \
+        -framework AVFoundation -framework Carbon -framework NaturalLanguage \
         -o "$IM_APP/Contents/MacOS/$IM_APP_NAME" \
         "${SRCS[@]}"
 
@@ -268,7 +268,7 @@ build_prefs() {
         -target "$ARCH-apple-macos14.0" \
         -sdk "$(xcrun --show-sdk-path)" -O $FLAGS \
         -framework SwiftUI -framework AppKit -framework UniformTypeIdentifiers \
-        -framework AVFoundation \
+        -framework AVFoundation -framework NaturalLanguage \
         "${PLUGIN_FLAGS[@]}" \
         -o "$PREFS_APP/Contents/MacOS/YabomishPrefs" \
         "$PREFS_DIR"/Sources/*.swift \
@@ -282,7 +282,8 @@ build_prefs() {
         "$IM_SRC/Shared/SoundEffectPolicy.swift" \
         "$IM_SRC/Shared/OutlinedLabel.swift" \
         "$IM_SRC/Shared/WordQuickTable.swift" \
-        "$IM_SRC/Shared/WordQuickGenerator.swift"
+        "$IM_SRC/Shared/WordQuickGenerator.swift" \
+        "$IM_SRC/Shared/ChineseWordSegmenter.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     if [ "$MODE" != "min" ]; then
         if ! yb_generate_appintents_metadata "$PREFS_APP"; then

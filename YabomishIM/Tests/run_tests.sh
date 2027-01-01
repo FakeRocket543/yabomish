@@ -20,6 +20,7 @@ swiftc \
     -framework Cocoa \
     -framework AVFoundation \
     -framework Carbon \
+    -framework NaturalLanguage \
     -lsqlite3 \
     -O \
     -o "$TEST_BIN" \
