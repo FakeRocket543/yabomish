@@ -228,6 +228,15 @@ final class InputEngine {
         let previousSnippet = _currentSnippet
         let previousWasWildcard = _isWildcard
         let previousHadExactCandidate = _hasExactCandidatesLocked(for: previousComposing)
+
+        // Command prefix entry must not depend on the table's max code length
+        // (an empty or short table still needs ,, commands).
+        if char == "," && _composing.isEmpty {
+            _composing = ","
+            _notifyComposing()
+            return
+        }
+
         let newComposing = _composing + char
         let maxLen = max(cinTable.maxCodeLength,
                          _wordQuick.isActive && !_isEnglishMode ? _wordQuick.codeLength : 0)

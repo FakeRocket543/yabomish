@@ -29,40 +29,52 @@ private let inputOptions: [InputOption] = {
 struct InputTab: View {
     @Bindable var store: PrefsStore
     @State private var importResult: ImportResult?
-    @State private var cinImported = false
+    @State private var activeTableID = CINTableProfile.defaultID
+    @State private var installedProfiles: Set<String> = []
     @State private var cinSize: Int64 = 0
-    @State private var showImportForm = false
 
     var body: some View {
         let _ = store.generation   // IM 選單／,,SG 等外部偏好變更時重繪
         SettingsPage {
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("嘸蝦米字表（liu.cin）", systemImage: "doc.badge.arrow.up").font(Typo.h2)
-                        Text("Yabomish 需要嘸蝦米的 .cin 字表檔才能運作。如果你有購買嘸蝦米輸入法，請從安裝目錄中找到 liu.cin，點擊下方按鈕匯入。字表僅在本機編譯使用，不會上傳。")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("輸入字表", systemImage: "doc.badge.arrow.up").font(Typo.h2)
+                        Text("預設嘸蝦米（liu.cin）。可另外匯入自備的倉頡三代／五代／速成 .cin；不內建字表、不互相覆蓋，只在本機編譯使用。")
                             .font(Typo.body).foregroundStyle(.secondary)
-                        HStack {
+                        HStack(spacing: 10) {
+                            Text("使用中字表").font(Typo.caption)
+                            Picker("", selection: $activeTableID) {
+                                ForEach(CINTableProfile.all, id: \.id) { profile in
+                                    Text("\(profile.displayName)\(installedProfiles.contains(profile.id) ? "（已匯入）" : "（未匯入）")")
+                                        .tag(profile.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .onChange(of: activeTableID) { _, newID in selectTable(newID) }
+                            Spacer()
+                        }
+                        HStack(spacing: 8) {
                             Button {
                                 // FIX: .cin is not a system-recognized UTType.
-                                // Using UTType(filenameExtension: "cin") caused .cin files
-                                // to appear grayed-out / unselectable in NSOpenPanel.
-                                // Solution: use broad types [.plainText, .data] + allowsOtherFileTypes.
                                 // Use broad types [.plainText, .data] + allowsOtherFileTypes.
                                 NSApp.activate(ignoringOtherApps: true)
                                 let panel = NSOpenPanel()
                                 panel.allowedContentTypes = [.plainText, .data]
                                 panel.allowsOtherFileTypes = true
-                                panel.message = "選擇嘸蝦米字表（.cin）或擴充表（.txt）"
+                                panel.message = "選擇\(activeProfile.displayName)字表（.cin）或擴充表（.txt）"
                                 guard panel.runModal() == .OK, let url = panel.url else { return }
                                 importTable(from: url)
                             } label: {
-                                Label("匯入字表⋯", systemImage: "folder.badge.plus")
+                                Label("匯入 \(activeProfile.displayName) 字表⋯", systemImage: "folder.badge.plus")
                             }
                             Spacer()
+                            Text(cinStatusText).font(Typo.caption).foregroundStyle(.secondary)
                         }
+                        Text(activeProfile.detail + "；匯入或切換後輸入法會自動重載。")
+                            .font(Typo.caption).foregroundStyle(.secondary)
                     }
                     .padding(4)
-                }
                 }
 
                 SettingsSection(title: "輸入功能") {
@@ -135,12 +147,39 @@ struct InputTab: View {
         return result.title.isEmpty ? "字表匯入成功" : result.title
     }
 
-    /// 檢查 sharedDir/liu.cin 是否存在且非空；成功匯入後同步更新
-    private func refreshCinState() {
+    private var activeProfile: CINTableProfile {
+        CINTableProfile.profile(id: activeTableID) ?? .boshiamy
     }
 
+    private var cinStatusText: String {
+        guard installedProfiles.contains(activeProfile.id) else { return "尚未匯入" }
+        return cinSize > 0 ? "已匯入 \(PrefsFileImporter.formatBytes(cinSize))" : "已編譯"
+    }
+
+    private func refreshCinState() {
+        let base = sharedDir
+        activeTableID = CINTableProfile.activeProfile(baseDir: base).id
+        installedProfiles = Set(CINTableProfile.all.filter { $0.isInstalled(baseDir: base) }.map(\.id))
+        let path = activeProfile.cinPath(baseDir: base)
+        cinSize = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    private func selectTable(_ newID: String) {
+        let base = sharedDir
+        guard CINTableProfile.activeID(baseDir: base) != newID else { return }
+        guard CINTableProfile.setActiveID(newID, baseDir: base) else {
+            importResult = ImportResult(success: false, message: "無法切換字表：\(newID)")
+            return
+        }
+        refreshCinState()
+        DistributedNotificationCenter.default().post(name: .init("com.yabomish.reloadTables"), object: nil)
+    }
+
+    /// 匯入字表／擴充表：.cin 寫入目前選定字表的獨立路徑，不覆蓋嘸蝦米的 liu.cin；
+    /// 擴充表放入 tables/ 保留原檔名（CINTable.loadExtras 逐一把 *.txt 疊加上去）。
     private func importTable(from url: URL) {
-        let outcome = PrefsFileImporter.importTable(from: url, sharedDir: sharedDir)
+        let outcome = PrefsFileImporter.importTable(from: url, sharedDir: sharedDir,
+                                                    profile: activeProfile)
         importResult = outcome.result
         if outcome.cinChanged { refreshCinState() }
     }
