@@ -6,9 +6,9 @@
 
 - 新增可關閉的 4 字詞快拼 PoC：`WordQuickTable`、`InputEngine.setWordQuickMode`；同碼詞沿用 VRSF（Space 第1、v/r/s/f 第2–5）並可用候選窗選第6以後
 - 新增 `tools/build_word_quick.py`（讀使用者自備 `liu.cin`＋開放詞頻，裝置端建表，不提交字表）與 `tools/build_wiki_word_freq.py`
-- 預設：Wiki 詞頻 ≥100（精簡）＋ THHT＋新聞／Wiki 正規化合併詞頻排序；4 字詞 80,772 筆、最大同碼 9、top-5 覆蓋 99.99%
-- 設定程式 →「輸入」新增「4 碼詞快拼（實驗）」：預設關閉、排列預設 THHT 且可自填 4 個 H/T、可匯入／原子替換 `word_quick.tsv`（0600）；引擎依偏好與 `size|mtime` 簽章安全重載，未匯入或缺表回落一般 CIN
-- 新增偏好鍵 `wordQuickEnabled`（預設 false）、`wordQuickPattern`（預設 THHT，schema `^[HT]{4}$`；schema 90→92 鍵）；詞碼表不內建不提交
+- 預設：Wiki 詞頻 ≥100（精簡）＋ **THTH（尾頭尾頭；人類較好記）**＋新聞／Wiki 正規化合併詞頻排序；4 字詞 80,772 筆、最大同碼 15、top-1 96.26%、top-5 99.99%（與 THHT 相比 top-1 僅差 0.27 個百分點）
+- 設定程式 →「輸入」新增「4 碼詞快拼（實驗）」：預設關閉、排列預設 THTH 且可自填 4 個 H/T、可匯入／原子替換 `word_quick.tsv`（0600）；引擎依偏好與 `size|mtime` 簽章安全重載，未匯入或缺表回落一般 CIN
+- 新增偏好鍵 `wordQuickEnabled`（預設 false）、`wordQuickPattern`（預設 THTH，schema `^[HT]{4}$`；schema 90→92 鍵）；詞碼表不內建不提交
 - 16 種排列量測與碰撞／限制寫入 `docs/audits/20270101-word-quickinput-poc.md`，設定 UI 只提供排列自填；`docs/usage.md`、App 說明同步
 
 ## [0.5.21-beta] - 2027-01-01

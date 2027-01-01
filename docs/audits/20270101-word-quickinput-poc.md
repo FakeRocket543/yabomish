@@ -6,8 +6,8 @@
 
 - 對象：**4 字詞**（不是 4 碼字）
 - 排列：每個位置對應第 1–4 字；`H`＝該字最短碼首碼、`T`＝尾碼
-  - 預設 **THHT** ＝第1字尾（T）＋第2字頭（H）＋第3字頭（H）＋第4字尾（T）
-  - 4 個位置共 16 種 H/T 排列，全部可由使用者自填（設定程式預設 THHT，欄位可輸入任何 4 個 H/T）
+  - 預設 **THTH** ＝第1字尾（T）＋第2字頭（H）＋第3字尾（T）＋第4字頭（H），即「尾頭尾頭」交替、只有 `TH` 重複兩次，便於記憶
+  - 4 個位置共 16 種 H/T 排列，全部可由使用者自填（設定程式預設 THTH，欄位可輸入任何 4 個 H/T）
 - 詞庫：萌典＋新聞詞全留；Wiki 詞頻 **≥100（精簡）** 收錄
 - 排序：新聞與 Wiki 各自總詞頻正規化後等權合併；**同碼候選全部保留，不為去重刪詞**（`WordQuickTable` 只對同一 code 內完全相同詞去重，上限 256 候選/碼）
 - 操作：4 碼打完顯示候選；Space 選第 1、`v/r/s/f` 選第 2–5（沿用 VRSF）、候選窗可選第 6 以後；`,,` 指令維持；關閉後回到一般 CIN
@@ -25,15 +25,16 @@
 | HTTH | 64,289 | 11 | 96.05% | 99.99% | |
 | HTTT | 62,310 | 13 | 95.58% | 99.98% | |
 | THHH | 65,696 | 17 | 96.73% | 99.99% | top-1 次高 |
-| **THHT（預設）** | 64,687 | **9** | 96.53% | **99.99%** | 最大同碼最低（高覆蓋群中） |
-| THTH | 64,126 | 15 | 96.26% | 99.99% | |
+| THHT | 64,687 | **9** | 96.53% | **99.99%** | 最大同碼最低（高覆蓋群中）；top-1 比 THTH 高 0.27pp |
+| **THTH（預設）** | 64,126 | 15 | 96.26% | **99.99%** | 尾頭尾頭、最好記；6 碼超過 9 同碼（最多 15）、130 碼超過 5 同碼 |
 | THTT | 62,563 | 12 | 95.70% | 99.97% | |
 | TTHH | 63,600 | 13 | 95.86% | 99.98% | |
 | TTHT | 62,011 | 11 | 95.59% | 99.99% | |
 | TTTH | 61,995 | 13 | 95.47% | 99.97% | |
 | TTTT | 59,897 | 25 | 94.74% | 99.92% | |
 
-- top-1／top-5 為各排列產生表的分數覆蓋率（新聞＋Wiki 正規化合併）；同碼最大可達 100（HHHH），THHT 最大 9。
+- top-1／top-5 為各排列產生表的分數覆蓋率（新聞＋Wiki 正規化合併）；同碼最大可達 100（HHHH），THTH 最大 15（`ajoj`）、6 碼超過 9；THHT 最大 9、0 碼超過 9。
+- 預設由 THHT 改為 **THTH**：犧牲 top-1 0.27 個百分點（96.53%→96.26%），top-5 同為 99.99%，最大同碼 9→15，換取「尾頭尾頭」交替規則更好記；兩者皆可用設定排列欄位切換，其他排列由使用者自填並以 `--pattern` 產生。
 - 資料檔案（本機下載、未進 repo）：`~/Downloads/yabomish-wordquick-4code/{PATTERN}.tsv`、`manifest.csv`、`README.md`（共 16 份，每份約 2.4MB；各 80,772 詞）。
 - 重複／撞碼不會被視為錯誤：全部列入同碼候選，依詞頻排序；使用者可自行改排列而不影響引擎。
 - 16 種排列表僅寫在說明文件；設定 UI 只提供「排列」自填欄位，不列全部表格。
@@ -42,12 +43,12 @@
 
 設定程式 →「輸入」→「4 碼詞快拼（實驗）」：
 
-1. **排列**：預設 `THHT`，可自填 4 個 `H`/`T`（正規化大寫；需搭配 `tools/build_word_quick.py --pattern` 產生對應表）
+1. **排列**：預設 `THTH`（尾頭尾頭），可自填 4 個 `H`/`T`（正規化大寫；需搭配 `tools/build_word_quick.py --pattern` 產生對應表）
 2. **匯入詞碼表⋯**：選擇 `.tsv` 或 `.txt`；驗證 4 字母 code＋詞、UTF-8、≤64MB、≤500,000 行；原子寫入 `sharedDir/word_quick.tsv`（0600）並通知 IM 重載。若表頭有 `# word-quick pattern=XXXX`，排列會自動同步
 3. **啟用 4 碼詞快拼**：預設關閉；沒有有效詞碼表時即使勾選也不會生效（切回一般 CIN）；匯入後重新啟用
 4. 詞碼表路徑依 variant 隔離：`~/Library/Application Support/Yabomish/word_quick.tsv`（dev：`YabomishDev`；nano：`YabomishNano`）
 
-偏好鍵：`wordQuickEnabled`（bool，預設 `false`）、`wordQuickPattern`（string，預設 `THHT`，schema 格式 `^[HT]{4}$`）。
+偏好鍵：`wordQuickEnabled`（bool，預設 `false`）、`wordQuickPattern`（string，預設 `THTH`，schema 格式 `^[HT]{4}$`）。
 
 ## 引擎行為
 
@@ -55,7 +56,7 @@
 - `InputEngine.setWordQuickMode(enabled:table:)`：直接注入模式（測試／PoC）
 - `InputEngine.reloadWordQuick(enabled:tablePath:)`：由偏好＋固定路徑載入；以 `size|mtime` 簽章快取，未變不重讀 2.4MB 表；停用或缺表／壞表時安全回落一般 CIN
 - 觸發點：`InputEngine.loadTable()`、`activateServer`、`prefsChanged` 背景通知、`reloadTables`（匯入詞碼表）
-- `WordQuickPattern`：`H/T` 4 碼驗證；無效值回落 `THHT`
+- `WordQuickPattern`：`H/T` 4 碼驗證；無效值回落 `THTH`
 - `IMEPreferences.wordQuickEnabled` 讓引擎可測試地讀取設定；`DefaultPreferences` 橋接 `YabomishPrefs`
 
 ## 建表
@@ -66,11 +67,11 @@ python3 tools/build_word_quick.py \
   --moedict /path/to/dict-revised.json.xz \
   --news data/news_word_freq.tsv \
   --wiki-freq /tmp/wiki_4char_freq.tsv \
-  --threshold 100 --pattern THHT \
-  --output /tmp/wordquick-thht-100.tsv
+  --threshold 100 --pattern THTH \
+  --output /tmp/wordquick-thth-100.tsv
 ```
 
-其他排列：把 `--pattern` 改成 16 種 H/T 之一（例：`HHHH`、`TTHH`、`TTTT`）；重複候選全部保留。
+其他排列：把 `--pattern` 改成 16 種 H/T 之一（例：`HHHH`、`THHT`、`TTHH`、`TTTT`）；重複候選全部保留。設定 UI 的排列欄位只做偏好記錄與表頭一致性提示，實際碼由匯入的詞碼表決定。
 
 ## 邊界與未做
 
@@ -83,7 +84,7 @@ python3 tools/build_word_quick.py \
 
 ## 驗證
 
-- `./yabomish.sh test`：**1055 passed, 0 failed**（含 WordQuick 解析／引擎流程／`reloadWordQuick` 缺表、停用、快取、回落 CIN／排列驗證；schema 92 鍵與 CLI/skill 測試）
+- `./yabomish.sh test`：**1055 passed, 0 failed**（含 WordQuick 解析／引擎流程／`reloadWordQuick` 缺表、停用、快取、回落 CIN／排列驗證 THTH 預設；schema 92 鍵與 CLI/skill 測試）
 - 真實資料建表（修訂表頭前後資料列逐位元相同）：`words=80772 codes=64687 max_per_code=9 missing=0`
 - `./yabomish.sh build full`（含 Prefs app）與 `./yabomish.sh build nano`：成功
 - `python3 tools/gen_prefs_table.py --check`：92 鍵同步；`ruby tools/check-variant-matrix.rb`、`bash -n yabomish.sh`、`git diff --check`、`py_compile`：通過

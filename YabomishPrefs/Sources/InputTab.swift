@@ -105,7 +105,7 @@ struct InputTab: View {
 
                 // ── 4 碼詞快拼（實驗）──
                 SettingsSection(title: "4 碼詞快拼（實驗）",
-                                footnote: "4 字詞每字取 1 碼：H＝首碼、T＝尾碼；預設 THHT＝第1字尾＋第2字頭＋第3字頭＋第4字尾。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由 tools/build_word_quick.py 以本機 liu.cin 與開放詞頻產生後匯入，不內建字表。其他排列可自填 4 個 H/T；16 種排列表與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
+                                footnote: "4 字詞每字取 1 碼：H＝首碼、T＝尾碼；預設 THTH＝第1字尾＋第2字頭＋第3字尾＋第4字頭（尾頭尾頭）。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由 tools/build_word_quick.py 以本機 liu.cin 與開放詞頻產生後匯入，不內建字表。其他排列可自填 4 個 H/T；16 種排列表與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
                     ToggleRow(label: "啟用 4 碼詞快拼", icon: "text.word.spacing",
                               desc: "以 4 個字母查 4 字詞；關閉時維持一般嘸蝦米",
                               on: $store.wordQuickEnabled)
@@ -126,7 +126,7 @@ struct InputTab: View {
                                 Text(wordQuickSummary)
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             } else if !wordQuickImported {
-                                Text("請以 tools/build_word_quick.py 產生 .tsv（預設 Wiki ≥100、THHT）後匯入")
+                                Text("請以 tools/build_word_quick.py 產生 .tsv（預設 Wiki ≥100、THTH）後匯入")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -147,7 +147,7 @@ struct InputTab: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 Text("排列").font(Typo.body)
-                                TextField("THHT", text: $wordQuickPatternDraft)
+                                TextField("THTH", text: $wordQuickPatternDraft)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 13, design: .monospaced))
                                     .frame(width: 72)
@@ -160,7 +160,7 @@ struct InputTab: View {
                                 Text("目前詞碼表標頭為 \(header)；請確認排列一致或重新產生對應的表。")
                                     .font(Typo.caption).foregroundStyle(.orange)
                             } else {
-                                Text("預設 THHT（尾頭頭尾）；可自填 4 個 H/T，搭配 --pattern 產生詞碼表。")
+                                Text("預設 THTH（尾頭尾頭）；可自填 4 個 H/T，搭配 --pattern 產生詞碼表。")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -228,7 +228,7 @@ struct InputTab: View {
                 wordQuickPatternError = nil
                 if store.wordQuickPattern != newValue { store.wordQuickPattern = newValue }
             } else {
-                wordQuickPatternError = "需為 4 個 H／T（例：THHT）"
+                wordQuickPatternError = "需為 4 個 H／T（例：THTH）"
             }
         }
         .alert(importAlertTitle,
@@ -309,7 +309,7 @@ struct InputTab: View {
     private func commitWordQuickPattern() {
         let candidate = wordQuickPatternDraft.uppercased()
         guard WordQuickPattern.isValid(candidate) else {
-            wordQuickPatternError = "需為 4 個 H／T（例：THHT）"
+            wordQuickPatternError = "需為 4 個 H／T（例：THTH）"
             return
         }
         wordQuickPatternDraft = candidate

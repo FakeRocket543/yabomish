@@ -82,8 +82,8 @@
 
 ### 4 碼詞快拼（實驗）怎麼用？
 
-- 預設關閉；設定程式 →「輸入」→「4 碼詞快拼（實驗）」：排列預設 `THHT`（尾頭頭尾；H＝首碼、T＝尾碼），可自填 4 個 `H`/`T`
-- 先用 `tools/build_word_quick.py` 以本機 `liu.cin`＋開放詞頻產生 `.tsv`（預設 Wiki ≥100、`--pattern THHT`），再到設定程式「匯入詞碼表⋯」
+- 預設關閉；設定程式 →「輸入」→「4 碼詞快拼（實驗）」：排列預設 `THTH`（尾頭尾頭；H＝首碼、T＝尾碼），可自填 4 個 `H`/`T`
+- 先用 `tools/build_word_quick.py` 以本機 `liu.cin`＋開放詞頻產生 `.tsv`（預設 Wiki ≥100、`--pattern THTH`），再到設定程式「匯入詞碼表⋯」
 - 匯入後啟用：打 4 個字母查 4 字詞，Space 選第1、`v/r/s/f` 選第2–5、候選窗可選第6以後；同碼候選全部保留
 - 詞碼表存於 Application Support/`word_quick.tsv`（0600），不內建字表；16 種排列統計與限制見 `docs/audits/20270101-word-quickinput-poc.md`
 

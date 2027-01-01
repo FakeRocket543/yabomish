@@ -38,7 +38,7 @@ func testWordQuickTableParsing() {
     check(WordQuickPattern.isValid("thht"), "lowercase H/T pattern accepted")
     check(!WordQuickPattern.isValid("HHHX"), "non-H/T pattern rejected")
     checkEqual(WordQuickPattern.normalized("hhhh"), "HHHH", "valid pattern uppercased")
-    checkEqual(WordQuickPattern.normalized("xxxx"), "THHT", "invalid pattern falls back to default THHT")
+    checkEqual(WordQuickPattern.normalized("xxxx"), "THTH", "invalid pattern falls back to default THTH")
 }
 
 func testWordQuickReload() {
@@ -144,6 +144,6 @@ func testOptionalWordQuickGeneratedTable() {
     }
     checkEqual(table.codeLength, 4, "generated word quick code length 4")
     check(table.codeCount > 60000 && table.wordCount > 80000,
-          "generated THHT/100 table contains expected volume")
+          "generated 4-code/100 table contains expected volume")
     check(table.lookup("aaaa").contains("不鏽鋼杯"), "generated table lookup keeps top word")
 }

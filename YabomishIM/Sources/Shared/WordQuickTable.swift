@@ -3,7 +3,7 @@ import Foundation
 /// User-selectable 4-code H/T pattern for word abbreviations.
 /// Position i belongs to character i: H = first code letter, T = last code letter.
 enum WordQuickPattern {
-    static let defaultPattern = "THHT"
+    static let defaultPattern = "THTH"
 
     static func isValid(_ raw: String) -> Bool {
         let s = raw.uppercased()

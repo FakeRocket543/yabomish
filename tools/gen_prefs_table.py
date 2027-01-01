@@ -154,7 +154,7 @@ KEY_META = {
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
     "wordQuickEnabled": {"description": "4 碼詞快拼（實驗；預設關；需先匯入 sharedDir/word_quick.tsv）"},
-    "wordQuickPattern": {"default": "THHT", "pattern": r"^[HT]{4}$", "description": "4 碼詞排列：每位置 H=首碼／T=尾碼（預設 THHT；可自填 4 個 H/T，搭配 build_word_quick.py --pattern）"},
+    "wordQuickPattern": {"default": "THTH", "pattern": r"^[HT]{4}$", "description": "4 碼詞排列：每位置 H=首碼／T=尾碼（預設 THTH＝尾頭尾頭；可自填 4 個 H/T，搭配 build_word_quick.py --pattern）"},
     "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
     "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除；0–10 秒）"},
     "afmInEnglishMode": {"depends_on": [{"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},

@@ -1835,9 +1835,9 @@
     },
     "wordQuickPattern": {
       "type": "string",
-      "default": "THHT",
+      "default": "THTH",
       "group": "輸入",
-      "description": "4 碼詞排列：每位置 H=首碼／T=尾碼（預設 THHT；可自填 4 個 H/T，搭配 build_word_quick.py --pattern）",
+      "description": "4 碼詞排列：每位置 H=首碼／T=尾碼（預設 THTH＝尾頭尾頭；可自填 4 個 H/T，搭配 build_word_quick.py --pattern）",
       "variants": [
         "stable",
         "dev",
