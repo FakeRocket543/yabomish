@@ -93,3 +93,4 @@ python3 tools/build_word_quick.py \
 - `./yabomish.sh build full`（含 Prefs app）與 `./yabomish.sh build nano`：成功
 - `python3 tools/gen_prefs_table.py --check`：92 鍵同步；`ruby tools/check-variant-matrix.rb`、`bash -n yabomish.sh`、`git diff --check`、`py_compile`：通過
 - 實際啟動 built `YabomishPrefs.app`（隔離 suite）目視確認「輸入」頁「4 碼詞快拼（實驗）」區塊、排列欄位與未匯入提示正常顯示
+- Dev 0.5.21-beta-dev（commit `50ea6eb`，HHHH 表）：實際以測試文字客戶端切 dev 中文模式操作——一般字 `a`＋Space→「對」、`ab`＋Space→「鎮」；4 碼詞 `caoo` 顯示候選「中華民國」，Space→「中華民國」。確認一般 CIN 單字與 HHHH 4 碼詞同時可用
