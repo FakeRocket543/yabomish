@@ -53,4 +53,8 @@ extension YabomishPrefs {
         get { snapshotValue(\.wordQuickAdvEnabled) }
         set { defaults.set(newValue, forKey: "wordQuickAdvEnabled"); refreshSnapshot() }
     }
+    static var wordQuickGeneralDictEnabled: Bool {
+        get { snapshotValue(\.wordQuickGeneralDictEnabled) }
+        set { defaults.set(newValue, forKey: "wordQuickGeneralDictEnabled"); refreshSnapshot() }
+    }
 }

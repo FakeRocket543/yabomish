@@ -95,6 +95,7 @@ struct YabomishPrefs {
         var wordQuickUseNews = true
         var wordQuickWikiThreshold = 100
         var wordQuickAdvEnabled = false
+        var wordQuickGeneralDictEnabled = false
         var regionVariant = "tw"
         var charSuggest = true
         var emojiSuggest = true
@@ -214,6 +215,7 @@ struct YabomishPrefs {
         let wqThreshold = defaults.object(forKey: "wordQuickWikiThreshold") as? Int ?? 100
         s.wordQuickWikiThreshold = [50, 100, 200].contains(wqThreshold) ? wqThreshold : 100
         s.wordQuickAdvEnabled = defaults.object(forKey: "wordQuickAdvEnabled") as? Bool ?? false
+        s.wordQuickGeneralDictEnabled = defaults.object(forKey: "wordQuickGeneralDictEnabled") as? Bool ?? false
         s.regionVariant = defaults.string(forKey: "regionVariant") ?? "tw"
         s.charSuggest = defaults.object(forKey: "charSuggest") as? Bool ?? true
         s.emojiSuggest = defaults.object(forKey: "emojiSuggest") as? Bool ?? true

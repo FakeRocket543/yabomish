@@ -162,6 +162,7 @@ KEY_META = {
     "wordQuickUseNews": {"description": "蝦米詞快拼語料：新聞詞頻（預設開）"},
     "wordQuickWikiThreshold": {"default": 100, "allowed": [50, 100, 200], "description": "蝦米詞快拼 Wiki 詞頻門檻（50 廣／100 精簡／200 嚴）"},
     "wordQuickAdvEnabled": {"description": "蝦米詞快拼 adv（納入專業詞庫詞彙並優先；專業詞庫頁開關）"},
+    "wordQuickGeneralDictEnabled": {"description": "蝦米詞快拼一般詞庫（納入一般詞庫頁已啟用的一般詞典詞彙並優先；一般詞庫頁開關）"},
     "afmCandidateCount": {"min": 1, "max": 3, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 候選數（1–3）"},
     "afmDisplayTimeout": {"min": 0.0, "max": 10.0, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 建議顯示秒數（0=不清除；0–10 秒）"},
     "afmInEnglishMode": {"depends_on": [{"key": "afmSuggest", "equals": True}], "description": "英數模式 AFM 續寫 opt-in"},

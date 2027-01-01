@@ -81,6 +81,12 @@ struct GeneralDomainsTab: View {
 
     var body: some View {
         SettingsPage {
+            SettingsSection(title: "詞快拼一般詞庫（一般詞典）",
+                            footnote: "開啟後，於輸入頁「蝦米詞快拼 → 生成詞碼表…」會納入本頁已啟用的一般詞典（成語、萌典詞組、地名、俗諺等）詞彙並優先排序（本機生成、不上傳、不打包衍生表）。") {
+                ToggleRow(label: "啟用詞快拼一般詞庫", icon: "text.badge.plus",
+                          desc: "一般詞典詞彙納入蝦米詞快拼並優先；生成詞碼表時套用本頁已啟用的詞庫",
+                          on: $store.wordQuickGeneralDictEnabled)
+            }
             // toolbar 已移除（main.swift w.toolbar=nil），頁首內容不會再被半透明材質蓋住
             HStack {
                 SettingsHeader("一般詞庫")
