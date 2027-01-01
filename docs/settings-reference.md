@@ -5,7 +5,7 @@
 > IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`
 > 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。
 
-共 90 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
+共 98 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
 `defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發
 `com.yabomish.prefsChanged` 分散式通知。
 
@@ -134,6 +134,19 @@
 | 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
 |---|---|---|---|---|
 | `domainOrder` | string_array | `[]` | 不含 nano | 專業詞庫排序（字串陣列） |
+
+## 輸入
+
+| 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
+|---|---|---|---|---|
+| `wordQuickAdvEnabled` | bool | `false` |  | 蝦米詞快拼 adv（納入專業詞庫詞彙並優先；專業詞庫頁開關） |
+| `wordQuickEnabled` | bool | `false` |  | 蝦米詞快拼（實驗；3／4 碼詞輸入；預設關；需先匯入 sharedDir/word_quick.tsv） |
+| `wordQuickPattern` | string | `"HHHH"` | 格式：^[HT]{4}$ | 4 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHHH＝每字首碼；可自填 4 個 H/T，搭配 build_word_quick.py --pattern） |
+| `wordQuickPattern3` | string | `"HHH"` | 格式：^[HT]{3}$ | 3 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHH＝每字首碼；可自填 3 個 H/T，搭配 build_word_quick.py --pattern3） |
+| `wordQuickUseMoedict` | bool | `true` |  | 蝦米詞快拼語料：萌典（預設開） |
+| `wordQuickUseNews` | bool | `true` |  | 蝦米詞快拼語料：新聞詞頻（預設開） |
+| `wordQuickUseWiki` | bool | `true` |  | 蝦米詞快拼語料：維基詞頻（預設開） |
+| `wordQuickWikiThreshold` | int | `100` | 允許：50／100／200 | 蝦米詞快拼 Wiki 詞頻門檻（50 廣／100 精簡／200 嚴） |
 
 ## 其他
 

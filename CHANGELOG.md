@@ -2,7 +2,21 @@
 
 ## [Unreleased]
 
-## [0.5.21-beta] - 2027-01-01
+### 實驗（分支 feat/word-quickinput）
+
+- 新增可關閉的詞快拼 PoC：`WordQuickTable`、`InputEngine.setWordQuickMode`；**混合模式**保留一般 CIN 單字（1–3 碼前綴、snippet、fuzzy、autoCommit、VRSF 不再攔一般前綴），3 碼合併一般 CIN 字與 3 字詞候選、4 碼合併一般 CIN 精確候選（優先）與 2／4 字詞候選（去重；無精確 CIN 字時詞優先於 fuzzy）；同碼詞沿用 VRSF（Space 第1、v/r/s/f 第2–5）並可用候選窗選第6以後
+- **2／3／4 字詞合併同一張表**：4 字 HHHH（4 碼）、3 字 HHH（3 碼）、2 字 HTHT（4 碼，每字首碼＋尾碼）；`WordQuickTable` 支援混合 `codeLengths [3,4]`、loader 上限 1,000,000 行；`InputEngine` 依 3／4 碼接受詞候選
+- 新增 `tools/build_word_quick.py`（讀使用者自備 `liu.cin`＋開放詞頻，裝置端建表，不提交字表）與 `tools/build_wiki_word_freq.py`（`--lengths 2,3,4`）；各字長內新聞／Wiki 50:50 正規化排序
+- 預設 Wiki 詞頻 ≥100（精簡）＋ **4字 HHHH、3字 HHH、2字 HTHT**；合併表 559,152 詞、199,808 碼、14.4MB：2字 230,017（top-1 96.11%、max 47）、3字 248,363（HHH 撞碼重：平均 14.24、max 227、top-1 65.86%、top-5 91.52%）、4字 80,772（top-1 96.80%、max 100）；全表 top-1 85.75%、top-5 97.20%
+- 術語：以 3／4 碼用於詞輸入稱「詞快拼」；以嘸蝦米字表為基礎稱「蝦米詞快拼」，以倉頡字表為基礎稱「倉頡詞快拼」（尚未實作）
+- 設定程式 →「輸入」新增「蝦米詞快拼（實驗）」：預設關閉、4字排列預設 HHHH、3字排列預設 HHH、2字固定 HTHT、可生成／匯入／原子替換 `word_quick.tsv`（0600）；引擎依偏好與 `size|mtime` 簽章安全重載，未匯入或缺表回落一般 CIN；詞快拼開啟但候選窗為固定／橫排時顯示「游標跟隨＋直排」建議與一鍵切換（不強制，保留 fallback）
+- 本機 Swift 生成器 `WordQuickGenerator`＋設定頁「生成詞碼表…」sheet：讀本機 `liu.cin`＋自選來源資料夾（自動下載路徑或 repo）自動偵測語料，依所選排列生成；**不上傳、不內建、不打包衍生詞碼表**，輸出只留本機 0600；與 Python 參考表位元組一致。倉頡詞快拼可直接採用／匯入生成結果（不需裝置端生成，待多字表平台）
+- 啟動前可選語料（萌典／維基／新聞）與 Wiki 詞頻門檻 50／100／200（三級）；「專業詞庫」頁新增詞快拼 adv 開關，生成時納入已啟用專業詞庫詞彙並優先（+0.5 boost）
+- 新增偏好鍵 `wordQuickEnabled`（false）、`wordQuickPattern`（HHHH）、`wordQuickPattern3`（HHH）、`wordQuickUseMoedict/Wiki/News`（true）、`wordQuickWikiThreshold`（100，allowed 50/100/200）、`wordQuickAdvEnabled`（false）；schema 90→98 鍵；詞碼表不內建不提交
+- 修正右下浮動模式指示器：放大字體級距時整體（背景、留白、全形 badge 空間）等比放大，不再固定 68×32；新增 policy 測試
+- 16 種排列量測與碰撞／限制寫入 `docs/audits/20270101-word-quickinput-poc.md`，設定 UI 只提供排列自填；`docs/usage.md`、App 說明同步
+
+## [0.6.1-beta] - 2027-01-02
 
 ### 新增
 

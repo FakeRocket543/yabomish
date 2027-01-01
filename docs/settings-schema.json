@@ -1816,6 +1816,141 @@
           "equals": true
         }
       ]
+    },
+    "wordQuickAdvEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "輸入",
+      "description": "蝦米詞快拼 adv（納入專業詞庫詞彙並優先；專業詞庫頁開關）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "wordQuickEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "輸入",
+      "description": "蝦米詞快拼（實驗；3／4 碼詞輸入；預設關；需先匯入 sharedDir/word_quick.tsv）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "wordQuickPattern": {
+      "type": "string",
+      "default": "HHHH",
+      "group": "輸入",
+      "description": "4 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHHH＝每字首碼；可自填 4 個 H/T，搭配 build_word_quick.py --pattern）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "pattern": "^[HT]{4}$"
+    },
+    "wordQuickPattern3": {
+      "type": "string",
+      "default": "HHH",
+      "group": "輸入",
+      "description": "3 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHH＝每字首碼；可自填 3 個 H/T，搭配 build_word_quick.py --pattern3）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "pattern": "^[HT]{3}$"
+    },
+    "wordQuickUseMoedict": {
+      "type": "bool",
+      "default": true,
+      "group": "輸入",
+      "description": "蝦米詞快拼語料：萌典（預設開）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "wordQuickUseNews": {
+      "type": "bool",
+      "default": true,
+      "group": "輸入",
+      "description": "蝦米詞快拼語料：新聞詞頻（預設開）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "wordQuickUseWiki": {
+      "type": "bool",
+      "default": true,
+      "group": "輸入",
+      "description": "蝦米詞快拼語料：維基詞頻（預設開）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "wordQuickWikiThreshold": {
+      "type": "int",
+      "default": 100,
+      "group": "輸入",
+      "description": "蝦米詞快拼 Wiki 詞頻門檻（50 廣／100 精簡／200 嚴）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "allowed": [
+        50,
+        100,
+        200
+      ]
     }
   },
   "profiles": {

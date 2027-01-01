@@ -175,6 +175,8 @@ extension YabomishInputController {
             let idx = self.candidateIndex(of: text)
             self.engine.selectCandidate(at: idx)
         }
+        // 蝦米詞快拼（3／4 碼詞快拼）偏好／詞碼表可能剛在設定程式變更；共用簽章快取，未變不重讀。
+        engine.reloadWordQuickFromPrefs()
         // Reset engine state for new session
         engine.handleEscape()
         engine.clearCandidates()
@@ -363,7 +365,13 @@ extension YabomishInputController {
     // MARK: - CIN Import (delegates to CINImportCoordinator)
 
     static func promptImportCIN() { CINImportCoordinator.promptImportCIN() }
-    static func reloadTable() { CINImportCoordinator.reloadTable() }
+    static func reloadTable() {
+        CINImportCoordinator.reloadTable()
+        activeSession?.engine.reloadWordQuickFromPrefs()
+    }
+    static func reloadWordQuickSettings() {
+        activeSession?.engine.reloadWordQuickFromPrefs()
+    }
     static func importCIN(from url: URL, attachedTo window: NSWindow?) {
         CINImportCoordinator.importCIN(from: url, attachedTo: window)
     }

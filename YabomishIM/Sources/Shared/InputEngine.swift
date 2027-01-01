@@ -106,6 +106,10 @@ final class InputEngine {
     private var _currentSnippet: String?
     private var _isWildcard = false
     private var _isEnglishMode = false
+    /// Experimental word-abbreviation mode (opt-in via setWordQuickMode).
+    private var _wordQuickTable: WordQuickTable?
+    private var _wordQuickEnabled = false
+    private var _wordQuickSignature: String?
     private var _lastCommitted = ""
     var _lastCommittedText: String { _lastCommitted }
     private var _prevCommitted = ""
@@ -142,6 +146,98 @@ final class InputEngine {
     var afmContextText: String { sync { _afmContext } }
     var currentCandidates: [String] { sync { _currentCandidates } }
     var isEnglishMode: Bool { sync { _isEnglishMode } }
+    var isWordQuickMode: Bool { sync { _wordQuickEnabled && _wordQuickTable != nil } }
+    var wordQuickCodeLength: Int { sync { _wordQuickTable?.codeLength ?? 0 } }
+    /// Enable/disable the experimental word-quick mode. Normal CIN behavior is
+    /// unchanged when disabled; tables are loaded from user-generated data.
+    func setWordQuickMode(enabled: Bool, table: WordQuickTable? = nil) { sync {
+        if let table { _wordQuickTable = table; _wordQuickSignature = nil }
+        _wordQuickEnabled = enabled && _wordQuickTable != nil
+        resetWordQuickComposingLocked()
+    } }
+
+    private func resetWordQuickComposingLocked() {
+        _isWildcard = false
+        _currentSnippet = nil
+        _currentCandidates = []
+        _resetComposing()
+    }
+
+    private static func wordQuickFileSignature(_ path: String) -> String? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+              let size = (attrs[.size] as? NSNumber)?.int64Value else { return nil }
+        let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return "\(size)|\(mtime)"
+    }
+
+    /// Reload the word-quick table from the fixed sharedDir path according to prefs.
+    /// Returns whether word-quick is active after the reload. Table parse is cached by
+    /// path signature so activation/prefs notifications do not re-read a 2.4 MB TSV.
+    @discardableResult
+    func reloadWordQuickFromPrefs() -> Bool {
+        reloadWordQuick(enabled: prefs.wordQuickEnabled, tablePath: AppConstants.wordQuickPath)
+    }
+
+    /// Testable reload entry: loads `tablePath` when enabled and falls back to normal
+    /// CIN mode when disabled or when the table is missing/invalid.
+    @discardableResult
+    func reloadWordQuick(enabled: Bool, tablePath: String) -> Bool {
+        if !enabled {
+            sync {
+                if _wordQuickEnabled {
+                    _wordQuickEnabled = false
+                    _wordQuickSignature = nil
+                    resetWordQuickComposingLocked()
+                }
+            }
+            return false
+        }
+
+        guard let signature = Self.wordQuickFileSignature(tablePath) else {
+            sync {
+                _wordQuickTable = nil
+                _wordQuickSignature = nil
+                if _wordQuickEnabled {
+                    _wordQuickEnabled = false
+                    resetWordQuickComposingLocked()
+                }
+            }
+            return false
+        }
+
+        var cachedTable: WordQuickTable?
+        sync {
+            if _wordQuickSignature == signature, let table = _wordQuickTable {
+                cachedTable = table
+            }
+        }
+        if let table = cachedTable {
+            sync {
+                if !_wordQuickEnabled {
+                    setWordQuickMode(enabled: true, table: table)
+                    _wordQuickSignature = signature
+                }
+            }
+            return true
+        }
+
+        guard let table = WordQuickTable(contentsOf: tablePath) else {
+            sync {
+                _wordQuickTable = nil
+                _wordQuickSignature = nil
+                if _wordQuickEnabled {
+                    _wordQuickEnabled = false
+                    resetWordQuickComposingLocked()
+                }
+            }
+            return false
+        }
+        sync {
+            setWordQuickMode(enabled: true, table: table)
+            _wordQuickSignature = signature
+        }
+        return true
+    }
     var isZhuyinMode: Bool { sync { reverseModes.isZhuyinMode } }
     var isPinyinMode: Bool { sync { reverseModes.isPinyinMode } }
     var isSameSoundMode: Bool { sync { reverseModes.isSameSoundMode } }
@@ -179,6 +275,7 @@ final class InputEngine {
 
     func loadTable() {
         cinTable.reload()
+        reloadWordQuickFromPrefs()
     }
 
     // MARK: - Public API (called by KeyboardViewController)
@@ -209,7 +306,8 @@ final class InputEngine {
         }
 
         let newComposing = _composing + char
-        let maxLen = cinTable.maxCodeLength
+        let maxLen = max(cinTable.maxCodeLength,
+                         _wordQuickEnabled && !_isEnglishMode ? (_wordQuickTable?.codeLength ?? 0) : 0)
 
         if newComposing.count > maxLen {
             // If the new (longer) code is itself a snippet or a snippet prefix,
@@ -238,7 +336,7 @@ final class InputEngine {
 
         _refreshCandidates()
 
-        if _currentCandidates.isEmpty && _composing.count >= cinTable.maxCodeLength && !_isWildcard {
+        if _currentCandidates.isEmpty && _composing.count >= maxLen && !_isWildcard {
             #if !MINIMAL
             if !UserSnippets.shared.hasPrefix(_composing) {
                 _resetComposing(); return
@@ -249,7 +347,8 @@ final class InputEngine {
         }
 
         if prefs.autoCommit &&
-           _currentCandidates.count == 1 && _composing.count >= 2 && !_canExtendCode(_composing) {
+           _currentCandidates.count == 1 && _composing.count >= 2 &&
+           !_canExtendCode(_composing) && !_wordQuickHasPrefix(_composing) {
             _commitFirstCandidate(); return
         }
 
@@ -404,7 +503,8 @@ final class InputEngine {
         guard !_isPinMode else { return false }
         let map: [(String, Int)] = [("v", 1), ("r", 2), ("s", 3), ("f", 4)]
         for (letter, idx) in map {
-            if char == letter && _currentCandidates.count > idx && !cinTable.hasPrefix(_composing + letter) {
+            if char == letter && _currentCandidates.count > idx &&
+                !cinTable.hasPrefix(_composing + letter) {
                 _commitText(_currentCandidates[idx]); return true
             }
         }
@@ -558,19 +658,52 @@ final class InputEngine {
         #endif
     }
 
+    private func _wordQuickHasPrefix(_ code: String) -> Bool {
+        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable else { return false }
+        return table.hasPrefix(code)
+    }
+
+    /// Matching 4-code words at exact word code length (nil/empty outside that).
+    private func _wordQuickCandidates(_ code: String) -> [String] {
+        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable,
+              table.acceptsCodeLength(code.count), !code.contains("*") else { return [] }
+        return table.lookup(code)
+    }
+
+    /// Append words not already visible, preserving ordinary CIN candidates ahead of them.
+    private func _appendWordQuick(_ words: [String]) {
+        guard !words.isEmpty else { return }
+        var seen = Set(_currentCandidates)
+        for word in words where seen.insert(word).inserted {
+            _currentCandidates.append(word)
+        }
+    }
+
     private func _refreshCandidates() {
         _currentSnippet = nil
         let code = _composing
+        let wordQuick = _wordQuickCandidates(code)
         if _inputMode == .j {
             _currentCandidates = cinTable.lookup(code + ",") + cinTable.lookup(code + ".")
             #if !MINIMAL
             _appendSnippetIfNeeded()
             #endif
+            _appendWordQuick(wordQuick)
             return
         }
         let raw = _isWildcard ? cinTable.wildcardLookup(code) : cinTable.lookup(code)
         _currentCandidates = ranker.rank(raw: raw, code: code, prev: _lastCommitted,
                                          mode: _inputMode, cinTable: cinTable, freqTracker: freqTracker)
+
+        // If there is no exact CIN candidate but a 4-code word matches, prefer the
+        // word over fuzzy CIN approximations (word codes are exact lookups).
+        if _currentCandidates.isEmpty && !wordQuick.isEmpty {
+            _currentCandidates = wordQuick
+            #if !MINIMAL
+            _appendSnippetIfNeeded()
+            #endif
+            return
+        }
 
         // Fuzzy match: if no candidates, try adjacent-key substitution
         if _currentCandidates.isEmpty && !_isWildcard && code.count >= 2 && prefs.fuzzyMatch {
@@ -583,6 +716,7 @@ final class InputEngine {
         #if !MINIMAL
         _appendSnippetIfNeeded()
         #endif
+        _appendWordQuick(wordQuick)
     }
 
     #if !MINIMAL

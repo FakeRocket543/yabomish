@@ -78,11 +78,14 @@ enum ModeIndicatorPolicy {
         fullWidth ? "全" : ""
     }
 
-    /// Selection indicator size grows only when the full-width badge is visible.
+    /// 浮動指示器整體（含背景、留白與「全」badge）隨字體級距等比放大；
+    /// 小於等於預設 13pt 時維持原本最小點擊尺寸 68×32。
     static func floatingSize(iconSize rawIconSize: CGFloat, fullWidth: Bool) -> CGSize {
         let iconSize = normalizedFloatingFontSize(rawIconSize)
-        let width = max(iconSize + 24, floatingMinWidth) + (fullWidth ? 24 : 0)
-        let height = max(floatingHeight, iconSize + 8)
+        let scale = max(1, iconSize / floatingFontSizeDefault)
+        let width = max(iconSize + 24, ceil(floatingMinWidth * scale))
+            + (fullWidth ? ceil(24 * scale) : 0)
+        let height = max(iconSize + 8, ceil(floatingHeight * scale))
         return CGSize(width: width, height: height)
     }
 

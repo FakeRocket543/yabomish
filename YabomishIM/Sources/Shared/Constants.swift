@@ -42,6 +42,7 @@ enum AppConstants {
             "commands.json", "ai-endpoints.json",
             "user_snippets.json", "tables/user_shortcuts.txt",
             "liu.cin", "liu.bin", "debug.log", "debug.log.old",
+            "word_quick.tsv",
         ] {
             let p = path + "/" + name
             if fm.fileExists(atPath: p) {
@@ -61,4 +62,5 @@ enum AppConstants {
     }
     static var freqPath: String { sharedDir + "/freq.db" }
     static var tablesDir: String { sharedDir + "/tables" }
+    static var wordQuickPath: String { sharedDir + "/word_quick.tsv" }
 }

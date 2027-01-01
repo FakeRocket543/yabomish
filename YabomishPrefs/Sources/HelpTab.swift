@@ -102,6 +102,15 @@ struct HelpTab: View {
                     "修改後打 ,,RL + Space 即時重載",
                 ])
 
+                guide("蝦米詞快拼（實驗）", icon: "text.word.spacing", steps: [
+                    "詞快拼＝以 3 或 4 碼輸入詞；以嘸蝦米字表為基礎稱「蝦米詞快拼」，以倉頡字表為基礎稱「倉頡詞快拼」（尚未實作）",
+                    "設定程式 →「輸入」→「蝦米詞快拼（實驗）」：先選語料（萌典／維基／新聞；Wiki 門檻 50 廣／100 精簡／200 嚴）、4字預設 HHHH、3字預設 HHH（可自填 H/T）、2字固定 HTHT；「專業詞庫」頁可開詞快拼 adv",
+                    "本機生成：輸入頁「生成詞碼表…」選來源資料夾（自動下載路徑或 repo，自動偵測萌典 JSON／新聞、Wiki 詞頻 TSV），按生成即可、不需自行匯入；Swift 本機處理、不上傳、不內建、不打包衍生表",
+                    "混合模式：一般嘸蝦米單字照常打；3 碼時一般 CIN 字優先再接 3 字詞，4 碼時一般 CIN 字優先再接 2／4 字詞；Space 選第1、v/r/s/f 選第2–5，候選窗可選第6以後；同碼候選全部保留",
+                    "候選建議：詞快拼候選量大（3字最多 227、2字 47、4字 100），建議候選窗「游標跟隨＋直排」；設定頁在固定窗／橫排時會提示並可一鍵切換（保留固定窗 fallback）",
+                    "3 字 HHH 撞碼嚴重（平均 14.2 詞/碼、最大 227、top-5 91.5%）；詞碼表存於 Application Support/\(dataDirName)/word_quick.tsv；量測與限制見 docs/audits/20270101-word-quickinput-poc.md",
+                ])
+
                 guide("固定同碼字排序", icon: "pin.fill", steps: [
                     "打 ,,PIN + Space 進入固定排序模式",
                     "輸入碼（如 hj），候選字列表出現",
@@ -122,7 +131,7 @@ struct HelpTab: View {
                     "omp 不會自動掃描 repo 的 skills，需以 omp --skill=skills/yabomish-settings 載入，或把該目錄複製／連結到 agent 的 skills 目錄",
                     "載入後直接對 agent 說：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」。agent 會先讀 schema、驗證，再用 tools/yabomishctl.py 寫入並廣播 com.yabomish.prefsChanged",
                     "也可自己執行：python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable；set typewriterSoundEnabled true（schema／get／validate／set／apply／profile／backup／restore）",
-                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 90 鍵見 docs/settings-reference.md",
+                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 98 鍵見 docs/settings-reference.md",
                 ])
 
                 guide("翻譯", icon: "translate", steps: [

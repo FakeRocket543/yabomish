@@ -16,6 +16,8 @@ docs/*
 doct/
 jingjing_ti_dictionary.txt
 liu.cin
+word_quick*.tsv
+wordquick_sources/
 *.dmg
 Yabomish-*-beta.*.zip
 dmg_staging/
