@@ -555,6 +555,20 @@ struct ShortcutTab: View {
                 Button("查詢") { searchCorpus() }
                     .disabled(corpusQuery.count < 2)
             }
+            if corpusQuery.trimmingCharacters(in: .whitespaces).count >= 2,
+               !corpusQueryTokens.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("斷詞：")
+                        .font(Typo.caption)
+                        .foregroundStyle(.secondary)
+                    Text(corpusQueryTokens.joined(separator: " ／ "))
+                        .font(Typo.body)
+                        .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("corpusSegmentationPreview")
+                .accessibilityLabel("斷詞預覽：\(corpusQueryTokens.joined(separator: "、"))")
+            }
             if !corpusResults.isEmpty {
                 let found = corpusResults.filter { !$0.words.isEmpty }
                 if found.isEmpty {
@@ -601,6 +615,11 @@ struct ShortcutTab: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+
+    /// 查詢文字的繁中斷詞預覽（NLTokenizer；純本機，無模型下載）。
+    private var corpusQueryTokens: [String] {
+        ChineseWordSegmenter.words(in: corpusQuery.trimmingCharacters(in: .whitespaces))
     }
 
     private func exportCorpusCSV(_ hits: [CorpusHit]) {

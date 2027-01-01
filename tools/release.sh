@@ -176,7 +176,7 @@ build_im() {
     swiftc_universal "$IM_APP/Contents/MacOS/$exe" \
         -module-name YabomishIM \
         -sdk "$(xcrun --show-sdk-path)" -O $flags \
-        -framework AVFoundation -framework Carbon \
+        -framework AVFoundation -framework Carbon -framework NaturalLanguage \
         "${srcs[@]}"
     ok "YabomishIM.app [$mode] build ${STAMP}.${HASH}"
 }
@@ -211,7 +211,7 @@ build_prefs() {
         -module-name YabomishPrefs \
         -sdk "$(xcrun --show-sdk-path)" -O $prefs_flags \
         -framework SwiftUI -framework AppKit -framework UniformTypeIdentifiers \
-        -framework AVFoundation \
+        -framework AVFoundation -framework NaturalLanguage \
         "${PLUGIN_FLAGS[@]}" \
         "$PREFS_DIR"/Sources/*.swift \
         "$ROOT/YabomishIM/Sources/Shared/ContextProfile.swift" \
@@ -224,7 +224,8 @@ build_prefs() {
         "$ROOT/YabomishIM/Sources/Shared/SoundEffectPolicy.swift" \
         "$ROOT/YabomishIM/Sources/Shared/OutlinedLabel.swift" \
         "$ROOT/YabomishIM/Sources/Shared/WordQuickTable.swift" \
-        "$ROOT/YabomishIM/Sources/Shared/WordQuickGenerator.swift"
+        "$ROOT/YabomishIM/Sources/Shared/WordQuickGenerator.swift" \
+        "$ROOT/YabomishIM/Sources/Shared/ChineseWordSegmenter.swift"
     # Shared/ 下的 UserEnglishDict、AIKeychain、AIConfigValidation、OutlinedLabel 與 IM 共用，
     # 須與 yabomish.sh build_prefs 同步（單獨編 Prefs/Sources 會缺型別）
     if [ "$mode" != "nano" ]; then

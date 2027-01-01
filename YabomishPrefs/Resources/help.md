@@ -165,3 +165,5 @@
 - 網站手冊：site/ 目錄的 Astro 站台，章節內容在 site/src/content/chapters/
 - 本頁下方「使用方法」與「快捷鍵速查」為 App 內速查版
 - 完整設定鍵參考（98 鍵，給進階使用者/AI 助手）：`docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；CLI：`python3 tools/yabomishctl.py`）；設定程式與 IM 共用 UserDefaults suite，GUI 與 CLI 修改自動 `postChange()`，手動 `defaults write` 需重啟或補發 `com.yabomish.prefsChanged`
+
+- 快捷碼頁「詞庫查詢」支援繁中斷詞預覽（macOS NaturalLanguage `NLTokenizer`，本機、不需下載模型；#85）。
