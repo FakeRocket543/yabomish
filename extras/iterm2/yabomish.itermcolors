@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Ansi 0 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.109804</real>
+    <key>Green Component</key>
+    <real>0.101961</real>
+    <key>Blue Component</key>
+    <real>0.137255</real>
+  </dict>
+  <key>Ansi 1 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.878431</real>
+    <key>Green Component</key>
+    <real>0.352941</real>
+    <key>Blue Component</key>
+    <real>0.309804</real>
+  </dict>
+  <key>Ansi 2 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.498039</real>
+    <key>Green Component</key>
+    <real>0.705882</real>
+    <key>Blue Component</key>
+    <real>0.419608</real>
+  </dict>
+  <key>Ansi 3 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.878431</real>
+    <key>Green Component</key>
+    <real>0.662745</real>
+    <key>Blue Component</key>
+    <real>0.309804</real>
+  </dict>
+  <key>Ansi 4 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.435294</real>
+    <key>Green Component</key>
+    <real>0.658824</real>
+    <key>Blue Component</key>
+    <real>0.862745</real>
+  </dict>
+  <key>Ansi 5 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.780392</real>
+    <key>Green Component</key>
+    <real>0.490196</real>
+    <key>Blue Component</key>
+    <real>1.000000</real>
+  </dict>
+  <key>Ansi 6 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.337255</real>
+    <key>Green Component</key>
+    <real>0.713725</real>
+    <key>Blue Component</key>
+    <real>0.760784</real>
+  </dict>
+  <key>Ansi 7 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.776471</real>
+    <key>Green Component</key>
+    <real>0.756863</real>
+    <key>Blue Component</key>
+    <real>0.717647</real>
+  </dict>
+  <key>Ansi 8 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.541176</real>
+    <key>Green Component</key>
+    <real>0.513725</real>
+    <key>Blue Component</key>
+    <real>0.470588</real>
+  </dict>
+  <key>Ansi 9 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>1.000000</real>
+    <key>Green Component</key>
+    <real>0.482353</real>
+    <key>Blue Component</key>
+    <real>0.447059</real>
+  </dict>
+  <key>Ansi 10 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.607843</real>
+    <key>Green Component</key>
+    <real>0.831373</real>
+    <key>Blue Component</key>
+    <real>0.498039</real>
+  </dict>
+  <key>Ansi 11 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>1.000000</real>
+    <key>Green Component</key>
+    <real>0.835294</real>
+    <key>Blue Component</key>
+    <real>0.501961</real>
+  </dict>
+  <key>Ansi 12 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.549020</real>
+    <key>Green Component</key>
+    <real>0.784314</real>
+    <key>Blue Component</key>
+    <real>1.000000</real>
+  </dict>
+  <key>Ansi 13 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.843137</real>
+    <key>Green Component</key>
+    <real>0.650980</real>
+    <key>Blue Component</key>
+    <real>1.000000</real>
+  </dict>
+  <key>Ansi 14 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.494118</real>
+    <key>Green Component</key>
+    <real>0.878431</real>
+    <key>Blue Component</key>
+    <real>0.917647</real>
+  </dict>
+  <key>Ansi 15 Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.956863</real>
+    <key>Green Component</key>
+    <real>0.945098</real>
+    <key>Blue Component</key>
+    <real>0.917647</real>
+  </dict>
+  <key>Background Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.050980</real>
+    <key>Green Component</key>
+    <real>0.047059</real>
+    <key>Blue Component</key>
+    <real>0.070588</real>
+  </dict>
+  <key>Foreground Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.925490</real>
+    <key>Green Component</key>
+    <real>0.913725</real>
+    <key>Blue Component</key>
+    <real>0.886275</real>
+  </dict>
+  <key>Bold Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>1.000000</real>
+    <key>Green Component</key>
+    <real>1.000000</real>
+    <key>Blue Component</key>
+    <real>1.000000</real>
+  </dict>
+  <key>Cursor Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.937255</real>
+    <key>Green Component</key>
+    <real>0.478431</real>
+    <key>Blue Component</key>
+    <real>0.290196</real>
+  </dict>
+  <key>Cursor Text Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.050980</real>
+    <key>Green Component</key>
+    <real>0.047059</real>
+    <key>Blue Component</key>
+    <real>0.070588</real>
+  </dict>
+  <key>Selection Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.172549</real>
+    <key>Green Component</key>
+    <real>0.164706</real>
+    <key>Blue Component</key>
+    <real>0.219608</real>
+  </dict>
+  <key>Selected Text Color</key>
+  <dict>
+    <key>Color Space</key>
+    <string>sRGB</string>
+    <key>Red Component</key>
+    <real>0.956863</real>
+    <key>Green Component</key>
+    <real>0.945098</real>
+    <key>Blue Component</key>
+    <real>0.917647</real>
+  </dict>
+</dict>
+</plist>
