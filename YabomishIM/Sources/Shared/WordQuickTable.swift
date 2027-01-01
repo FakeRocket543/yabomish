@@ -1,0 +1,69 @@
+import Foundation
+
+/// Experimental word-abbreviation lookup table (4-code THHT PoC).
+///
+/// Entries are generated on-device from the user's own Boshiamy table and open
+/// word-frequency corpora; no Boshiamy-derived table is bundled in the app.
+final class WordQuickTable {
+    let codeLength: Int
+    private let wordsByCode: [String: [String]]
+    private let wordCountValue: Int
+
+    var isEmpty: Bool { wordsByCode.isEmpty }
+    var codeCount: Int { wordsByCode.count }
+    var wordCount: Int { wordCountValue }
+
+    init(entries: [String: [String]], codeLength: Int = 4) {
+        let len = max(1, min(8, codeLength))
+        self.codeLength = len
+        var map: [String: [String]] = [:]
+        var total = 0
+        for (rawCode, words) in entries {
+            let code = rawCode.lowercased()
+            guard code.count == len,
+                  code.unicodeScalars.allSatisfy({ $0.value >= 97 && $0.value <= 122 }) else { continue }
+            var seen = Set<String>()
+            var kept: [String] = []
+            for w in words where !w.isEmpty && seen.insert(w).inserted {
+                kept.append(w)
+                if kept.count >= 256 { break }
+            }
+            if !kept.isEmpty {
+                map[code] = kept
+                total += kept.count
+            }
+        }
+        self.wordsByCode = map
+        self.wordCountValue = total
+    }
+
+    /// Load TSV: `<code>\t<word>[\t...]`; lines starting with `#` are comments.
+    /// Rows are expected in priority order (highest merged frequency first).
+    convenience init?(contentsOf path: String, codeLength: Int = 4,
+                      maxBytes: Int64 = 64_000_000, maxLines: Int = 500_000) {
+        let fm = FileManager.default
+        guard let attrs = try? fm.attributesOfItem(atPath: path),
+              let size = (attrs[.size] as? NSNumber)?.int64Value,
+              size <= maxBytes,
+              let content = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+        var entries: [String: [String]] = [:]
+        var lines = 0
+        content.enumerateLines { line, stop in
+            lines += 1
+            if lines > maxLines { stop = true; return }
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty || t.hasPrefix("#") { return }
+            let parts = t.split(separator: "\t", maxSplits: 2).map(String.init)
+            guard parts.count >= 2 else { return }
+            let code = parts[0].lowercased()
+            let word = parts[1].trimmingCharacters(in: .whitespaces)
+            guard code.count == codeLength, !word.isEmpty else { return }
+            entries[code, default: []].append(word)
+        }
+        self.init(entries: entries, codeLength: codeLength)
+    }
+
+    func lookup(_ code: String) -> [String] {
+        wordsByCode[code.lowercased()] ?? []
+    }
+}

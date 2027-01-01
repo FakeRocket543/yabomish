@@ -2689,6 +2689,9 @@ testClipboardDeliveryPolicyProperties()
 testAuthorizedKeyAccountProperties()
 testCorpusAllowlistProperties()
 testCINFuzzProperties()
+testWordQuickTableParsing()
+testWordQuickEngineFlow()
+testOptionalWordQuickGeneratedTable()
 
 // Security regressions
 testSecurityCINScriptInjectionIsInert()

@@ -106,6 +106,9 @@ final class InputEngine {
     private var _currentSnippet: String?
     private var _isWildcard = false
     private var _isEnglishMode = false
+    /// Experimental word-abbreviation mode (opt-in via setWordQuickMode).
+    private var _wordQuickTable: WordQuickTable?
+    private var _wordQuickEnabled = false
     private var _lastCommitted = ""
     var _lastCommittedText: String { _lastCommitted }
     private var _prevCommitted = ""
@@ -142,6 +145,18 @@ final class InputEngine {
     var afmContextText: String { sync { _afmContext } }
     var currentCandidates: [String] { sync { _currentCandidates } }
     var isEnglishMode: Bool { sync { _isEnglishMode } }
+    var isWordQuickMode: Bool { sync { _wordQuickEnabled && _wordQuickTable != nil } }
+    var wordQuickCodeLength: Int { sync { _wordQuickTable?.codeLength ?? 0 } }
+    /// Enable/disable the experimental word-quick mode. Normal CIN behavior is
+    /// unchanged when disabled; tables are loaded from user-generated data.
+    func setWordQuickMode(enabled: Bool, table: WordQuickTable? = nil) { sync {
+        if let table { _wordQuickTable = table }
+        _wordQuickEnabled = enabled && _wordQuickTable != nil
+        _isWildcard = false
+        _currentSnippet = nil
+        _currentCandidates = []
+        _resetComposing()
+    } }
     var isZhuyinMode: Bool { sync { reverseModes.isZhuyinMode } }
     var isPinyinMode: Bool { sync { reverseModes.isPinyinMode } }
     var isSameSoundMode: Bool { sync { reverseModes.isSameSoundMode } }
@@ -206,6 +221,38 @@ final class InputEngine {
         if _isInCommaCommand {
             _commaCommandBuffer += char; _composing = ",," + _commaCommandBuffer
             _notifyComposing(); return
+        }
+
+        // Experimental word-quick mode: fixed-length word abbreviation lookup,
+        // bypassing CIN prefix/snippet/frequency logic.
+        if _wordQuickEnabled, let table = _wordQuickTable, !_isEnglishMode {
+            let lower = char.lowercased()
+            if lower.count == 1, let scalar = lower.unicodeScalars.first,
+               scalar.value >= 97 && scalar.value <= 122 {
+                _currentSnippet = nil
+                _isWildcard = false
+                let newCode = _composing + lower
+                if newCode.count > table.codeLength {
+                    if !_currentCandidates.isEmpty {
+                        _commitFirstCandidate()
+                        _composing = lower
+                        _currentCandidates = []
+                    } else {
+                        _resetComposing()
+                        return
+                    }
+                } else {
+                    _composing = newCode
+                }
+                if _composing.count == table.codeLength {
+                    _currentCandidates = table.lookup(_composing)
+                } else {
+                    _currentCandidates = []
+                }
+                _notifyComposing()
+                _notifyCandidates()
+                return
+            }
         }
 
         let newComposing = _composing + char
@@ -404,7 +451,8 @@ final class InputEngine {
         guard !_isPinMode else { return false }
         let map: [(String, Int)] = [("v", 1), ("r", 2), ("s", 3), ("f", 4)]
         for (letter, idx) in map {
-            if char == letter && _currentCandidates.count > idx && !cinTable.hasPrefix(_composing + letter) {
+            if char == letter && _currentCandidates.count > idx &&
+                (_wordQuickEnabled || !cinTable.hasPrefix(_composing + letter)) {
                 _commitText(_currentCandidates[idx]); return true
             }
         }
@@ -561,6 +609,10 @@ final class InputEngine {
     private func _refreshCandidates() {
         _currentSnippet = nil
         let code = _composing
+        if _wordQuickEnabled, let table = _wordQuickTable {
+            _currentCandidates = code.count == table.codeLength ? table.lookup(code) : []
+            return
+        }
         if _inputMode == .j {
             _currentCandidates = cinTable.lookup(code + ",") + cinTable.lookup(code + ".")
             #if !MINIMAL
