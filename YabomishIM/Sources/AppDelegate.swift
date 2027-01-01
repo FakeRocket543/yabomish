@@ -44,6 +44,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // 音效開關可能在偏好設定開啟；等 snapshot 更新後在背景預載，不阻塞通知處理
             DispatchQueue.main.async {
                 YabomishPrefs.refreshSnapshot()
+                YabomishInputController.reloadWordQuickSettings()
                 SoundEffectPlayer.shared.refreshEnabledState()
             }
             // 去抖 0.5s：連續 prefsChanged（如拖曳字級）只重載一次網域詞庫

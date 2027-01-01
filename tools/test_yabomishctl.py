@@ -42,7 +42,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_schema_has_constraints_and_profiles(self):
         keys = self.schema["keys"]
-        self.assertEqual(len(keys), 90)
+        self.assertEqual(len(keys), 92)
         self.assertTrue(keys["aiAPIKey"]["sensitive"])
         self.assertFalse(keys["aiAPIKey"]["writable"])
         self.assertTrue(keys["aiCommand"]["risky"])
@@ -51,6 +51,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(keys["afmCandidateCount"]["min"], 1)
         self.assertEqual(keys["afmCandidateCount"]["max"], 3)
         self.assertEqual(keys["aiBaseURL"]["default"], "http://127.0.0.1:11434/v1")
+        self.assertEqual(keys["wordQuickPattern"]["default"], "THHT")
+        self.assertEqual(keys["wordQuickPattern"]["pattern"], r"^[HT]{4}$")
+        self.assertFalse(keys["wordQuickEnabled"]["default"])
         self.assertNotIn("nano", keys["aiCommand"]["variants"])
         self.assertIn("nano", keys["modeIndicatorStyle"]["variants"])
         self.assertFalse(keys["pendingInputMode"]["writable"])
@@ -82,6 +85,8 @@ class SchemaTests(unittest.TestCase):
             ("translationCustomCommands", '{"hk":"zh"}'),
             ("translationCustomCommands", '{"hk":"en","HK":"ja"}'),
             ("syncFolder", 123),
+            ("wordQuickPattern", "HHHA"),
+            ("wordQuickPattern", "thht"),
             ("pendingInputMode", "x"),  # internal
             ("bigramSuggest", True),  # deprecated
         ]
@@ -105,6 +110,8 @@ class SchemaTests(unittest.TestCase):
             ("currentContext", "tw"),
             ("currentContext", ""),
             ("modeIndicatorStyle", "both"),
+            ("wordQuickPattern", "THHT"),
+            ("wordQuickPattern", "HHHH"),
         ]
         for key, value in good:
             self.assertEqual(yc.validate_value(key, value, keys[key]), [], f"unexpected error for {key}={value!r}")

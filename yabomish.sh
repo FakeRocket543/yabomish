@@ -280,7 +280,8 @@ build_prefs() {
         "$IM_SRC/Shared/StatusIndicatorPolicy.swift" \
         "$IM_SRC/Shared/TranslationSupport.swift" \
         "$IM_SRC/Shared/SoundEffectPolicy.swift" \
-        "$IM_SRC/Shared/OutlinedLabel.swift"
+        "$IM_SRC/Shared/OutlinedLabel.swift" \
+        "$IM_SRC/Shared/WordQuickTable.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     if [ "$MODE" != "min" ]; then
         if ! yb_generate_appintents_metadata "$PREFS_APP"; then

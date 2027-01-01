@@ -102,6 +102,13 @@ struct HelpTab: View {
                     "修改後打 ,,RL + Space 即時重載",
                 ])
 
+                guide("4 碼詞快拼（實驗）", icon: "text.word.spacing", steps: [
+                    "設定程式 →「輸入」→「4 碼詞快拼（實驗）」；預設關閉，排列預設 THHT（尾頭頭尾），其他排列可自填 4 個 H/T",
+                    "先用 tools/build_word_quick.py 以本機 liu.cin＋開放詞頻產生 .tsv（預設 Wiki ≥100、THHT），再到設定程式匯入詞碼表",
+                    "啟用後打 4 個字母查 4 字詞：Space 選第1、v/r/s/f 選第2–5，候選窗可選第6以後；同碼候選全部保留",
+                    "詞碼表存於 Application Support/\(dataDirName)/word_quick.tsv；16 種排列量測與限制見 docs/audits/20270101-word-quickinput-poc.md",
+                ])
+
                 guide("固定同碼字排序", icon: "pin.fill", steps: [
                     "打 ,,PIN + Space 進入固定排序模式",
                     "輸入碼（如 hj），候選字列表出現",
@@ -122,7 +129,7 @@ struct HelpTab: View {
                     "omp 不會自動掃描 repo 的 skills，需以 omp --skill=skills/yabomish-settings 載入，或把該目錄複製／連結到 agent 的 skills 目錄",
                     "載入後直接對 agent 說：「用 yabomish-settings skill，幫我開啟打字機音效、音量設 60%」。agent 會先讀 schema、驗證，再用 tools/yabomishctl.py 寫入並廣播 com.yabomish.prefsChanged",
                     "也可自己執行：python3 tools/yabomishctl.py get typewriterSoundEnabled --suite stable；set typewriterSoundEnabled true（schema／get／validate／set／apply／profile／backup／restore）",
-                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 90 鍵見 docs/settings-reference.md",
+                    "設定程式與 CLI 共用同一個 UserDefaults suite，改完即時生效；直接 defaults write 不會通知 IM，需重啟或補發 com.yabomish.prefsChanged。完整 92 鍵見 docs/settings-reference.md",
                 ])
 
                 guide("翻譯", icon: "translate", steps: [

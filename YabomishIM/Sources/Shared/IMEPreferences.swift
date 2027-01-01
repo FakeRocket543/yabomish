@@ -9,6 +9,7 @@ protocol IMEPreferences {
     var showCodeHint: Bool { get }
     var suggestStrategy: String { get }
     var wordCorpus: String { get }
+    var wordQuickEnabled: Bool { get }
     var charSuggest: Bool { get }
     var emojiSuggest: Bool { get }
     var emojiFirst: Bool { get }
@@ -38,6 +39,7 @@ final class DefaultPreferences: IMEPreferences {
     var showCodeHint: Bool { YabomishPrefs.showCodeHint }
     var suggestStrategy: String { YabomishPrefs.suggestStrategy }
     var wordCorpus: String { YabomishPrefs.wordCorpus }
+    var wordQuickEnabled: Bool { YabomishPrefs.wordQuickEnabled }
     var charSuggest: Bool { YabomishPrefs.charSuggest }
     var emojiSuggest: Bool { YabomishPrefs.emojiSuggest }
     var emojiFirst: Bool { YabomishPrefs.emojiFirst }

@@ -139,18 +139,18 @@ def main() -> int:
         code = build_code(cc, args.pattern)
         score = news.get(w, 0) / n_total + wiki.get(w, 0) / w_total
         entries[code].append((w, score))
-    out_rows = 0
-    max_per = 0
+    sorted_codes = sorted(entries)
+    out_rows = sum(len(entries[code]) for code in sorted_codes)
+    max_per = max((len(entries[code]) for code in sorted_codes), default=0)
     with open(args.output, "w", encoding="utf-8") as f:
         f.write(f"# word-quick pattern={args.pattern} wiki_threshold={args.threshold} "
-                f"source_words={len(words)} missing={missing}\n")
+                f"source_words={len(words)} words={out_rows} codes={len(entries)} "
+                f"max_per_code={max_per} missing={missing}\n")
         f.write("# code\tword\tscore\n")
-        for code in sorted(entries):
+        for code in sorted_codes:
             vals = sorted(entries[code], key=lambda x: (-x[1], -news.get(x[0], 0), -wiki.get(x[0], 0), x[0]))
-            max_per = max(max_per, len(vals))
             for w, score in vals:
                 f.write(f"{code}\t{w}\t{score:.9f}\n")
-                out_rows += 1
     print(f"word-quick: pattern={args.pattern} threshold={args.threshold} "
           f"words={out_rows} codes={len(entries)} max_per_code={max_per} missing={missing} -> {args.output}")
     return 0

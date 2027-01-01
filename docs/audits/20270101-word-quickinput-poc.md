@@ -1,21 +1,62 @@
-# 實驗：4 碼詞快拼（Word Quick PoC）
+# 實驗：4 碼詞快拼（Word Quick）
 
-此分支（`feat/word-quickinput`）只做可關閉的 PoC，不影響一般嘸蝦米輸入與 `,,` 指令；尚未接到設定 UI。
+此分支（`feat/word-quickinput`）做可關閉的 4 碼詞快拼，預設關閉；一般嘸蝦米輸入與 `,,` 指令不受影響。詞碼表不內建、不提交：由使用者用自己的 `liu.cin`＋開放詞頻在本機產生，再從設定程式匯入。
 
-## 規則（初版）
+## 規則
 
-- 對象：4 字詞
-- 排列：**THHT**＝首字第 1 碼 + 第 2 字尾碼 + 第 3 字尾碼 + 第 4 字尾碼；每字取最短且只含 `a–z` 的嘸蝦米碼
-- 詞庫：萌典＋新聞詞全留；Wiki 依 **詞頻 ≥100（預設精簡）** 收錄
-- 排序：新聞與 Wiki 各自總詞頻正規化後等權合併
+- 對象：**4 字詞**（不是 4 碼字）
+- 排列：每個位置對應第 1–4 字；`H`＝該字最短碼首碼、`T`＝尾碼
+  - 預設 **THHT** ＝第1字尾（T）＋第2字頭（H）＋第3字頭（H）＋第4字尾（T）
+  - 4 個位置共 16 種 H/T 排列，全部可由使用者自填（設定程式預設 THHT，欄位可輸入任何 4 個 H/T）
+- 詞庫：萌典＋新聞詞全留；Wiki 詞頻 **≥100（精簡）** 收錄
+- 排序：新聞與 Wiki 各自總詞頻正規化後等權合併；**同碼候選全部保留，不為去重刪詞**（`WordQuickTable` 只對同一 code 內完全相同詞去重，上限 256 候選/碼）
+- 操作：4 碼打完顯示候選；Space 選第 1、`v/r/s/f` 選第 2–5（沿用 VRSF）、候選窗可選第 6 以後；`,,` 指令維持；關閉後回到一般 CIN
 
-## 已落地
+## 16 種排列與量測（Wiki ≥100，每排列 80,772 詞）
 
-- `YabomishIM/Sources/Shared/WordQuickTable.swift`：讀取 `code<TAB>word` TSV，保留優先序、檔大小／行數上限
-- `InputEngine.setWordQuickMode(enabled:table:)`：可關閉的固定長度詞碼模式；空白選第 1、`v/r/s/f` 選第 2–5（沿用 VRSF）、候選窗可選第 6 以後；一般 CIN 流程不變
-- `tools/build_word_quick.py`：由使用者自己的 `liu.cin`（不提交）與開放語料在裝置端產表
-- `tools/build_wiki_word_freq.py`：從斷詞後文字重建 Wiki 4 字詞頻
-- `test_word_quick.swift`：解析／引擎流程／模式關閉回歸；可選以環境變數載入真實生成表
+| 排列 | 碼數 | 最大同碼 | top-1 詞頻覆蓋 | top-5 詞頻覆蓋 | 備註 |
+|---|---:|---:|---:|---:|---|
+| HHHH | 66,398 | 100 | 96.80% | 99.96% | top-1 最高但長尾最長 |
+| HHHT | 65,606 | 21 | 96.68% | 99.99% | |
+| HHTH | 65,854 | 20 | 96.64% | 99.99% | |
+| HHTT | 64,166 | 21 | 96.27% | 99.98% | |
+| HTHH | 65,174 | 25 | 96.48% | 99.98% | |
+| HTHT | 63,731 | 22 | 96.16% | 99.98% | |
+| HTTH | 64,289 | 11 | 96.05% | 99.99% | |
+| HTTT | 62,310 | 13 | 95.58% | 99.98% | |
+| THHH | 65,696 | 17 | 96.73% | 99.99% | top-1 次高 |
+| **THHT（預設）** | 64,687 | **9** | 96.53% | **99.99%** | 最大同碼最低（高覆蓋群中） |
+| THTH | 64,126 | 15 | 96.26% | 99.99% | |
+| THTT | 62,563 | 12 | 95.70% | 99.97% | |
+| TTHH | 63,600 | 13 | 95.86% | 99.98% | |
+| TTHT | 62,011 | 11 | 95.59% | 99.99% | |
+| TTTH | 61,995 | 13 | 95.47% | 99.97% | |
+| TTTT | 59,897 | 25 | 94.74% | 99.92% | |
+
+- top-1／top-5 為各排列產生表的分數覆蓋率（新聞＋Wiki 正規化合併）；同碼最大可達 100（HHHH），THHT 最大 9。
+- 資料檔案（本機下載、未進 repo）：`~/Downloads/yabomish-wordquick-4code/{PATTERN}.tsv`、`manifest.csv`、`README.md`（共 16 份，每份約 2.4MB；各 80,772 詞）。
+- 重複／撞碼不會被視為錯誤：全部列入同碼候選，依詞頻排序；使用者可自行改排列而不影響引擎。
+- 16 種排列表僅寫在說明文件；設定 UI 只提供「排列」自填欄位，不列全部表格。
+
+## 設定程式
+
+設定程式 →「輸入」→「4 碼詞快拼（實驗）」：
+
+1. **排列**：預設 `THHT`，可自填 4 個 `H`/`T`（正規化大寫；需搭配 `tools/build_word_quick.py --pattern` 產生對應表）
+2. **匯入詞碼表⋯**：選擇 `.tsv` 或 `.txt`；驗證 4 字母 code＋詞、UTF-8、≤64MB、≤500,000 行；原子寫入 `sharedDir/word_quick.tsv`（0600）並通知 IM 重載。若表頭有 `# word-quick pattern=XXXX`，排列會自動同步
+3. **啟用 4 碼詞快拼**：預設關閉；沒有有效詞碼表時即使勾選也不會生效（切回一般 CIN）；匯入後重新啟用
+4. 詞碼表路徑依 variant 隔離：`~/Library/Application Support/Yabomish/word_quick.tsv`（dev：`YabomishDev`；nano：`YabomishNano`）
+
+偏好鍵：`wordQuickEnabled`（bool，預設 `false`）、`wordQuickPattern`（string，預設 `THHT`，schema 格式 `^[HT]{4}$`）。
+
+## 引擎行為
+
+- `WordQuickTable`：讀 `code<TAB>word<TAB>score` TSV，保留順序、大小／行數上限、code 4 字母小寫化
+- `InputEngine.setWordQuickMode(enabled:table:)`：直接注入模式（測試／PoC）
+- `InputEngine.reloadWordQuick(enabled:tablePath:)`：由偏好＋固定路徑載入；以 `size|mtime` 簽章快取，未變不重讀 2.4MB 表；停用或缺表／壞表時安全回落一般 CIN
+- 觸發點：`InputEngine.loadTable()`、`activateServer`、`prefsChanged` 背景通知、`reloadTables`（匯入詞碼表）
+- `WordQuickPattern`：`H/T` 4 碼驗證；無效值回落 `THHT`
+- `IMEPreferences.wordQuickEnabled` 讓引擎可測試地讀取設定；`DefaultPreferences` 橋接 `YabomishPrefs`
 
 ## 建表
 
@@ -29,9 +70,21 @@ python3 tools/build_word_quick.py \
   --output /tmp/wordquick-thht-100.tsv
 ```
 
-## 邊界
+其他排列：把 `--pattern` 改成 16 種 H/T 之一（例：`HHHH`、`TTHH`、`TTTT`）；重複候選全部保留。
 
-- 不內建、不提交嘸蝦米或任何第三方字表；衍生詞碼表不進 repo
-- 尚未接 Prefs／命令列開關；需由後續 PR 接設定（精簡 ≥100／廣 ≥50／完整）
-- 3 字詞 HHH、2 字詞 4 碼等後續擴充尚未納入此 PoC
-- 已量測：THHT + wiki≥100 = 80,772 詞、64,687 碼、THHT 最大同碼 9；新聞＋Wiki 詞頻排序 top-5 覆蓋 99.99%
+## 邊界與未做
+
+- 不內建、不提交嘸蝦米或任何第三方字表；衍生詞碼表（含 Downloads 的 16 份）不進 repo
+- 尚未支援 3 字詞 HHH、2 字詞 4 碼；目前只做 4 字詞
+- 詞碼表未自動隨 `liu.cin` 更新重建；資料或用戶表改變後需重新產生／匯入
+- 只影響 4 字詞查詢；一般 CIN、注音／拼音反查、同音字、快捷碼、`,,` 指令不變
+- 候選排序目前依新聞＋Wiki 合併詞頻；未接個人學習排序
+- 全型／英文模式仍走原本流程；詞快拼只在中文模式字母輸入時啟用
+
+## 驗證
+
+- `./yabomish.sh test`：**1055 passed, 0 failed**（含 WordQuick 解析／引擎流程／`reloadWordQuick` 缺表、停用、快取、回落 CIN／排列驗證；schema 92 鍵與 CLI/skill 測試）
+- 真實資料建表（修訂表頭前後資料列逐位元相同）：`words=80772 codes=64687 max_per_code=9 missing=0`
+- `./yabomish.sh build full`（含 Prefs app）與 `./yabomish.sh build nano`：成功
+- `python3 tools/gen_prefs_table.py --check`：92 鍵同步；`ruby tools/check-variant-matrix.rb`、`bash -n yabomish.sh`、`git diff --check`、`py_compile`：通過
+- 實際啟動 built `YabomishPrefs.app`（隔離 suite）目視確認「輸入」頁「4 碼詞快拼（實驗）」區塊、排列欄位與未匯入提示正常顯示

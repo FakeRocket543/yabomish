@@ -109,6 +109,7 @@ final class InputEngine {
     /// Experimental word-abbreviation mode (opt-in via setWordQuickMode).
     private var _wordQuickTable: WordQuickTable?
     private var _wordQuickEnabled = false
+    private var _wordQuickSignature: String?
     private var _lastCommitted = ""
     var _lastCommittedText: String { _lastCommitted }
     private var _prevCommitted = ""
@@ -150,13 +151,93 @@ final class InputEngine {
     /// Enable/disable the experimental word-quick mode. Normal CIN behavior is
     /// unchanged when disabled; tables are loaded from user-generated data.
     func setWordQuickMode(enabled: Bool, table: WordQuickTable? = nil) { sync {
-        if let table { _wordQuickTable = table }
+        if let table { _wordQuickTable = table; _wordQuickSignature = nil }
         _wordQuickEnabled = enabled && _wordQuickTable != nil
+        resetWordQuickComposingLocked()
+    } }
+
+    private func resetWordQuickComposingLocked() {
         _isWildcard = false
         _currentSnippet = nil
         _currentCandidates = []
         _resetComposing()
-    } }
+    }
+
+    private static func wordQuickFileSignature(_ path: String) -> String? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+              let size = (attrs[.size] as? NSNumber)?.int64Value else { return nil }
+        let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return "\(size)|\(mtime)"
+    }
+
+    /// Reload the word-quick table from the fixed sharedDir path according to prefs.
+    /// Returns whether word-quick is active after the reload. Table parse is cached by
+    /// path signature so activation/prefs notifications do not re-read a 2.4 MB TSV.
+    @discardableResult
+    func reloadWordQuickFromPrefs() -> Bool {
+        reloadWordQuick(enabled: prefs.wordQuickEnabled, tablePath: AppConstants.wordQuickPath)
+    }
+
+    /// Testable reload entry: loads `tablePath` when enabled and falls back to normal
+    /// CIN mode when disabled or when the table is missing/invalid.
+    @discardableResult
+    func reloadWordQuick(enabled: Bool, tablePath: String) -> Bool {
+        if !enabled {
+            sync {
+                if _wordQuickEnabled {
+                    _wordQuickEnabled = false
+                    _wordQuickSignature = nil
+                    resetWordQuickComposingLocked()
+                }
+            }
+            return false
+        }
+
+        guard let signature = Self.wordQuickFileSignature(tablePath) else {
+            sync {
+                _wordQuickTable = nil
+                _wordQuickSignature = nil
+                if _wordQuickEnabled {
+                    _wordQuickEnabled = false
+                    resetWordQuickComposingLocked()
+                }
+            }
+            return false
+        }
+
+        var cachedTable: WordQuickTable?
+        sync {
+            if _wordQuickSignature == signature, let table = _wordQuickTable {
+                cachedTable = table
+            }
+        }
+        if let table = cachedTable {
+            sync {
+                if !_wordQuickEnabled {
+                    setWordQuickMode(enabled: true, table: table)
+                    _wordQuickSignature = signature
+                }
+            }
+            return true
+        }
+
+        guard let table = WordQuickTable(contentsOf: tablePath) else {
+            sync {
+                _wordQuickTable = nil
+                _wordQuickSignature = nil
+                if _wordQuickEnabled {
+                    _wordQuickEnabled = false
+                    resetWordQuickComposingLocked()
+                }
+            }
+            return false
+        }
+        sync {
+            setWordQuickMode(enabled: true, table: table)
+            _wordQuickSignature = signature
+        }
+        return true
+    }
     var isZhuyinMode: Bool { sync { reverseModes.isZhuyinMode } }
     var isPinyinMode: Bool { sync { reverseModes.isPinyinMode } }
     var isSameSoundMode: Bool { sync { reverseModes.isSameSoundMode } }
@@ -194,6 +275,7 @@ final class InputEngine {
 
     func loadTable() {
         cinTable.reload()
+        reloadWordQuickFromPrefs()
     }
 
     // MARK: - Public API (called by KeyboardViewController)

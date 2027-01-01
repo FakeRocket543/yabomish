@@ -34,6 +34,43 @@ func testWordQuickTableParsing() {
 
     let direct = WordQuickTable(entries: ["aaaa": ["測試詞", "測試詞", ""]], codeLength: 4)
     checkEqual(direct.lookup("AAAA"), ["測試詞"], "programmatic entries normalize and dedupe")
+
+    check(WordQuickPattern.isValid("thht"), "lowercase H/T pattern accepted")
+    check(!WordQuickPattern.isValid("HHHX"), "non-H/T pattern rejected")
+    checkEqual(WordQuickPattern.normalized("hhhh"), "HHHH", "valid pattern uppercased")
+    checkEqual(WordQuickPattern.normalized("xxxx"), "THHT", "invalid pattern falls back to default THHT")
+}
+
+func testWordQuickReload() {
+    let dir = wordQuickTempDir("reload")
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+    let path = dir + "/word_quick.tsv"
+    check(WordQuickTable(contentsOf: path) == nil, "missing table is rejected")
+    try? "thht\t詞甲\t0.9\nHHHH\t詞乙\t0.8\n".write(toFile: path, atomically: true, encoding: .utf8)
+
+    let engine = InputEngine(cinTable: CINTable())
+    check(engine.reloadWordQuick(enabled: true, tablePath: path), "reload enables word quick")
+    check(engine.isWordQuickMode, "word quick active after reload")
+    for ch in "thht" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates.first, "詞甲", "reloaded table supplies candidates")
+
+    // Disabling returns to ordinary CIN flow without resetting when already disabled.
+    check(!engine.reloadWordQuick(enabled: false, tablePath: path), "disabled reload returns false")
+    check(!engine.isWordQuickMode, "word quick inactive after disabling reload")
+    engine.handleLetter("t")
+    checkEqual(engine.composing, "t", "normal CIN flow after disabled reload")
+    engine.handleEscape()
+
+    // Re-enabling reuses a valid cached table; deleting it disables word quick.
+    check(engine.reloadWordQuick(enabled: true, tablePath: path), "re-enable with cached table")
+    check(engine.isWordQuickMode, "word quick active again")
+    try? FileManager.default.removeItem(atPath: path)
+    check(!engine.reloadWordQuick(enabled: false, tablePath: path), "disabled reload with missing table")
+    check(!engine.reloadWordQuick(enabled: true, tablePath: path), "missing table disables word quick")
+    check(!engine.isWordQuickMode, "word quick inactive when table missing")
+    engine.handleLetter("t")
+    checkEqual(engine.composing, "t", "CIN remains usable when table missing")
+    engine.handleEscape()
 }
 
 func testWordQuickEngineFlow() {

@@ -2691,6 +2691,7 @@ testCorpusAllowlistProperties()
 testCINFuzzProperties()
 testWordQuickTableParsing()
 testWordQuickEngineFlow()
+testWordQuickReload()
 testOptionalWordQuickGeneratedTable()
 
 // Security regressions

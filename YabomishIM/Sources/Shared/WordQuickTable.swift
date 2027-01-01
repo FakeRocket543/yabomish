@@ -1,6 +1,22 @@
 import Foundation
 
-/// Experimental word-abbreviation lookup table (4-code THHT PoC).
+/// User-selectable 4-code H/T pattern for word abbreviations.
+/// Position i belongs to character i: H = first code letter, T = last code letter.
+enum WordQuickPattern {
+    static let defaultPattern = "THHT"
+
+    static func isValid(_ raw: String) -> Bool {
+        let s = raw.uppercased()
+        return s.count == 4 && s.allSatisfy { $0 == "H" || $0 == "T" }
+    }
+
+    static func normalized(_ raw: String) -> String {
+        let s = raw.uppercased()
+        return isValid(s) ? s : defaultPattern
+    }
+}
+
+/// Experimental word-abbreviation lookup table (4-code word shorthand).
 ///
 /// Entries are generated on-device from the user's own Boshiamy table and open
 /// word-frequency corpora; no Boshiamy-derived table is bundled in the app.
