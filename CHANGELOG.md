@@ -4,6 +4,7 @@
 
 ### 新增
 
+- AFM 系統工具與 ACP host POC（#102／#103）：新增 `tools/afm_system_tools_poc.swift`（FoundationModels Tool 呼叫計算成功，EventKit/CoreLocation/WeatherKit 能力檢查）與 `tools/acp_host_poc.swift`（omp v19.9.1 ACP initialize protocolVersion 1＋LocalAuthentication 可用）；報告 `docs/audits/20270102-afm-system-tools-poc.md`、`docs/audits/20270102-acp-host-poc.md`。
 - Godclass 拆分（重構，行為不變）：`InputEngine` 1,016→789 行（抽出 delegate／WordQuickRuntime／host adapters／mode forwarders）、`InputTab` 658→180（抽出 WordQuickSettingsSection／PrefsFileImporter）、`ShortcutTab` 724→330（抽出 ShortcutFileStore／ShortcutCorpusSearch／ShortcutTab+Corpus／PrefsBinaryReader）。
 - 英文 embedding 相似詞／抽換詞面 POC（#94）：新增可重現腳本 `tools/en_embedding_poc.swift` 與報告 `docs/audits/20270102-english-embedding-substitution-poc.md`（word/sentence/contextual 實測；只作候選建議、不自動替換的護欄建議）。
 - 詞快拼補碼（#95）：4字排列可設 `HHHHT`（5碼）、3字可設 `HHHT`（4碼，末字尾碼），2字維持 `HTHT`，預設 `HHHH`／`HHH` 不變；`WordQuickTable` 支援 3/4/5 碼混表、`InputEngine` 前綴延後 auto-commit 與 5→4 backspace／6碼溢出；Prefs snapshot／store 保留補碼 pattern；Input 頁提供快速帶入按鈕；schema pattern regex 更新為 4/5 與 3/4；表頭 `codes3/codes4/max3/max4` 改以 3字／4字詞分組；Swift/Python 補碼表 byte-identical（289,231 碼、最大同碼 80）。
