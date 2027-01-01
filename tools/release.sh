@@ -215,6 +215,7 @@ build_prefs() {
         "${PLUGIN_FLAGS[@]}" \
         "$PREFS_DIR"/Sources/*.swift \
         "$ROOT/YabomishIM/Sources/Shared/ContextProfile.swift" \
+        "$ROOT/YabomishIM/Sources/Shared/CINTableProfile.swift" \
         "$ROOT/YabomishIM/Sources/Shared/UserEnglishDict.swift" \
         "$ROOT/YabomishIM/Sources/Shared/AIKeychain.swift" \
         "$ROOT/YabomishIM/Sources/Shared/AIConfigValidation.swift" \

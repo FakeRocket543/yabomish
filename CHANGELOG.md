@@ -4,6 +4,7 @@
 
 ### 新增
 
+- 多字表 Profile 與倉頡三代／五代／速成（#75／#78／#81）：設定 → 輸入新增「使用中字表」，可選嘸蝦米（預設）、倉頡三代、倉頡五代、倉頡速成；字表皆由使用者自備、不內建不打包；各表使用獨立 `.cin`／`.bin` 不覆蓋 `liu.cin`，`active_cin_table.txt` 記錄使用中字表（0600）。`CINTable._maxCodeLength` 改依實際碼長（支援 1–5 碼與速成 2 碼，空表保留 4 碼命令 fallback）；`,,` 命令保留；四碼快捷碼／空碼綁定的嘸蝦米假設仍待後續調整。
 - AFM 系統工具與 ACP host POC（#102／#103）：新增 `tools/afm_system_tools_poc.swift`（FoundationModels Tool 呼叫計算成功，EventKit/CoreLocation/WeatherKit 能力檢查）與 `tools/acp_host_poc.swift`（omp v19.9.1 ACP initialize protocolVersion 1＋LocalAuthentication 可用）；報告 `docs/audits/20270102-afm-system-tools-poc.md`、`docs/audits/20270102-acp-host-poc.md`。
 - Godclass 拆分（重構，行為不變）：`InputEngine` 1,016→789 行（抽出 delegate／WordQuickRuntime／host adapters／mode forwarders）、`InputTab` 658→180（抽出 WordQuickSettingsSection／PrefsFileImporter）、`ShortcutTab` 724→330（抽出 ShortcutFileStore／ShortcutCorpusSearch／ShortcutTab+Corpus／PrefsBinaryReader）。
 - 英文 embedding 相似詞／抽換詞面 POC（#94）：新增可重現腳本 `tools/en_embedding_poc.swift` 與報告 `docs/audits/20270102-english-embedding-substitution-poc.md`（word/sentence/contextual 實測；只作候選建議、不自動替換的護欄建議）。

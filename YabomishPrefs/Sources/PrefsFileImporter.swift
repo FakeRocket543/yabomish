@@ -30,29 +30,29 @@ enum PrefsFileImporter {
         return "\(n) 位元組"
     }
 
-    /// sharedDir/liu.cin 存在且非空時的位元組數；0 表示未匯入。
-    static func cinSize(inSharedDir sharedDir: String) -> Int64 {
-        let path = sharedDir + "/liu.cin"
-        return (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
-    }
-
-    /// 匯入字表／擴充表：寫入輸入法實際讀取的正規路徑（與 AppConstants.sharedDir 一致）：
-    /// 主表固定為 ~/Library/Application Support/Yabomish/liu.cin（IM 只認這個檔名），
+    /// 匯入字表／擴充表：`.cin` 寫入目前選定字表的獨立路徑（不覆蓋嘸蝦米 liu.cin）；
     /// 擴充表放入 tables/ 保留原檔名（CINTable.loadExtras 逐一把 *.txt 疊加上去）。
-    /// 回傳的 `cinChanged` 為 true 時，呼叫端應重新讀取 liu.cin 狀態。
-    static func importTable(from url: URL, sharedDir: String) -> (result: ImportResult, cinChanged: Bool) {
+    /// 回傳的 `cinChanged` 為 true 時，呼叫端應重新讀取字表狀態。
+    static func importTable(from url: URL, sharedDir: String,
+                            profile: CINTableProfile) -> (result: ImportResult, cinChanged: Bool) {
         switch url.pathExtension.lowercased() {
         case "cin":
-            return importFile(from: url, to: sharedDir + "/liu.cin", sharedDir: sharedDir, clearCompiledCache: true)
+            return importFile(from: url,
+                              to: profile.cinPath(baseDir: sharedDir),
+                              clearCompiledCache: true,
+                              clearBinPath: profile.binPath(baseDir: sharedDir),
+                              displayName: profile.displayName)
         case "txt":
-            return importFile(from: url, to: sharedDir + "/tables/" + url.lastPathComponent, sharedDir: sharedDir, clearCompiledCache: false)
+            return importFile(from: url, to: sharedDir + "/tables/" + url.lastPathComponent,
+                              clearCompiledCache: false, clearBinPath: nil, displayName: nil)
         default:
             return (ImportResult(success: false,
                                  message: "不支援的檔案類型「.\(url.pathExtension)」。\n請選擇 .cin 主字表或 .txt 擴充表。"), false)
         }
     }
 
-    private static func importFile(from src: URL, to dest: String, sharedDir: String, clearCompiledCache: Bool) -> (result: ImportResult, cinChanged: Bool) {
+    private static func importFile(from src: URL, to dest: String, clearCompiledCache: Bool,
+                                   clearBinPath: String?, displayName: String?) -> (result: ImportResult, cinChanged: Bool) {
         let fm = FileManager.default
         do {
             // 來源驗證：存在且非空
@@ -85,8 +85,8 @@ enum PrefsFileImporter {
             } else {
                 try fm.moveItem(atPath: tmp, toPath: dest)
             }
-            // 清除輸入法真正的編譯快取（liu.bin）；reload 端另有 mtime 檢查雙保險
-            if clearCompiledCache { try? fm.removeItem(atPath: sharedDir + "/liu.bin") }
+            // 清除輸入法真正的編譯快取（對應字表的 .bin）；reload 端另有 mtime 檢查雙保險
+            if clearCompiledCache, let clearBinPath { try? fm.removeItem(atPath: clearBinPath) }
             // 目的地驗證：存在且非空
             let destSize = (try? fm.attributesOfItem(atPath: dest)[.size] as? NSNumber)?.int64Value ?? 0
             guard fm.fileExists(atPath: dest), destSize > 0 else {
@@ -94,8 +94,9 @@ enum PrefsFileImporter {
             }
             // 通知輸入法即時重載（AppDelegate 監聽 com.yabomish.reloadTables）
             DistributedNotificationCenter.default().post(name: .init("com.yabomish.reloadTables"), object: nil)
+            let label = displayName.map { " \($0) 的" } ?? ""
             return (ImportResult(success: true,
-                                 message: "已匯入 \(src.lastPathComponent)（\(destSize) 位元組）→\n\(dest)\n輸入法已收到重載通知。"),
+                                 message: "已匯入\(label) \(src.lastPathComponent)（\(destSize) 位元組）→\n\(dest)\n輸入法已收到重載通知。"),
                     clearCompiledCache)
         } catch {
             return (ImportResult(success: false, message: error.localizedDescription), false)

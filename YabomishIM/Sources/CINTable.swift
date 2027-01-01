@@ -85,6 +85,8 @@ final class CINTable {
     var selKeys: [Character] { locked { _selKeys } }
     private var _cinName: String = ""
     var cinName: String { locked { _cinName } }
+    private var _tableID: String?
+    var tableID: String? { locked { _tableID } }
     var isEmpty: Bool { locked { entryCount == 0 && overlay.isEmpty } }
     private var _maxCodeLength: Int = 4
     var maxCodeLength: Int { locked { _maxCodeLength } }
@@ -92,62 +94,88 @@ final class CINTable {
     // MARK: - Load
 
     func reload() {
+        let baseDir = AppConstants.sharedDir
+        let profile = CINTableProfile.activeProfile(baseDir: baseDir)
+        let cinPath = profile.id == CINTableProfile.boshiamyID
+            ? AppConstants.cinPath
+            : profile.cinPath(baseDir: baseDir)
+        let binPath = profile.binPath(baseDir: baseDir)
         // 鎖外先確保編譯快取新鮮（必要時重編整份 .cin，秒級 I/O），
         // 避免重載期間以鎖阻塞每鍵的 lookup 熱路徑
-        Self.ensureFreshCompiledBin()
+        Self.ensureFreshCompiledBin(cinPath: cinPath, binPath: binPath)
         locked {
-            reloadLocked()
+            reloadLocked(profileID: profile.id, cinPath: cinPath, binPath: binPath, includeExtras: true)
         }
     }
 
-    /// 確保 sharedDir/liu.bin 比 liu.cin 新（mtime 檢查）；過舊或缺檔時重編。
+    /// Load an explicit profile from a base directory (tests / future tooling).
+    func load(profile: CINTableProfile, baseDir: String, includeExtras: Bool = true) {
+        let cinPath = (profile.id == CINTableProfile.boshiamyID && baseDir == AppConstants.sharedDir)
+            ? AppConstants.cinPath
+            : profile.cinPath(baseDir: baseDir)
+        let binPath = profile.binPath(baseDir: baseDir)
+        Self.ensureFreshCompiledBin(cinPath: cinPath, binPath: binPath)
+        locked {
+            reloadLocked(profileID: profile.id, cinPath: cinPath, binPath: binPath, includeExtras: includeExtras)
+        }
+    }
+
+    /// 確保 bin 比 cin 新（mtime 檢查）；過舊或缺檔時重編。
     /// 必須在鎖外呼叫（編譯是長 I/O）；並發重編為冪等操作，可接受。
-    private static func ensureFreshCompiledBin() {
+    private static func ensureFreshCompiledBin(cinPath: String, binPath: String) {
         let fm = FileManager.default
-        let cinPath = AppConstants.cinPath
-        let userBin = AppConstants.sharedDir + "/liu.bin"
         guard fm.fileExists(atPath: cinPath) else { return }
-        let binDate = (try? fm.attributesOfItem(atPath: userBin))?[.modificationDate] as? Date
+        let binDate = (try? fm.attributesOfItem(atPath: binPath))?[.modificationDate] as? Date
         let cinDate = (try? fm.attributesOfItem(atPath: cinPath))?[.modificationDate] as? Date
         if let binDate, let cinDate, binDate >= cinDate { return }
-        CINCompiler.compile(src: cinPath, dst: userBin)
+        CINCompiler.compile(src: cinPath, dst: binPath)
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: binPath)
     }
 
     /// reload 本體（須持鎖）
-    private func reloadLocked() {
+    private func reloadLocked(profileID: String, cinPath: String, binPath: String, includeExtras: Bool) {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _t2s = [:]; _s2t = [:]
+        _selKeys = Array("1234567890")
+        _cinName = ""
+        _tableID = profileID
 
-        // 1. Try mmap binary from shared dir
-        let userBin = AppConstants.sharedDir + "/liu.bin"
-        if FileManager.default.fileExists(atPath: userBin) {
-            loadBin(path: userBin)
+        // 1. Try mmap binary
+        if FileManager.default.fileExists(atPath: binPath) {
+            loadBin(path: binPath)
         }
         // 2. If no .bin, try compiling .cin → .bin on the fly
-        if entryCount == 0 {
-            let cinPath = AppConstants.cinPath
-            if FileManager.default.fileExists(atPath: cinPath) {
-                CINCompiler.compile(src: cinPath, dst: userBin)
-                if FileManager.default.fileExists(atPath: userBin) { loadBin(path: userBin) }
-                // Compile failed, try text fallback
-                if entryCount == 0 { parseCINIntoOverlay(path: cinPath) }
-            }
+        if entryCount == 0, FileManager.default.fileExists(atPath: cinPath) {
+            CINCompiler.compile(src: cinPath, dst: binPath)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: binPath)
+            if FileManager.default.fileExists(atPath: binPath) { loadBin(path: binPath) }
+            // Compile failed, try text fallback
+            if entryCount == 0 { parseCINIntoOverlay(path: cinPath) }
         }
-        // 3. Extras
-        loadExtras()
-        // 4. Char maps
-        loadCharMaps()
-        // 5. maxCodeLength
-        _maxCodeLength = 4
+        // 3. Extras: the legacy tables/*.txt expansion files are Boshiamy-specific;
+        // do not overlay them on Cangjie profiles (and do not make an absent
+        // Cangjie table look non-empty through Boshiamy extras).
+        if includeExtras {
+            if profileID == CINTableProfile.boshiamyID {
+                loadExtras()
+            }
+            // 4. Char maps
+            loadCharMaps()
+        }
+        // 5. maxCodeLength — actual table max; an empty table keeps the
+        // historical 4-code command-entry fallback so typing commands before
+        // importing a table still works.
+        var maxLen = 0
         if let d = binData {
             for i in 0..<entryCount {
                 let len = Int(d.u16(codesOff + i * 6 + 4))
-                if len > _maxCodeLength { _maxCodeLength = len }
+                if len > maxLen { maxLen = len }
             }
         }
-        for k in overlay.keys { if k.count > _maxCodeLength { _maxCodeLength = k.count } }
-        DebugLog.log("YabomishIM: maxCodeLength = \(_maxCodeLength)")
+        for k in overlay.keys { if k.count > maxLen { maxLen = k.count } }
+        _maxCodeLength = maxLen > 0 ? maxLen : 4
+        DebugLog.log("YabomishIM: profile=\(profileID) maxCodeLength=\(_maxCodeLength)")
     }
 
     /// Load from a .cin text file (compiles to temp .bin first). For tests and on-the-fly use.
@@ -163,7 +191,10 @@ final class CINTable {
         CINCompiler.compile(src: cinPath, dst: tmp)
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
-        _maxCodeLength = 4
+        _selKeys = Array("1234567890")
+        _cinName = ""
+        _tableID = nil
+        _maxCodeLength = 0
         do {
             let d = try Data(contentsOf: URL(fileURLWithPath: tmp))
             try? FileManager.default.removeItem(atPath: tmp)
@@ -180,6 +211,8 @@ final class CINTable {
             }
         }
         for k in overlay.keys { if k.count > _maxCodeLength { _maxCodeLength = k.count } }
+        if _maxCodeLength == 0 { _maxCodeLength = 4 }
+        DebugLog.log("YabomishIM: load(cinPath:) maxCodeLength=\(_maxCodeLength)")
     }
 
     /// Load from a .cin text file directly (macOS legacy path, also used by reload fallback).
@@ -193,6 +226,9 @@ final class CINTable {
     private func loadLocked(path: String) {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
+        _selKeys = Array("1234567890")
+        _cinName = ""
+        _tableID = nil
         // Try compile to bin first
         let tmp = NSTemporaryDirectory() + "cin_\(UUID().uuidString).bin"
         CINCompiler.compile(src: path, dst: tmp)
@@ -205,7 +241,7 @@ final class CINTable {
             parseCINIntoOverlay(path: path)
         }
         loadCharMaps()
-        _maxCodeLength = 4
+        _maxCodeLength = 0
         if let d = binData {
             for i in 0..<entryCount {
                 let len = Int(d.u16(codesOff + i * 6 + 4))
@@ -213,6 +249,7 @@ final class CINTable {
             }
         }
         for k in overlay.keys { if k.count > _maxCodeLength { _maxCodeLength = k.count } }
+        if _maxCodeLength == 0 { _maxCodeLength = 4 }
         DebugLog.log("YabomishIM: Loaded \(entryCount) bin entries + \(overlay.count) overlay entries from \(path)")
     }
 
@@ -241,6 +278,9 @@ final class CINTable {
         locked {
             binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
             _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
+            _selKeys = Array("1234567890")
+            _cinName = ""
+            _tableID = nil
             _maxCodeLength = 4
             parseBinData(d)
         }

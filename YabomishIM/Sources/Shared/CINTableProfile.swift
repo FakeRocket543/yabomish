@@ -1,0 +1,125 @@
+import Foundation
+
+/// One selectable CIN table. Only table metadata lives here; no table content is
+/// bundled. Boshiamy keeps the legacy `liu.cin` path; new profiles use their own
+/// filenames under the same Application Support directory.
+struct CINTableProfile: Equatable {
+    let id: String
+    let displayName: String
+    let detail: String
+    let cinFileName: String
+    let binFileName: String
+
+    static let boshiamyID = "boshiamy"
+    static let defaultID = boshiamyID
+
+    static let boshiamy = CINTableProfile(
+        id: boshiamyID,
+        displayName: "嘸蝦米",
+        detail: "官方 liu.cin（使用者自備）",
+        cinFileName: "liu.cin",
+        binFileName: "liu.bin"
+    )
+
+    static let cangjie3 = CINTableProfile(
+        id: "cangjie3",
+        displayName: "倉頡三代",
+        detail: "三代／Cangjie3-Plus 規則字表（使用者自備）",
+        cinFileName: "cangjie3.cin",
+        binFileName: "cangjie3.bin"
+    )
+
+    static let cangjie5 = CINTableProfile(
+        id: "cangjie5",
+        displayName: "倉頡五代",
+        detail: "五代／Cangjie5 規則字表（使用者自備）",
+        cinFileName: "cangjie5.cin",
+        binFileName: "cangjie5.bin"
+    )
+
+    static let cangjieQuick = CINTableProfile(
+        id: "cangjieQuick",
+        displayName: "倉頡速成",
+        detail: "速成／簡易（首尾兩碼；使用者自備）",
+        cinFileName: "cangjie-quick.cin",
+        binFileName: "cangjie-quick.bin"
+    )
+
+    static let all: [CINTableProfile] = [.boshiamy, .cangjie3, .cangjie5, .cangjieQuick]
+
+    static let activeFileName = "active_cin_table.txt"
+
+    static func profile(id: String) -> CINTableProfile? {
+        all.first { $0.id == id }
+    }
+
+    static func activeID(baseDir: String) -> String {
+        let path = baseDir + "/" + activeFileName
+        guard let raw = try? String(contentsOfFile: path, encoding: .utf8) else { return defaultID }
+        let id = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return profile(id: id) != nil ? id : defaultID
+    }
+
+    static func activeProfile(baseDir: String) -> CINTableProfile {
+        profile(id: activeID(baseDir: baseDir)) ?? .boshiamy
+    }
+
+    @discardableResult
+    static func setActiveID(_ id: String, baseDir: String) -> Bool {
+        guard profile(id: id) != nil else { return false }
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(atPath: baseDir, withIntermediateDirectories: true)
+            let path = baseDir + "/" + activeFileName
+            try (id + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func cinPath(baseDir: String) -> String { baseDir + "/" + cinFileName }
+    func binPath(baseDir: String) -> String { baseDir + "/" + binFileName }
+
+    func isInstalled(baseDir: String) -> Bool {
+        let fm = FileManager.default
+        for p in [cinPath(baseDir: baseDir), binPath(baseDir: baseDir)] where fm.fileExists(atPath: p) {
+            if let size = (try? fm.attributesOfItem(atPath: p)[.size] as? NSNumber)?.int64Value, size > 0 {
+                return true
+            }
+        }
+        return false
+    }
+}
+
+enum CINTableStorage {
+    /// Path for the active table under `baseDir`. Legacy Boshiamy fallback
+    /// (`~/Library/YabomishIM/liu.cin`) is handled by the IM target only.
+    static func cinPath(for profile: CINTableProfile, baseDir: String) -> String {
+        profile.cinPath(baseDir: baseDir)
+    }
+
+    static func binPath(for profile: CINTableProfile, baseDir: String) -> String {
+        profile.binPath(baseDir: baseDir)
+    }
+
+    /// Copy an imported .cin into the profile's own path and invalidate its
+    /// compiled bin. Boshiamy goes to liu.cin; Cangjie profiles never overwrite it.
+    static func importCIN(from src: URL, profile: CINTableProfile, baseDir: String) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: baseDir, withIntermediateDirectories: true)
+        let dest = profile.cinPath(baseDir: baseDir)
+        let tmp = dest + ".tmp-" + UUID().uuidString.prefix(8)
+        defer { try? fm.removeItem(atPath: tmp) }
+        try fm.copyItem(atPath: src.path, toPath: tmp)
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp)
+        if fm.fileExists(atPath: dest) {
+            _ = try fm.replaceItemAt(URL(fileURLWithPath: dest), withItemAt: URL(fileURLWithPath: tmp))
+        } else {
+            try fm.moveItem(atPath: tmp, toPath: dest)
+        }
+        try? fm.removeItem(atPath: profile.binPath(baseDir: baseDir))
+        try? fm.removeItem(atPath: dest + ".cache")
+    }
+}
