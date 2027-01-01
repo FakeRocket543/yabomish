@@ -6,10 +6,10 @@
 
 - 新增可關閉的 4 字詞快拼 PoC：`WordQuickTable`、`InputEngine.setWordQuickMode`；同碼詞沿用 VRSF（Space 第1、v/r/s/f 第2–5）並可用候選窗選第6以後
 - 新增 `tools/build_word_quick.py`（讀使用者自備 `liu.cin`＋開放詞頻，裝置端建表，不提交字表）與 `tools/build_wiki_word_freq.py`
-- 預設建議：Wiki 詞頻 ≥100（精簡）＋ THHT＋新聞／Wiki 正規化合併詞頻排序；4 字詞 80,772 筆、最大同碼 9、top-5 覆蓋 99.99%
+- 預設：Wiki 詞頻 ≥100（精簡）＋ THHT＋新聞／Wiki 正規化合併詞頻排序；4 字詞 80,772 筆、最大同碼 9、top-5 覆蓋 99.99%
 - PoC 尚未接 Prefs UI；詳細見 `docs/audits/20270101-word-quickinput-poc.md`
 
-## [0.5.19-beta] - 2026-12-31
+## [0.5.21-beta] - 2027-01-01
 
 ### 新增
 
