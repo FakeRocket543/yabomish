@@ -2708,10 +2708,12 @@ testWordQuickEngineFlow()
 testWordQuickReload()
 testWordQuickHybridWithCIN()
 testWordQuickMixedLengths()
+testWordQuickSupplementMixedLengths()
 testWordQuickSwiftGeneratorSmall()
 testOptionalWordQuickGeneratedTable()
 testOptionalRealCINWordQuickHybrid()
 testOptionalSwiftGeneratorRealParity()
+testOptionalSwiftGeneratorSupplementParity()
 testOptionalSwiftGeneratorAdv()
 
 // Security regressions

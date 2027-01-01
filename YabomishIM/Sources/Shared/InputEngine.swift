@@ -667,7 +667,7 @@ final class InputEngine {
         return table.hasPrefix(code)
     }
 
-    /// Matching 4-code words at exact word code length (nil/empty outside that).
+    /// Matching word-quick words at an accepted exact code length (3–5 codes).
     private func _wordQuickCandidates(_ code: String) -> [String] {
         guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable,
               table.acceptsCodeLength(code.count), !code.contains("*") else { return [] }
@@ -699,7 +699,7 @@ final class InputEngine {
         _currentCandidates = ranker.rank(raw: raw, code: code, prev: _lastCommitted,
                                          mode: _inputMode, cinTable: cinTable, freqTracker: freqTracker)
 
-        // If there is no exact CIN candidate but a 4-code word matches, prefer the
+        // If there is no exact CIN candidate but a word-quick word matches, prefer the
         // word over fuzzy CIN approximations (word codes are exact lookups).
         if _currentCandidates.isEmpty && !wordQuick.isEmpty {
             _currentCandidates = wordQuick

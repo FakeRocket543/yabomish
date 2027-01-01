@@ -1,14 +1,25 @@
 import Foundation
 
-/// User-selectable 4-code H/T pattern for word abbreviations.
+/// User-selectable H/T pattern for word abbreviations.
 /// Position i belongs to character i: H = first code letter, T = last code letter.
+/// A pattern may append one extra position (補碼) for the last character, e.g.
+/// 3-char `HHHT` (4 codes) and 4-char `HHHHT` (5 codes).
 enum WordQuickPattern {
     static let defaultPattern = "HHHH"
     static let defaultPattern3 = "HHH"
 
+    /// Exact-length validation (legacy helpers; header pattern2 uses length 4).
     static func isValid(_ raw: String, length: Int = 4) -> Bool {
         let s = raw.uppercased()
         return s.count == length && s.allSatisfy { $0 == "H" || $0 == "T" }
+    }
+
+    /// Word pattern validation: `wordLength` codes (per-char) or `wordLength + 1`
+    /// codes (extra 補碼 position applied to the last character).
+    static func isValidForWord(_ raw: String, wordLength: Int) -> Bool {
+        let s = raw.uppercased()
+        return (s.count == wordLength || s.count == wordLength + 1)
+            && s.allSatisfy { $0 == "H" || $0 == "T" }
     }
 
     static func normalized(_ raw: String, length: Int = 4) -> String {
@@ -16,16 +27,23 @@ enum WordQuickPattern {
         if isValid(s, length: length) { return s }
         return length == 3 ? defaultPattern3 : defaultPattern
     }
+
+    static func normalizedForWord(_ raw: String, wordLength: Int) -> String {
+        let s = raw.uppercased()
+        if isValidForWord(s, wordLength: wordLength) { return s }
+        return wordLength == 3 ? defaultPattern3 : defaultPattern
+    }
 }
 
-/// Experimental word-abbreviation lookup table (4-code word shorthand).
+/// Experimental word-abbreviation lookup table (3–5-code word shorthand).
 ///
 /// Entries are generated on-device from the user's own Boshiamy table and open
 /// word-frequency corpora; no Boshiamy-derived table is bundled in the app.
 final class WordQuickTable {
-    /// Maximum allowed code length (4 for 4-code-only and mixed 3/4-code tables).
+    /// Maximum code length present in this table (4 for legacy 3/4-code tables;
+    /// 5 when a 補碼 table contains HHHHT codes).
     let codeLength: Int
-    /// Exact code lengths accepted by this table (legacy single-length [4], or mixed [3, 4]).
+    /// Exact code lengths present in this table (legacy single-length [4], mixed [3, 4], or [3, 4, 5]).
     let codeLengths: Set<Int>
     private let wordsByCode: [String: [String]]
     private let codePrefixes: Set<String>
@@ -45,9 +63,6 @@ final class WordQuickTable {
         let allowed = allowedCodeLengths.isEmpty
             ? [4]
             : Set(allowedCodeLengths.map { max(1, min(8, $0)) })
-        let len = allowed.max() ?? 4
-        self.codeLength = len
-        self.codeLengths = allowed
         var map: [String: [String]] = [:]
         var total = 0
         for (rawCode, words) in entries {
@@ -69,6 +84,10 @@ final class WordQuickTable {
         for code in map.keys {
             for n in 1..<code.count { prefixes.insert(String(code.prefix(n))) }
         }
+        let present = Set(map.keys.map(\.count))
+        let lengths = present.isEmpty ? allowed : present
+        self.codeLength = lengths.max() ?? allowed.max() ?? 4
+        self.codeLengths = lengths
         self.wordsByCode = map
         self.codePrefixes = prefixes
         self.wordCountValue = total
@@ -76,7 +95,7 @@ final class WordQuickTable {
 
     /// Load TSV: `<code>\t<word>[\t...]`; lines starting with `#` are comments.
     /// Rows are expected in priority order (highest merged frequency first).
-    convenience init?(contentsOf path: String, allowedLengths: Set<Int> = [3, 4],
+    convenience init?(contentsOf path: String, allowedLengths: Set<Int> = [3, 4, 5],
                       maxBytes: Int64 = 64_000_000, maxLines: Int = 1_000_000) {
         let fm = FileManager.default
         guard let attrs = try? fm.attributesOfItem(atPath: path),
@@ -111,7 +130,7 @@ final class WordQuickTable {
         wordsByCode[code.lowercased()] ?? []
     }
 
-    /// Whether `raw` is a strict prefix of any stored 4-code word code.
+    /// Whether `raw` is a strict prefix of any stored word code (3–5 codes).
     /// Used to defer CIN auto-commit while the user is typing a word code.
     func hasPrefix(_ raw: String) -> Bool {
         codePrefixes.contains(raw.lowercased())

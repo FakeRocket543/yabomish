@@ -73,12 +73,12 @@ func testWordQuickSwiftGeneratorSmall() {
     checkEqual(result.words3, 4, "small generator 3-char words")
     checkEqual(result.words4, 2, "small generator 4-char words")
     checkEqual(result.codes3, 3, "small generator 3-code count")
-    checkEqual(result.codes4, 4, "small generator 4-code count")
+    checkEqual(result.codes4, 2, "small generator 4-char code count")
     checkEqual(result.max3, 2, "small generator 3-code max collision")
-    checkEqual(result.max4, 1, "small generator 4-code max collision")
+    checkEqual(result.max4, 1, "small generator 4-char max collision")
     checkEqual(result.maxPerCode, 2, "small generator overall max")
     check(result.fileBytes > 0, "small generator writes bytes")
-    let expectedHeader = "# word-quick pattern=HHHH pattern3=HHH pattern2=HTHT lengths=2,3,4 wiki_threshold=100 sources=moedict,news,wiki source_words=8 words=8 codes=7 max_per_code=2 missing=0 words2=2 words3=4 words4=2 codes3=3 codes4=4 max3=2 max4=1\n"
+    let expectedHeader = "# word-quick pattern=HHHH pattern3=HHH pattern2=HTHT lengths=2,3,4 wiki_threshold=100 sources=moedict,news,wiki source_words=8 words=8 codes=7 max_per_code=2 missing=0 words2=2 words3=4 words4=2 codes3=3 codes4=2 max3=2 max4=1\n"
     checkEqual(result.header, expectedHeader, "Swift generator header matches Python format")
     let attrs = try? FileManager.default.attributesOfItem(atPath: outPath)
     let perms = (attrs?[.posixPermissions] as? NSNumber)?.intValue ?? 0
@@ -99,6 +99,42 @@ func testWordQuickSwiftGeneratorSmall() {
     check(table.lookup("ijkl").isEmpty, "2-char word below wiki threshold excluded")
     check(table.lookup("aab...").isEmpty, "unknown code empty")
 
+    // 補碼模式：3字 HHHT（4碼）、4字 HHHHT（5碼）；2字仍 HTHT。
+    var suppConfig = config
+    suppConfig.pattern4 = "HHHHT"
+    suppConfig.pattern3 = "HHHT"
+    let suppPath = dir + "/word_quick_supp.tsv"
+    let supp: WordQuickBuildResult
+    do {
+        supp = try WordQuickGenerator.generate(config: suppConfig, outputPath: suppPath)
+    } catch {
+        check(false, "supplement generator failed: \(error.localizedDescription)")
+        return
+    }
+    checkEqual(supp.wordCount, 8, "supplement words unchanged")
+    checkEqual(supp.codeCount, 7, "supplement mixed 4/5 code count")
+    checkEqual(supp.codes3, 3, "supplement 3-char distinct codes")
+    checkEqual(supp.codes4, 2, "supplement 4-char distinct codes")
+    checkEqual(supp.max3, 2, "supplement 3-char max collision")
+    checkEqual(supp.max4, 1, "supplement 4-char max collision")
+    let suppHeader = "# word-quick pattern=HHHHT pattern3=HHHT pattern2=HTHT lengths=2,3,4 wiki_threshold=100 sources=moedict,news,wiki source_words=8 words=8 codes=7 max_per_code=2 missing=0 words2=2 words3=4 words4=2 codes3=3 codes4=2 max3=2 max4=1\n"
+    checkEqual(supp.header, suppHeader, "supplement header keeps per-word-length stats")
+    guard let suppTable = WordQuickTable(contentsOf: suppPath) else {
+        check(false, "supplement table failed to load")
+        return
+    }
+    check(suppTable.acceptsCodeLength(4) && suppTable.acceptsCodeLength(5)
+            && !suppTable.acceptsCodeLength(3),
+          "supplement table accepts only present 4/5 lengths (no 3-code entries)")
+    checkEqual(suppTable.codeLength, 5, "supplement table max code length is 5")
+    checkEqual(suppTable.lookup("acef"), ["庚乙丙", "甲乙丙"], "3-char HHHT code acef with collision ranked")
+    checkEqual(suppTable.lookup("acgh"), ["甲乙丁"], "3-char HHHT code acgh")
+    checkEqual(suppTable.lookup("egij"), ["丙丁戊"], "3-char HHHT code egij")
+    checkEqual(suppTable.lookup("acegh"), ["甲乙丙丁"], "4-char HHHHT code acegh")
+    checkEqual(suppTable.lookup("aceij"), ["甲乙丙戊"], "4-char HHHHT code aceij")
+    check(suppTable.lookup("aceg").isEmpty && suppTable.lookup("acg").isEmpty,
+          "supplement table does not store unsupplemented HHHH/HHH codes")
+
     // Invalid configurations throw rather than writing partial tables.
     do {
         var bad = config
@@ -106,8 +142,24 @@ func testWordQuickSwiftGeneratorSmall() {
         _ = try WordQuickGenerator.generate(config: bad, outputPath: dir + "/bad1.tsv")
         check(false, "invalid 4-char pattern should throw")
     } catch let e as WordQuickBuildError {
-        check(e == .invalidPattern("4字排列需為 4 個 H／T（例：HHHH）"), "invalid pattern error text")
+        check(e == .invalidPattern("4字排列需為 4 或 5 個 H／T（例：HHHH 或 HHHHT）"), "invalid pattern error text")
     } catch { check(false, "unexpected invalid pattern error") }
+    do {
+        var bad = config
+        bad.pattern4 = "HHHHHH"
+        _ = try WordQuickGenerator.generate(config: bad, outputPath: dir + "/bad-p4.tsv")
+        check(false, "six-char 4字 pattern should throw")
+    } catch let e as WordQuickBuildError {
+        checkEqual(e, .invalidPattern("4字排列需為 4 或 5 個 H／T（例：HHHH 或 HHHHT）"), "six-char pattern error")
+    } catch { check(false, "unexpected six-char pattern error") }
+    do {
+        var bad = config
+        bad.pattern3 = "HH"
+        _ = try WordQuickGenerator.generate(config: bad, outputPath: dir + "/bad-p3.tsv")
+        check(false, "two-char 3字 pattern should throw")
+    } catch let e as WordQuickBuildError {
+        checkEqual(e, .invalidPattern("3字排列需為 3 或 4 個 H／T（例：HHH 或 HHHT）"), "short 3字 pattern error")
+    } catch { check(false, "unexpected short 3字 pattern error") }
     do {
         var bad = config
         bad.cinPath = dir + "/missing.cin"
@@ -205,5 +257,44 @@ func testOptionalSwiftGeneratorAdv() {
               "adv terms receive +0.5 boost when run alone")
     } catch {
         check(false, "adv generator failed: \(error.localizedDescription)")
+    }
+}
+
+
+/// Optional supplement parity: Swift template HHHHT/HHHT must match Python reference table.
+func testOptionalSwiftGeneratorSupplementParity() {
+    let env = ProcessInfo.processInfo.environment
+    guard let cin = env["YABOMISH_TEST_REAL_CIN"],
+          let moe = env["YABOMISH_TEST_REAL_MOEDICT"],
+          let news = env["YABOMISH_TEST_REAL_NEWS"],
+          let wiki = env["YABOMISH_TEST_REAL_WIKI"],
+          let reference = env["YABOMISH_TEST_WORDQUICK_SUPPLEMENT_TSV"],
+          FileManager.default.fileExists(atPath: cin),
+          FileManager.default.fileExists(atPath: reference) else { return }
+    let dir = wqGenTempDir("supp-parity")
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+    let out = dir + "/word_quick_supp.tsv"
+    let config = WordQuickBuildConfig(
+        cinPath: cin, moedictPath: moe, newsPath: news, wikiPath: wiki,
+        lengths: [2, 3, 4], pattern4: "HHHHT", pattern3: "HHHT", pattern2: "HTHT", threshold: 100)
+    do {
+        let result = try WordQuickGenerator.generate(config: config, outputPath: out)
+        checkEqual(result.wordCount, 559152, "supplement real word count")
+        checkEqual(result.codeCount, 289231, "supplement real code count")
+        checkEqual(result.maxPerCode, 80, "supplement real max collision")
+        let swiftData = try Data(contentsOf: URL(fileURLWithPath: out))
+        let pythonData = try Data(contentsOf: URL(fileURLWithPath: reference))
+        check(swiftData == pythonData, "supplement Swift generator byte-identical to Python reference")
+        if swiftData != pythonData {
+            let a = String(decoding: swiftData, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+            let b = String(decoding: pythonData, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+            checkEqual(a.count, b.count, "supplement parity line counts")
+            for i in 0..<min(a.count, b.count) where a[i] != b[i] {
+                check(false, "supplement first diff line \(i + 1): swift=\(a[i]) python=\(b[i])")
+                break
+            }
+        }
+    } catch {
+        check(false, "supplement real Swift generator failed: \(error.localizedDescription)")
     }
 }

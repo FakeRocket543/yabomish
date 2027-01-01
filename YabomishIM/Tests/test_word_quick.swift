@@ -18,7 +18,7 @@ func testWordQuickTableParsing() {
     hhh\t三字詞\t0.6
     hhh\t三字二\t0.5
     xx\t兩碼太短\t0.4
-    xxxxx\t五碼太長\t0.3
+    xxxxxx\t六碼太長\t0.3
     thht\t詞丙
     """
     try? content.write(toFile: path, atomically: true, encoding: .utf8)
@@ -52,6 +52,35 @@ func testWordQuickTableParsing() {
     check(!WordQuickPattern.isValid("HHHH", length: 3), "4 chars rejected for 3-char pattern")
     checkEqual(WordQuickPattern.normalized("HTH", length: 3), "HTH", "3-char pattern uppercased")
     checkEqual(WordQuickPattern.normalized("HHHH", length: 3), "HHH", "invalid 3-char pattern falls back HHH")
+    check(WordQuickPattern.isValidForWord("HHHHT", wordLength: 4), "4-char supplement pattern accepted")
+    check(WordQuickPattern.isValidForWord("HHHT", wordLength: 3), "3-char supplement pattern accepted")
+    check(!WordQuickPattern.isValidForWord("HHHHHH", wordLength: 4), "6-code 4-char pattern rejected")
+    check(!WordQuickPattern.isValidForWord("HHHHH", wordLength: 3), "5-code 3-char pattern rejected")
+    checkEqual(WordQuickPattern.normalizedForWord("hhhht", wordLength: 4), "HHHHT", "supplement normalized uppercase")
+    checkEqual(WordQuickPattern.normalizedForWord("bad", wordLength: 4), "HHHH", "invalid supplement falls back HHHH")
+
+    // 5-code supplement table: codeLength/codeLengths reflect present lengths only.
+    let fivePath = dir + "/five.tsv"
+    let fiveContent = """
+    hhh\t三字\t0.9
+    thht\t四碼詞\t0.8
+    thhth\t五碼補詞\t0.7
+    """
+    try? fiveContent.write(toFile: fivePath, atomically: true, encoding: .utf8)
+    guard let five = WordQuickTable(contentsOf: fivePath) else {
+        check(false, "5-code table failed to load")
+        return
+    }
+    checkEqual(five.codeLength, 5, "5-code table codeLength is 5")
+    checkEqual(five.codeLengths, [3, 4, 5], "5-code table codeLengths are present 3/4/5")
+    check(five.acceptsCodeLength(3) && five.acceptsCodeLength(4) && five.acceptsCodeLength(5),
+          "5-code table accepts 3/4/5")
+    check(five.hasPrefix("thht"), "4-code is strict prefix of 5-code")
+    check(!five.hasPrefix("thhth"), "exact 5-code is not a strict prefix")
+    checkEqual(five.lookup("thhth"), ["五碼補詞"], "5-code lookup works")
+    let onlyFour = WordQuickTable(entries: ["aaaa": ["四碼"]], allowedCodeLengths: [3, 4, 5])
+    checkEqual(onlyFour.codeLength, 4, "table without 5-code entries keeps max 4")
+    checkEqual(onlyFour.codeLengths, [4], "table reports only present code lengths")
 }
 
 func testWordQuickReload() {
@@ -307,6 +336,58 @@ func testWordQuickMixedLengths() {
     for ch in "aaaa" { engine.handleLetter(String(ch)) }
     check(engine.handleVRSF("v"), "v selects second shared 4-code candidate")
     checkEqual(mock.commits.last, "四字同碼", "4-char word selected at same code")
+    engine.handleEscape()
+}
+
+func testWordQuickSupplementMixedLengths() {
+    let table = WordQuickTable(entries: [
+        "hhh": ["三字舊"],
+        "hhht": ["三字補碼"],
+        "thht": ["四碼舊"],
+        "thhth": ["五碼舊", "五碼補碼"],
+    ], allowedCodeLengths: [3, 4, 5])
+    checkEqual(table.codeLength, 5, "supplement engine table max length 5")
+    let engine = InputEngine(cinTable: CINTable())
+    engine.setWordQuickMode(enabled: true, table: table)
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    checkEqual(engine.wordQuickCodeLength, 5, "engine reports max word quick code length 5")
+
+    // hhh is an exact 3-code with a 4-code (hhht) extension: must not auto-commit early.
+    for ch in "hhh" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "hhh", "3-code prefix stays composing while hhht exists")
+    checkEqual(engine.currentCandidates, ["三字舊"], "3-code exact candidates available at prefix")
+    engine.handleLetter("t")
+    checkEqual(engine.composing, "hhht", "4th letter extends to supplement code")
+    checkEqual(engine.currentCandidates, ["三字補碼"], "HHHT supplement candidates shown")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, "三字補碼", "space commits 3-char supplement word")
+
+    // exact 4-code thht is also a prefix of 5-code thhth: space commits 4-code, typing h reaches 5-code.
+    for ch in "thht" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "thht", "4-code exact stays composing while 5-code extension exists")
+    checkEqual(engine.currentCandidates, ["四碼舊"], "4-code exact candidates shown")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, "四碼舊", "space commits exact 4-code at prefix")
+    for ch in "thhth" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "thhth", "5th letter composes HHHHT code")
+    checkEqual(engine.currentCandidates, ["五碼舊", "五碼補碼"], "5-code supplement candidates shown")
+    check(engine.handleVRSF("v"), "v selects second 5-code candidate")
+    checkEqual(mock.commits.last, "五碼補碼", "v commits second 5-code supplement word")
+
+    // Backspace 5→4 restores 4-code candidates.
+    for ch in "thhth" { engine.handleLetter(String(ch)) }
+    engine.handleBackspace()
+    checkEqual(engine.composing, "thht", "backspace 5→4 composes 4-code prefix")
+    checkEqual(engine.currentCandidates, ["四碼舊"], "backspace 5→4 restores 4-code candidates")
+    engine.handleEscape()
+
+    // 6th letter overflows max code length and commits the 5-code candidate, then starts new code.
+    for ch in "thhth" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates, ["五碼舊", "五碼補碼"], "fresh 5-code candidates ranked")
+    engine.handleLetter("z")
+    checkEqual(mock.commits.last, "五碼舊", "6th letter commits 5-code first candidate before starting new code")
+    checkEqual(engine.composing, "z", "6th letter starts fresh composing")
     engine.handleEscape()
 }
 

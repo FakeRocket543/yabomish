@@ -175,7 +175,7 @@ extension YabomishInputController {
             let idx = self.candidateIndex(of: text)
             self.engine.selectCandidate(at: idx)
         }
-        // 蝦米詞快拼（3／4 碼詞快拼）偏好／詞碼表可能剛在設定程式變更；共用簽章快取，未變不重讀。
+        // 蝦米詞快拼（3–5 碼詞快拼，含補碼 HHHHT/HHHT）偏好／詞碼表可能剛在設定程式變更；共用簽章快取，未變不重讀。
         engine.reloadWordQuickFromPrefs()
         // Reset engine state for new session
         engine.handleEscape()

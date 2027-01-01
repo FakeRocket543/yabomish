@@ -142,8 +142,8 @@
 | `wordQuickAdvEnabled` | bool | `false` |  | 蝦米詞快拼 adv（納入專業詞庫詞彙並優先；專業詞庫頁開關） |
 | `wordQuickEnabled` | bool | `false` |  | 蝦米詞快拼（實驗；3／4 碼詞輸入；預設關；需先匯入 sharedDir/word_quick.tsv） |
 | `wordQuickGeneralDictEnabled` | bool | `false` |  | 蝦米詞快拼一般詞庫（納入一般詞庫頁已啟用的一般詞典詞彙並優先；一般詞庫頁開關） |
-| `wordQuickPattern` | string | `"HHHH"` | 格式：^[HT]{4}$ | 4 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHHH＝每字首碼；可自填 4 個 H/T，搭配 build_word_quick.py --pattern） |
-| `wordQuickPattern3` | string | `"HHH"` | 格式：^[HT]{3}$ | 3 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHH＝每字首碼；可自填 3 個 H/T，搭配 build_word_quick.py --pattern3） |
+| `wordQuickPattern` | string | `"HHHH"` | 格式：^[HT]{4,5}$ | 4 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHHH；補碼 HHHHT＝每字首碼＋末字尾碼，共 5 碼） |
+| `wordQuickPattern3` | string | `"HHH"` | 格式：^[HT]{3,4}$ | 3 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHH；補碼 HHHT＝每字首碼＋末字尾碼，共 4 碼） |
 | `wordQuickUseMoedict` | bool | `true` |  | 蝦米詞快拼語料：萌典（預設開） |
 | `wordQuickUseNews` | bool | `true` |  | 蝦米詞快拼語料：新聞詞頻（預設開） |
 | `wordQuickUseWiki` | bool | `true` |  | 蝦米詞快拼語料：維基詞頻（預設開） |

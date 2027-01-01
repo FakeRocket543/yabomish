@@ -206,9 +206,9 @@ struct YabomishPrefs {
         s.wordCorpus = defaults.string(forKey: "wordCorpus") ?? "wiki"
         s.wordQuickEnabled = defaults.object(forKey: "wordQuickEnabled") as? Bool ?? false
         s.wordQuickPattern = defaults.string(forKey: "wordQuickPattern") ?? "HHHH"
-        if !WordQuickPattern.isValid(s.wordQuickPattern) { s.wordQuickPattern = WordQuickPattern.defaultPattern }
+        s.wordQuickPattern = WordQuickPattern.normalizedForWord(s.wordQuickPattern, wordLength: 4)
         s.wordQuickPattern3 = defaults.string(forKey: "wordQuickPattern3") ?? "HHH"
-        if !WordQuickPattern.isValid(s.wordQuickPattern3, length: 3) { s.wordQuickPattern3 = WordQuickPattern.defaultPattern3 }
+        s.wordQuickPattern3 = WordQuickPattern.normalizedForWord(s.wordQuickPattern3, wordLength: 3)
         s.wordQuickUseMoedict = defaults.object(forKey: "wordQuickUseMoedict") as? Bool ?? true
         s.wordQuickUseWiki = defaults.object(forKey: "wordQuickUseWiki") as? Bool ?? true
         s.wordQuickUseNews = defaults.object(forKey: "wordQuickUseNews") as? Bool ?? true

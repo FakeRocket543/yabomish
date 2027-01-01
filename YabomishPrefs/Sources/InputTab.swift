@@ -113,7 +113,7 @@ struct InputTab: View {
 
                 // ── 蝦米詞快拼（實驗）：2／3／4 字詞 ──
                 SettingsSection(title: "蝦米詞快拼（實驗）",
-                                footnote: "詞快拼＝以 3 或 4 碼輸入詞；蝦米詞快拼＝以本機嘸蝦米字表為基礎（倉頡字表基礎者稱倉頡詞快拼，尚未實作，可直接匯入生成結果）。2／3／4 字詞合併同一張表：4字預設 HHHH（4碼，每字首碼）、3字預設 HHH（3碼，每字首碼）、2字固定 HTHT（4碼，每字首碼＋尾碼）；H＝首碼、T＝尾碼。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由本機 Swift「生成詞碼表…」讀取本機 liu.cin 與自選開放詞頻即時生成（不上傳、不內建、不打包），或工具產生後匯入。3／4字排列可自填 H/T；量測與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
+                                footnote: "詞快拼＝以 3 或 4 碼輸入詞；蝦米詞快拼＝以本機嘸蝦米字表為基礎（倉頡字表基礎者稱倉頡詞快拼，尚未實作，可直接匯入生成結果）。2／3／4 字詞合併同一張表：4字預設 HHHH（4碼，每字首碼；可選補碼 HHHHT 5碼）、3字預設 HHH（3碼，每字首碼；可選補碼 HHHT 4碼）、2字固定 HTHT（4碼，每字首碼＋尾碼）；H＝首碼、T＝尾碼。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由本機 Swift「生成詞碼表…」讀取本機 liu.cin 與自選開放詞頻即時生成（不上傳、不內建、不打包），或工具產生後匯入。3／4字排列可自填 H/T（補碼多一碼、末碼套用末字 H/T）；量測與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
                     HStack(spacing: 16) {
                         Text("語料來源").font(Typo.body)
                         Toggle("萌典", isOn: $store.wordQuickUseMoedict).toggleStyle(.checkbox)
@@ -142,7 +142,7 @@ struct InputTab: View {
                                 .foregroundStyle(Typo.accent)
                                 .frame(width: 22)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("詞快拼候選較多（3字最多 227、2字 47、4字 100；3字 top-5 僅 91.5%），建議使用「候選窗 → 游標跟隨」＋直排，避免視線往返與遮擋。")
+                                Text("預設排列下詞快拼候選較多（3字最多 227、2字 47、4字 100；3字 top-5 僅 91.5%）；可改用補碼（4字 HHHHT／3字 HHHT）降低撞碼。建議使用「候選窗 → 游標跟隨」＋直排，避免視線往返與遮擋。")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                                 Button("改用游標跟隨（直排）") {
                                     store.panelPosition = "cursor"
@@ -217,6 +217,17 @@ struct InputTab: View {
                                     .onSubmit { commitWordQuickPattern3() }
                                 Text("H＝首碼、T＝尾碼").font(Typo.caption).foregroundStyle(.secondary)
                             }
+                            HStack(spacing: 4) {
+                                Text("快速帶入：").font(Typo.caption).foregroundStyle(.secondary)
+                                Button("4字 HHHH") { setWordQuickPatternPreset("HHHH") }
+                                    .buttonStyle(.link).font(Typo.caption)
+                                Button("4字補碼 HHHHT") { setWordQuickPatternPreset("HHHHT") }
+                                    .buttonStyle(.link).font(Typo.caption)
+                                Button("3字 HHH") { setWordQuickPatternPreset3("HHH") }
+                                    .buttonStyle(.link).font(Typo.caption)
+                                Button("3字補碼 HHHT") { setWordQuickPatternPreset3("HHHT") }
+                                    .buttonStyle(.link).font(Typo.caption)
+                            }
                             if let error = wordQuickPatternError ?? wordQuickPattern3Error {
                                 Text(error).font(Typo.caption).foregroundStyle(.red)
                             } else if let header = wordQuickHeaderPattern, header != store.wordQuickPattern {
@@ -226,7 +237,7 @@ struct InputTab: View {
                                 Text("目前詞碼表標頭為 3字 \(header3)；請確認排列一致或重新產生對應的表。")
                                     .font(Typo.caption).foregroundStyle(.orange)
                             } else {
-                                Text("預設 4字 HHHH、3字 HHH（每字首碼）；2字固定 HTHT（每字首碼＋尾碼）；可自填 3／4字 H/T，搭配 --pattern／--pattern3 產生詞碼表。")
+                                Text("預設 4字 HHHH、3字 HHH（每字首碼）；補碼例：4字 HHHHT（5碼）、3字 HHHT（4碼，末字尾碼）；2字固定 HTHT。搭配 --pattern／--pattern3 或本機生成。")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -297,11 +308,11 @@ struct InputTab: View {
                 wordQuickPatternDraft = upper
                 return
             }
-            if WordQuickPattern.isValid(newValue, length: 4) {
+            if WordQuickPattern.isValidForWord(newValue, wordLength: 4) {
                 wordQuickPatternError = nil
                 if store.wordQuickPattern != newValue { store.wordQuickPattern = newValue }
             } else {
-                wordQuickPatternError = "4字排列需為 4 個 H／T（例：HHHH）"
+                wordQuickPatternError = "4字排列需為 4 或 5 個 H／T（例：HHHH 或 HHHHT）"
             }
         }
         .onChange(of: wordQuickPattern3Draft) { _, newValue in
@@ -310,11 +321,11 @@ struct InputTab: View {
                 wordQuickPattern3Draft = upper
                 return
             }
-            if WordQuickPattern.isValid(newValue, length: 3) {
+            if WordQuickPattern.isValidForWord(newValue, wordLength: 3) {
                 wordQuickPattern3Error = nil
                 if store.wordQuickPattern3 != newValue { store.wordQuickPattern3 = newValue }
             } else {
-                wordQuickPattern3Error = "3字排列需為 3 個 H／T（例：HHH）"
+                wordQuickPattern3Error = "3字排列需為 3 或 4 個 H／T（例：HHH 或 HHHT）"
             }
         }
         .sheet(isPresented: $showWordQuickBuild) {
@@ -426,10 +437,10 @@ struct InputTab: View {
                 let token = String(tokenSub)
                 if token.hasPrefix("pattern=") {
                     let p = String(token.dropFirst(8)).uppercased()
-                    if WordQuickPattern.isValid(p, length: 4) { pattern = p }
+                    if WordQuickPattern.isValidForWord(p, wordLength: 4) { pattern = p }
                 } else if token.hasPrefix("pattern3=") {
                     let p = String(token.dropFirst(9)).uppercased()
-                    if WordQuickPattern.isValid(p, length: 3) { pattern3 = p }
+                    if WordQuickPattern.isValidForWord(p, wordLength: 3) { pattern3 = p }
                 } else if token.hasPrefix("pattern2=") {
                     let p = String(token.dropFirst(9)).uppercased()
                     if WordQuickPattern.isValid(p, length: 4) { pattern2 = p }
@@ -451,8 +462,8 @@ struct InputTab: View {
 
     private func commitWordQuickPattern() {
         let candidate = wordQuickPatternDraft.uppercased()
-        guard WordQuickPattern.isValid(candidate, length: 4) else {
-            wordQuickPatternError = "4字排列需為 4 個 H／T（例：HHHH）"
+        guard WordQuickPattern.isValidForWord(candidate, wordLength: 4) else {
+            wordQuickPatternError = "4字排列需為 4 或 5 個 H／T（例：HHHH 或 HHHHT）"
             return
         }
         wordQuickPatternDraft = candidate
@@ -460,10 +471,20 @@ struct InputTab: View {
         if store.wordQuickPattern != candidate { store.wordQuickPattern = candidate }
     }
 
+    private func setWordQuickPatternPreset(_ pattern: String) {
+        wordQuickPatternDraft = pattern
+        commitWordQuickPattern()
+    }
+
+    private func setWordQuickPatternPreset3(_ pattern: String) {
+        wordQuickPattern3Draft = pattern
+        commitWordQuickPattern3()
+    }
+
     private func commitWordQuickPattern3() {
         let candidate = wordQuickPattern3Draft.uppercased()
-        guard WordQuickPattern.isValid(candidate, length: 3) else {
-            wordQuickPattern3Error = "3字排列需為 3 個 H／T（例：HHH）"
+        guard WordQuickPattern.isValidForWord(candidate, wordLength: 3) else {
+            wordQuickPattern3Error = "3字排列需為 3 或 4 個 H／T（例：HHH 或 HHHT）"
             return
         }
         wordQuickPattern3Draft = candidate
@@ -497,7 +518,7 @@ struct InputTab: View {
         }
         guard let table = WordQuickTable(contentsOf: src.path), !table.isEmpty else {
             importResult = ImportResult(success: false,
-                                        message: "這不是有效的蝦米詞快拼詞碼表（需為 3 或 4 字母 code＋2／3／4 字詞，UTF-8、≤64MB、≤1,000,000 行）：\n\(src.lastPathComponent)")
+                                        message: "這不是有效的蝦米詞快拼詞碼表（需為 3、4 或 5 字母 code＋2／3／4 字詞，UTF-8、≤64MB、≤1,000,000 行）：\n\(src.lastPathComponent)")
             return
         }
         let header = wordQuickHeader(at: src.path)

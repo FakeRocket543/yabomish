@@ -52,9 +52,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(keys["afmCandidateCount"]["max"], 3)
         self.assertEqual(keys["aiBaseURL"]["default"], "http://127.0.0.1:11434/v1")
         self.assertEqual(keys["wordQuickPattern"]["default"], "HHHH")
-        self.assertEqual(keys["wordQuickPattern"]["pattern"], r"^[HT]{4}$")
+        self.assertEqual(keys["wordQuickPattern"]["pattern"], r"^[HT]{4,5}$")
         self.assertEqual(keys["wordQuickPattern3"]["default"], "HHH")
-        self.assertEqual(keys["wordQuickPattern3"]["pattern"], r"^[HT]{3}$")
+        self.assertEqual(keys["wordQuickPattern3"]["pattern"], r"^[HT]{3,4}$")
         self.assertFalse(keys["wordQuickEnabled"]["default"])
         self.assertTrue(keys["wordQuickUseMoedict"]["default"])
         self.assertTrue(keys["wordQuickUseWiki"]["default"])
@@ -97,7 +97,7 @@ class SchemaTests(unittest.TestCase):
             ("syncFolder", 123),
             ("wordQuickPattern", "HHHA"),
             ("wordQuickPattern", "thht"),
-            ("wordQuickPattern3", "HHHH"),
+            ("wordQuickPattern3", "HHHHH"),
             ("wordQuickPattern3", "HHX"),
             ("wordQuickWikiThreshold", 150),
             ("pendingInputMode", "x"),  # internal
@@ -125,9 +125,11 @@ class SchemaTests(unittest.TestCase):
             ("modeIndicatorStyle", "both"),
             ("wordQuickPattern", "HHHH"),
             ("wordQuickPattern", "THHT"),
+            ("wordQuickPattern", "HHHHT"),
             ("wordQuickPattern", "HHHH"),
             ("wordQuickPattern3", "HHH"),
             ("wordQuickPattern3", "HTH"),
+            ("wordQuickPattern3", "HHHT"),
             ("wordQuickWikiThreshold", 50),
             ("wordQuickWikiThreshold", 200),
             ("wordQuickUseMoedict", False),
