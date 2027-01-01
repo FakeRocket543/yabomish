@@ -129,8 +129,8 @@ extension AITab {
             .union(presetRows.filter { $0.id != row.id }.map(\.key))
         return AIConfigValidation.presetKeyStatus(
             row.key,
-            cinCodes: ShortcutTab.cinCodesIfAvailable(),
-            shortcutCodes: ShortcutTab.shortcutCodesOnDisk(),
+            cinCodes: ShortcutFileStore.cinCodesIfAvailable(),
+            shortcutCodes: ShortcutFileStore.shortcutCodesOnDisk(),
             otherCommandKeys: others)
     }
 

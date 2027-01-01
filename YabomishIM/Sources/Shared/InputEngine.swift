@@ -1,67 +1,6 @@
 import Foundation
 import Carbon
 
-/// Platform-independent input engine extracted from YabomishInputController.
-/// The keyboard view controller calls methods here; the engine calls back via delegate.
-protocol InputEngineDelegate: AnyObject {
-    func engineDidUpdateComposing(_ text: String)
-    func engineDidUpdateCandidates(_ candidates: [String])
-    func engineDidCommit(_ text: String)
-    func engineDidCommitPair(_ left: String, _ right: String)
-    func engineDidClearComposing()
-    func engineDidShowToast(_ text: String)
-    /// 明確失敗提示：與 engineDidShowToast 相同文字，平台可額外播放可選錯誤音效。
-    /// 預設轉呼叫 engineDidShowToast，保持 mock／其他平台相容。
-    func engineDidShowErrorToast(_ text: String)
-    /// 模式切換／進出特殊模式的 HUD 提示；平台端可另行以「顯示模式提示」開關 gating。
-    /// 預設轉呼叫 engineDidShowToast，保持既有平台與測試相容。
-    func engineDidShowModeHint(_ text: String)
-    func engineDidShowCodeHint(_ text: String, duration: Double)
-    /// 本機 deterministic 輸入校訂提示（#89）；預設沿用 code hint 平台路徑。
-    func engineDidShowProofHint(_ text: String, duration: Double)
-    func engineDidDeleteBack()
-    func engineDidSuggest(_ suggestions: [String])
-    /// AFM 背景補全請求（context = 最近送出文字）；platform 端 debounce 1.2s 後呼叫模型，完成時組字仍空才回 engineDidSuggest。預設 no-op。
-    func engineDidAFMSuggest(context: String)
-    /// `,,AFM<文字>` / `,,AFMR`：設定/清除會話級 AFM 語境（空字串 = 回預設）；platform 記憶體保存，deactivate 失效。預設 no-op。
-    func engineDidAFMSetStyle(_ text: String)
-    func engineDidPasteText(_ text: String)
-    /// `,,AI <prompt>`：請平台非同步呼叫本機 LLM（macOS: /usr/bin/fm respond）。
-    /// engine 不等待；完成後平台自行 commit 或 fallback 到剪貼簿。
-    /// 預設實作為 no-op（iOS/Android 未支援時安全忽略）。
-    func engineDidRequestLLM(_ prompt: String)
-    /// `,,AI` 裸指令：請平台開獨立 prompt 輸入窗（inline 組字只能收 ASCII，
-    /// 中文 prompt 需要真正的 text field）。`prefill` 為預填內容（preset 樣板；
-    /// 平台端負責 {clip} 剪貼簿取代）。`ai` 為該 preset 的 AI 來源覆寫（可 nil）。
-    /// 預設 no-op。
-    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?)
-    /// `,,TR`：請平台用系統翻譯把剪貼簿文字翻成 target 語言（macOS 26+）。
-    func engineDidRequestTranslation(target: String)
-    /// `,,VA`：剪貼簿無文字但有圖片時，請平台以 Vision OCR 辨識後沿用貼上流程。
-    func engineDidRequestClipboardOCR()
-    /// `,,PR` 裸指令：請平台開 preset 選擇器（非互動預設 no-op）。
-    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)])
-    /// `,,RP`：固定窗歸位——重置水平對齊為中央、垂直偏移回預設,並立即重排。
-    /// 預設 no-op（無固定窗的平台安全忽略）。
-    func engineDidRepositionPanel()
-    /// `,,P`：請平台開自己的偏好設定 app（stable↔dev 由平台依 bundle ID 判斷）。
-    func engineDidOpenPrefs()
-}
-extension InputEngineDelegate {
-    func engineDidShowErrorToast(_ text: String) { engineDidShowToast(text) }
-    func engineDidShowModeHint(_ text: String) { engineDidShowToast(text) }
-    func engineDidAFMSuggest(context: String) {}
-    func engineDidAFMSetStyle(_ text: String) {}
-    func engineDidRequestLLM(_ prompt: String) {}
-    func engineDidOpenLLMPrompt(prefill: String, ai: CommaCommandRunner.PresetAI?) {}
-    func engineDidRequestTranslation(target: String) {}
-    func engineDidRequestClipboardOCR() {}
-    func engineDidOpenPresetPicker(_ items: [(key: String, name: String, prompt: String, ai: CommaCommandRunner.PresetAI?)]) {}
-    func engineDidRepositionPanel() {}
-    func engineDidOpenPrefs() {}
-    func engineDidShowProofHint(_ text: String, duration: Double) { engineDidShowCodeHint(text, duration: duration) }
-}
-
 final class InputEngine {
     weak var delegate: InputEngineDelegate?
 
@@ -70,17 +9,17 @@ final class InputEngine {
     private let ranker: CandidateRanker
     private let zhuyinLookup: ZhuyinLookup
     private let suggestionEngine: SuggestionEngine
-    private let prefs: IMEPreferences
+    let prefs: IMEPreferences
     private let lock = NSRecursiveLock()
 
-    private func sync<T>(_ body: () -> T) -> T {
+    func sync<T>(_ body: () -> T) -> T {
         lock.lock(); defer { lock.unlock() }
         return body()
     }
 
     /// Reverse-lookup mode flags/buffers live in a focused helper; shared
     /// composing/candidates remain in `InputEngine` (public API + selection pipeline).
-    private lazy var reverseModes = ReverseLookupModes(host: self, lookup: zhuyinLookup)
+    lazy var reverseModes = ReverseLookupModes(host: self, lookup: zhuyinLookup)
     /// Comma-command precedence/branch logic lives in a focused dispatcher.
     private lazy var commaDispatcher = CommaCommandDispatcher(host: self)
 
@@ -105,18 +44,17 @@ final class InputEngine {
 
     // MARK: - State
 
-    private var _composing = ""
-    private var _currentCandidates: [String] = []
-    private var _currentSnippet: String?
-    private var _isWildcard = false
-    private var _isEnglishMode = false
+    var _composing = ""
+    var _currentCandidates: [String] = []
+    var _currentSnippet: String?
+    var _isWildcard = false
+    var _isEnglishMode = false
     /// Experimental word-abbreviation mode (opt-in via setWordQuickMode).
-    private var _wordQuickTable: WordQuickTable?
-    private var _wordQuickEnabled = false
-    private var _wordQuickSignature: String?
+    /// State and lookup helpers live in WordQuickRuntime; callers hold `sync` lock.
+    let _wordQuick = WordQuickRuntime()
     private var _lastCommitted = ""
     var _lastCommittedText: String { _lastCommitted }
-    private var _prevCommitted = ""
+    var _prevCommitted = ""
     private var _recentCommitted = ""
     /// AFM 專用語境：保留最近 2 句（最多 64 字），句號不清、換行才清（與 trigram 的 _recentCommitted 分離）。
     private var _afmContext = ""
@@ -127,17 +65,17 @@ final class InputEngine {
     // key collection, and the common selection/commit pipeline.
 
     // Pin mode: user picks candidates to fix their order
-    private var _isPinMode = false
-    private var _pinCode = ""
-    private var _pinPicked: [String] = []
+    var _isPinMode = false
+    var _pinCode = ""
+    var _pinPicked: [String] = []
 
     // ,, command
     private var _commaCommandBuffer = ""
-    private var _isInCommaCommand = false
+    var _isInCommaCommand = false
 
     // Input mode
     enum InputMode: String { case t, s, sp, sl, ts, st, j }
-    private var _inputMode: InputMode = .t
+    var _inputMode: InputMode = .t
     static let modeLabels: [InputMode: String] = [
         .t: "繁中", .s: "簡中", .sp: "速", .sl: "慢",
         .ts: "繁→簡", .st: "簡→繁", .j: "日"
@@ -150,13 +88,12 @@ final class InputEngine {
     var afmContextText: String { sync { _afmContext } }
     var currentCandidates: [String] { sync { _currentCandidates } }
     var isEnglishMode: Bool { sync { _isEnglishMode } }
-    var isWordQuickMode: Bool { sync { _wordQuickEnabled && _wordQuickTable != nil } }
-    var wordQuickCodeLength: Int { sync { _wordQuickTable?.codeLength ?? 0 } }
+    var isWordQuickMode: Bool { sync { _wordQuick.isActive } }
+    var wordQuickCodeLength: Int { sync { _wordQuick.codeLength } }
     /// Enable/disable the experimental word-quick mode. Normal CIN behavior is
     /// unchanged when disabled; tables are loaded from user-generated data.
     func setWordQuickMode(enabled: Bool, table: WordQuickTable? = nil) { sync {
-        if let table { _wordQuickTable = table; _wordQuickSignature = nil }
-        _wordQuickEnabled = enabled && _wordQuickTable != nil
+        _wordQuick.setMode(enabled: enabled, table: table)
         resetWordQuickComposingLocked()
     } }
 
@@ -165,13 +102,6 @@ final class InputEngine {
         _currentSnippet = nil
         _currentCandidates = []
         _resetComposing()
-    }
-
-    private static func wordQuickFileSignature(_ path: String) -> String? {
-        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
-              let size = (attrs[.size] as? NSNumber)?.int64Value else { return nil }
-        let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        return "\(size)|\(mtime)"
     }
 
     /// Reload the word-quick table from the fixed sharedDir path according to prefs.
@@ -188,38 +118,26 @@ final class InputEngine {
     func reloadWordQuick(enabled: Bool, tablePath: String) -> Bool {
         if !enabled {
             sync {
-                if _wordQuickEnabled {
-                    _wordQuickEnabled = false
-                    _wordQuickSignature = nil
+                if _wordQuick.disableIfActiveClearingSignature() {
                     resetWordQuickComposingLocked()
                 }
             }
             return false
         }
 
-        guard let signature = Self.wordQuickFileSignature(tablePath) else {
+        guard let signature = WordQuickRuntime.fileSignature(tablePath) else {
             sync {
-                _wordQuickTable = nil
-                _wordQuickSignature = nil
-                if _wordQuickEnabled {
-                    _wordQuickEnabled = false
-                    resetWordQuickComposingLocked()
-                }
+                if _wordQuick.clearTable() { resetWordQuickComposingLocked() }
             }
             return false
         }
 
         var cachedTable: WordQuickTable?
-        sync {
-            if _wordQuickSignature == signature, let table = _wordQuickTable {
-                cachedTable = table
-            }
-        }
+        sync { cachedTable = _wordQuick.cachedTable(for: signature) }
         if let table = cachedTable {
             sync {
-                if !_wordQuickEnabled {
-                    setWordQuickMode(enabled: true, table: table)
-                    _wordQuickSignature = signature
+                if _wordQuick.activateCached(table: table, signature: signature) {
+                    resetWordQuickComposingLocked()
                 }
             }
             return true
@@ -227,21 +145,17 @@ final class InputEngine {
 
         guard let table = WordQuickTable(contentsOf: tablePath), !table.isEmpty else {
             sync {
-                _wordQuickTable = nil
-                _wordQuickSignature = nil
-                if _wordQuickEnabled {
-                    _wordQuickEnabled = false
-                    resetWordQuickComposingLocked()
-                }
+                if _wordQuick.clearTable() { resetWordQuickComposingLocked() }
             }
             return false
         }
         sync {
-            setWordQuickMode(enabled: true, table: table)
-            _wordQuickSignature = signature
+            _wordQuick.installLoaded(table: table, signature: signature)
+            resetWordQuickComposingLocked()
         }
         return true
     }
+
     var isZhuyinMode: Bool { sync { reverseModes.isZhuyinMode } }
     var isPinyinMode: Bool { sync { reverseModes.isPinyinMode } }
     var isSameSoundMode: Bool { sync { reverseModes.isSameSoundMode } }
@@ -269,7 +183,7 @@ final class InputEngine {
         _modeLabel(for: _inputMode)
     }
 
-    private func _modeLabel(for mode: InputMode) -> String {
+    func _modeLabel(for mode: InputMode) -> String {
         if _isEnglishMode { return "A" }
         if mode == .t { return "Yabo" }  // 與輸入法註冊名（loctable）一致
         return Self.modeLabels[mode] ?? "繁中"
@@ -316,7 +230,7 @@ final class InputEngine {
         let previousHadExactCandidate = _hasExactCandidatesLocked(for: previousComposing)
         let newComposing = _composing + char
         let maxLen = max(cinTable.maxCodeLength,
-                         _wordQuickEnabled && !_isEnglishMode ? (_wordQuickTable?.codeLength ?? 0) : 0)
+                         _wordQuick.isActive && !_isEnglishMode ? _wordQuick.codeLength : 0)
 
         if newComposing.count > maxLen {
             // If the new (longer) code is itself a snippet or a snippet prefix,
@@ -385,7 +299,7 @@ final class InputEngine {
         _notifyComposing(); _notifyCandidates()
     } }
 
-    private var _lastWasEmptySpace = false
+    var _lastWasEmptySpace = false
 
     func handleSpace() { sync {
         if _composing.isEmpty { return }
@@ -558,81 +472,10 @@ final class InputEngine {
         delegate?.engineDidShowModeHint(_currentModeLabel)
     } }
 
-    /// 英文聯想 marked 前綴切回中文時回填 CIN 組字（模式切換緩衝交接）。
-    /// 只接受一般中文模式（非特殊模式）、ASCII 字母且不超過字表最大碼長；
-    /// 不自動送字，只顯示 marked 字碼與候選窗，讓使用者接續選字。
-    @discardableResult
-    func adoptComposingCode(_ raw: String) -> Bool { sync {
-        guard !_isEnglishMode, !reverseModes.isInSpecialMode,
-              !_isPinMode, !_isInCommaCommand else { return false }
-        let wordQuickMax = _wordQuickEnabled ? (_wordQuickTable?.codeLength ?? 0) : 0
-        let effectiveMax = max(cinTable.maxCodeLength, wordQuickMax)
-        guard let code = ModeSwitchHandoff.chineseCode(fromEnglishPrefix: raw,
-                                                       maxLength: effectiveMax) else {
-            return false
-        }
-        _composing = code
-        _isWildcard = false
-        _currentSnippet = nil
-        _lastWasEmptySpace = false
-        _refreshCandidates()
-        _notifyComposing()
-        _notifyCandidates()
-        return true
-    } }
-
-    func exitZhuyinMode() { sync {
-        reverseModes.exitZhuyinMode()
-    } }
-
-    // MARK: - Pinyin lookup
-
-    func exitPinyinMode() { sync {
-        reverseModes.exitPinyinMode()
-    } }
-
-    func handlePinyinLetter(_ ch: String) { sync {
-        reverseModes.handlePinyinLetter(ch)
-    } }
-
-    func handlePinyinTone(_ tone: Int) { sync {
-        reverseModes.handlePinyinTone(tone)
-    } }
-
-    func handlePinyinSpace() { sync {
-        reverseModes.handlePinyinSpace()
-    } }
-
-    func handlePinyinBackspace() { sync {
-        reverseModes.handlePinyinBackspace()
-    } }
-
-    func handlePinyinEscape() { sync {
-        reverseModes.handlePinyinEscape()
-    } }
-
-    func selectPinyinCandidate(at index: Int) { sync {
-        reverseModes.selectPinyinCandidate(at: index)
-    } }
-
-    // MARK: - Zhuyin
-
-    func handleZhuyinSymbol(_ zy: String) { sync {
-        reverseModes.handleZhuyinSymbol(zy)
-    } }
-
-    func handleZhuyinTone(_ tone: String) { sync {
-        reverseModes.handleZhuyinTone(tone)
-    } }
-
-    func handleZhuyinSpace() { sync {
-        reverseModes.handleZhuyinSpace()
-    } }
-
     /// 輸出層轉換:文件空間(送出文字)套 outputSimplified。
     /// 所有「直接 engineDidCommit」的路徑(同音 step2/拼音反查/,,LH 傾倒)
     /// 必須經此——繞過會造成輸出繁簡混雜(review F1)。
-    private func _outputText(_ text: String) -> String {
+    func _outputText(_ text: String) -> String {
         guard prefs.outputSimplified else { return text }
         let t2s = cinTable.t2s
         return text.map { t2s[String($0)] ?? String($0) }.joined()
@@ -703,7 +546,7 @@ final class InputEngine {
     private func _hasExactCandidatesLocked(for code: String) -> Bool {
         guard !code.isEmpty, !_isWildcard else { return false }
         if !cinTable.lookup(code).isEmpty { return true }
-        if _wordQuickEnabled && !_isEnglishMode && !_wordQuickCandidates(code).isEmpty { return true }
+        if !_wordQuickCandidates(code).isEmpty { return true }
         #if !MINIMAL
         if UserSnippets.shared.expansion(for: code) != nil { return true }
         #endif
@@ -711,22 +554,18 @@ final class InputEngine {
     }
 
     private func _wordQuickHasPrefix(_ code: String) -> Bool {
-        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable else { return false }
-        return table.hasPrefix(code)
+        _wordQuick.hasPrefix(code, isEnglishMode: _isEnglishMode)
     }
 
     /// Whether `code` is a strict word-quick prefix OR a complete accepted word-quick code.
     /// Used for VRSF so a letter like v/r/s/f can finish a code instead of selecting a candidate.
     private func _wordQuickExtendsOrCompletes(_ code: String) -> Bool {
-        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable else { return false }
-        return table.hasPrefix(code) || (table.acceptsCodeLength(code.count) && !table.lookup(code).isEmpty)
+        _wordQuick.extendsOrCompletes(code, isEnglishMode: _isEnglishMode)
     }
 
     /// Matching word-quick words at an accepted exact code length (3–5 codes).
     private func _wordQuickCandidates(_ code: String) -> [String] {
-        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable,
-              table.acceptsCodeLength(code.count), !code.contains("*") else { return [] }
-        return table.lookup(code)
+        _wordQuick.candidates(for: code, isEnglishMode: _isEnglishMode)
     }
 
     /// Append words not already visible, preserving ordinary CIN candidates ahead of them.
@@ -738,7 +577,7 @@ final class InputEngine {
         }
     }
 
-    private func _refreshCandidates() {
+    func _refreshCandidates() {
         _currentSnippet = nil
         let code = _composing
         let wordQuick = _wordQuickCandidates(code)
@@ -792,20 +631,20 @@ final class InputEngine {
     ]
 
     /// 查字歷史：反查模式（注音/同音/拼音）選字送出時記錄——這些字就是「不會拆碼的字」。
-    private func _recordLookup(mode: String, query: String, char: String, codes: [String]) {
+    func _recordLookup(mode: String, query: String, char: String, codes: [String]) {
         freqTracker.recordLookup(mode: mode, query: query, char: char, code: codes.joined(separator: "/"))
         DebugLog.log("YabomishKB: lookupHistory \(mode) '\(query)' → \(char) \(codes.joined(separator: "/"))")
     }
 
     /// AFM 語境記帳（所有送字路徑共用同一規則）：跨句保留（句號不清），僅換行清空，上限 64 字。
-    private func recordCommitForAFM(_ text: String) {
+    func recordCommitForAFM(_ text: String) {
         if text.contains("\n") { _afmContext = "" } else { _afmContext += text }
         if _afmContext.count > 64 { _afmContext = String(_afmContext.suffix(64)) }
     }
 
     /// AFM 觸發閘門：與 _commitText 原有條件一致；英數模式預設排除,
     /// afmInEnglishMode(POC opt-in)開啟時放行。必須在引擎鎖內呼叫。
-    private func maybeTriggerAFM() {
+    func maybeTriggerAFM() {
         #if !MINIMAL
         let pass = prefs.afmSuggest && !reverseModes.isSameSoundMode && !reverseModes.isZhuyinMode && (!_isEnglishMode || prefs.afmInEnglishMode)
         DebugLog.log("AFM trig pass=\(pass) afm=\(prefs.afmSuggest) eng=\(_isEnglishMode) engOK=\(prefs.afmInEnglishMode) zhuyin=\(reverseModes.isZhuyinMode) ss=\(reverseModes.isSameSoundMode) ctx='\(_afmContext.suffix(30))'")
@@ -824,7 +663,7 @@ final class InputEngine {
         maybeTriggerAFM()
     } }
 
-    private func _commitText(_ text: String) {
+    func _commitText(_ text: String) {
         DebugLog.log("YabomishKB: commitText='\(text)' composing='\(_composing)' sameSound=\(reverseModes.isSameSoundMode ? 1 : 0)")
         // Same-sound step 2 via Space/VRSF — 這條路不經過 selectCandidate 分支，補記查字歷史
         reverseModes.preCommitRecordSameSoundIfNeeded(text: text)
@@ -936,7 +775,7 @@ final class InputEngine {
     }
     #endif
 
-    private func _resetComposing() {
+    func _resetComposing() {
         _composing = ""; _currentCandidates = []; _isWildcard = false
         reverseModes.clearSameSoundBase()
         _isInCommaCommand = false; _commaCommandBuffer = ""
@@ -945,72 +784,6 @@ final class InputEngine {
         _notifyCandidates()
     }
 
-    private func _notifyComposing() { delegate?.engineDidUpdateComposing(_composing) }
-    private func _notifyCandidates() { delegate?.engineDidUpdateCandidates(_currentCandidates) }
-}
-
-// MARK: - ReverseLookupModeHost
-
-extension InputEngine: ReverseLookupModeHost {
-    var prevCommitted: String { _prevCommitted }
-    var homophoneAutoExit: Bool { prefs.homophoneAutoExit }
-
-    func setComposing(_ text: String) { _composing = text }
-    func notifyComposing() { _notifyComposing() }
-    func notifyCandidates() { _notifyCandidates() }
-    func refreshCandidates() { _refreshCandidates() }
-    func commitText(_ text: String) { _commitText(text) }
-    func outputText(_ text: String) -> String { _outputText(text) }
-    func recordLookup(mode: String, query: String, char: String, codes: [String]) {
-        _recordLookup(mode: mode, query: query, char: char, codes: codes)
-    }
-    func recordAFMCommit(_ text: String) { recordCommitForAFM(text) }
-    func resetComposing() { _resetComposing() }
-}
-
-// MARK: - CommaCommandHost
-
-extension InputEngine: CommaCommandHost {
-    var commaAFMSuggestEnabled: Bool { prefs.afmSuggest }
-    func commaOutputText(_ text: String) -> String { _outputText(text) }
-    func commaRecordCommitForAFM(_ text: String) { recordCommitForAFM(text) }
-    func commaMaybeTriggerAFM() { maybeTriggerAFM() }
-    func commaSetInputMode(_ mode: InputEngine.InputMode) { _inputMode = mode }
-    func commaApplyInputMode(_ mode: InputEngine.InputMode) -> String {
-        reverseModes.resetSpecialModesForModeCommand()
-        _isPinMode = false; _pinCode = ""; _pinPicked = []
-        _currentCandidates = []; _notifyCandidates()
-        _inputMode = mode
-        return _modeLabel(for: mode)
-    }
-    func commaEnterPinMode() {
-        reverseModes.resetAllForPinCommand()
-        _isPinMode = true; _pinCode = ""; _pinPicked = []
-        _composing = "PIN:"; _currentCandidates = []
-        _notifyComposing(); _notifyCandidates()
-    }
-    func commaToggleZhuyinMode() -> Bool {
-        reverseModes.toggleZhuyinForCommand()
-    }
-    func commaFinishDisablingZhuyin() {
-        reverseModes.clearZhuyinSlots()
-        _currentCandidates = []
-        _notifyCandidates()
-    }
-    var commaIsPinyinMode: Bool { reverseModes.isPinyinMode }
-    var commaIsPinyinSimplified: Bool { reverseModes.isPinyinSimplified }
-    func commaEnterPinyinMode(simplified: Bool) {
-        reverseModes.beginPinyinModeForCommand(simplified: simplified)
-    }
-    func commaExitPinyinMode() {
-        reverseModes.endPinyinModeForCommand()
-    }
-    func commaNotifyCandidates() { _notifyCandidates() }
-    func commaClearCandidatesAndNotify() {
-        _currentCandidates = []
-        _notifyCandidates()
-    }
-    func commaToggleSameSoundMode() -> Bool {
-        reverseModes.toggleSameSoundForCommand()
-    }
+    func _notifyComposing() { delegate?.engineDidUpdateComposing(_composing) }
+    func _notifyCandidates() { delegate?.engineDidUpdateCandidates(_currentCandidates) }
 }

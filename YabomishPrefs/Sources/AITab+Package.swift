@@ -90,8 +90,8 @@ extension AITab {
         // D-4：鍵必須符合與存檔相同的規則，且不可與快捷碼同碼。有任何違規就整包不寫入。
         let keyProblems = AIConfigValidation.bundleKeyProblems(
             commands,
-            cinCodes: ShortcutTab.cinCodesIfAvailable(),
-            shortcutCodes: ShortcutTab.shortcutCodesOnDisk())
+            cinCodes: ShortcutFileStore.cinCodesIfAvailable(),
+            shortcutCodes: ShortcutFileStore.shortcutCodesOnDisk())
         if !keyProblems.isEmpty {
             backupStatus = "匯入失敗：設定包有不合規的鍵（最多列 5 個）：" +
                 keyProblems.joined(separator: "；") + "。未寫入任何檔案"

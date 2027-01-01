@@ -4,6 +4,7 @@
 
 ### 新增
 
+- Godclass 拆分（重構，行為不變）：`InputEngine` 1,016→789 行（抽出 delegate／WordQuickRuntime／host adapters／mode forwarders）、`InputTab` 658→180（抽出 WordQuickSettingsSection／PrefsFileImporter）、`ShortcutTab` 724→330（抽出 ShortcutFileStore／ShortcutCorpusSearch／ShortcutTab+Corpus／PrefsBinaryReader）。
 - 英文 embedding 相似詞／抽換詞面 POC（#94）：新增可重現腳本 `tools/en_embedding_poc.swift` 與報告 `docs/audits/20270102-english-embedding-substitution-poc.md`（word/sentence/contextual 實測；只作候選建議、不自動替換的護欄建議）。
 - 詞快拼補碼（#95）：4字排列可設 `HHHHT`（5碼）、3字可設 `HHHT`（4碼，末字尾碼），2字維持 `HTHT`，預設 `HHHH`／`HHH` 不變；`WordQuickTable` 支援 3/4/5 碼混表、`InputEngine` 前綴延後 auto-commit 與 5→4 backspace／6碼溢出；Prefs snapshot／store 保留補碼 pattern；Input 頁提供快速帶入按鈕；schema pattern regex 更新為 4/5 與 3/4；表頭 `codes3/codes4/max3/max4` 改以 3字／4字詞分組；Swift/Python 補碼表 byte-identical（289,231 碼、最大同碼 80）。
 - 一般詞庫納入詞快拼（#97，`wordQuickGeneralDictEnabled` 預設關）：一般詞庫頁可啟用「詞快拼一般詞庫」，生成時納入該頁已啟用的 12 個一般詞典 WBMM 詞彙（2–4 字、字表可轉碼）並 +0.5 boost；與 adv 重疊同詞不重複加權；表頭 `general=1 general_terms=N`；schema 99→100 鍵。
