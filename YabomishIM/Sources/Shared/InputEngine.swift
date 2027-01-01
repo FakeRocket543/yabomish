@@ -225,7 +225,7 @@ final class InputEngine {
             return true
         }
 
-        guard let table = WordQuickTable(contentsOf: tablePath) else {
+        guard let table = WordQuickTable(contentsOf: tablePath), !table.isEmpty else {
             sync {
                 _wordQuickTable = nil
                 _wordQuickSignature = nil
@@ -309,6 +309,11 @@ final class InputEngine {
             _notifyComposing(); return
         }
 
+        let previousComposing = _composing
+        let previousCandidates = _currentCandidates
+        let previousSnippet = _currentSnippet
+        let previousWasWildcard = _isWildcard
+        let previousHadExactCandidate = _hasExactCandidatesLocked(for: previousComposing)
         let newComposing = _composing + char
         let maxLen = max(cinTable.maxCodeLength,
                          _wordQuickEnabled && !_isEnglishMode ? (_wordQuickTable?.codeLength ?? 0) : 0)
@@ -339,6 +344,27 @@ final class InputEngine {
         }
 
         _refreshCandidates()
+
+        // A completed exact code followed by a non-matching extra letter (e.g. a 4-code
+        // CIN/word code + 5th letter in a 5-code table, or 3-code + invalid 4th letter)
+        // must keep the old behavior: commit the previous top candidate and start a new
+        // composition with the new letter instead of dropping both at maxLen.
+        if _currentCandidates.isEmpty && !_isWildcard && _composing == newComposing,
+           !_canExtendCode(_composing), !_wordQuickHasPrefix(_composing),
+           !_isSnippetPrefixOrExpansion(_composing),
+           previousHadExactCandidate, !previousCandidates.isEmpty, !previousWasWildcard {
+            // Restore the prior exact code/candidates so _commitFirstCandidate commits it
+            // (the failed longer composition already overwrote _currentCandidates).
+            _composing = previousComposing
+            _currentCandidates = previousCandidates
+            _currentSnippet = previousSnippet
+            _isWildcard = previousWasWildcard
+            _commitFirstCandidate()
+            _composing = char
+            _isWildcard = false
+            _currentSnippet = nil
+            _refreshCandidates()
+        }
 
         if _currentCandidates.isEmpty && _composing.count >= maxLen && !_isWildcard {
             #if !MINIMAL
@@ -508,7 +534,8 @@ final class InputEngine {
         let map: [(String, Int)] = [("v", 1), ("r", 2), ("s", 3), ("f", 4)]
         for (letter, idx) in map {
             if char == letter && _currentCandidates.count > idx &&
-                !cinTable.hasPrefix(_composing + letter) {
+                !cinTable.hasPrefix(_composing + letter) &&
+                (_composing.isEmpty || !_wordQuickExtendsOrCompletes(_composing + letter)) {
                 _commitText(_currentCandidates[idx]); return true
             }
         }
@@ -538,8 +565,10 @@ final class InputEngine {
     func adoptComposingCode(_ raw: String) -> Bool { sync {
         guard !_isEnglishMode, !reverseModes.isInSpecialMode,
               !_isPinMode, !_isInCommaCommand else { return false }
+        let wordQuickMax = _wordQuickEnabled ? (_wordQuickTable?.codeLength ?? 0) : 0
+        let effectiveMax = max(cinTable.maxCodeLength, wordQuickMax)
         guard let code = ModeSwitchHandoff.chineseCode(fromEnglishPrefix: raw,
-                                                       maxLength: cinTable.maxCodeLength) else {
+                                                       maxLength: effectiveMax) else {
             return false
         }
         _composing = code
@@ -662,12 +691,38 @@ final class InputEngine {
         #endif
     }
 
+    private func _isSnippetPrefixOrExpansion(_ code: String) -> Bool {
+        #if !MINIMAL
+        return UserSnippets.shared.expansion(for: code) != nil || UserSnippets.shared.hasPrefix(code)
+        #else
+        return false
+        #endif
+    }
+
+    /// Whether `code` has exact (non-fuzzy, non-wildcard) candidates in the current engine modes.
+    private func _hasExactCandidatesLocked(for code: String) -> Bool {
+        guard !code.isEmpty, !_isWildcard else { return false }
+        if !cinTable.lookup(code).isEmpty { return true }
+        if _wordQuickEnabled && !_isEnglishMode && !_wordQuickCandidates(code).isEmpty { return true }
+        #if !MINIMAL
+        if UserSnippets.shared.expansion(for: code) != nil { return true }
+        #endif
+        return false
+    }
+
     private func _wordQuickHasPrefix(_ code: String) -> Bool {
         guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable else { return false }
         return table.hasPrefix(code)
     }
 
-    /// Matching 4-code words at exact word code length (nil/empty outside that).
+    /// Whether `code` is a strict word-quick prefix OR a complete accepted word-quick code.
+    /// Used for VRSF so a letter like v/r/s/f can finish a code instead of selecting a candidate.
+    private func _wordQuickExtendsOrCompletes(_ code: String) -> Bool {
+        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable else { return false }
+        return table.hasPrefix(code) || (table.acceptsCodeLength(code.count) && !table.lookup(code).isEmpty)
+    }
+
+    /// Matching word-quick words at an accepted exact code length (3–5 codes).
     private func _wordQuickCandidates(_ code: String) -> [String] {
         guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable,
               table.acceptsCodeLength(code.count), !code.contains("*") else { return [] }
@@ -699,7 +754,7 @@ final class InputEngine {
         _currentCandidates = ranker.rank(raw: raw, code: code, prev: _lastCommitted,
                                          mode: _inputMode, cinTable: cinTable, freqTracker: freqTracker)
 
-        // If there is no exact CIN candidate but a 4-code word matches, prefer the
+        // If there is no exact CIN candidate but a word-quick word matches, prefer the
         // word over fuzzy CIN approximations (word codes are exact lookups).
         if _currentCandidates.isEmpty && !wordQuick.isEmpty {
             _currentCandidates = wordQuick

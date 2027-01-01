@@ -108,7 +108,12 @@ def load_wiki(path: str | None, canon: dict[str, str], lengths: set[int]) -> dic
 
 
 def build_code(codes: list[str], pattern: str) -> str:
-    return "".join((codes[i][0] if pattern[i] == "H" else codes[i][-1]) for i in range(len(codes)))
+    """Per-char H/T mapping; optional extra 補碼 position applies to last char."""
+    base = "".join((codes[i][0] if pattern[i] == "H" else codes[i][-1]) for i in range(len(codes)))
+    if len(pattern) == len(codes) + 1:
+        extra = codes[-1][0] if pattern[-1] == "H" else codes[-1][-1]
+        return base + extra
+    return base
 
 
 def build_code2(codes: list[str], pattern2: str) -> str:
@@ -121,10 +126,12 @@ def build_code2(codes: list[str], pattern2: str) -> str:
     return "".join(out)
 
 
-def parse_pattern(raw: str, length: int, name: str) -> str:
+def parse_pattern(raw: str, length: int, name: str, allow_extra: bool = False) -> str:
     p = raw.upper()
-    if len(p) != length or any(c not in "HT" for c in p):
-        raise SystemExit(f"{name} must be exactly {length} H/T characters")
+    valid_len = len(p) == length or (allow_extra and len(p) == length + 1)
+    if not valid_len or any(c not in "HT" for c in p):
+        allowed = f"{length} or {length + 1}" if allow_extra else f"{length}"
+        raise SystemExit(f"{name} must be exactly {allowed} H/T characters")
     return p
 
 
@@ -137,8 +144,8 @@ def main() -> int:
     ap.add_argument("--wiki-freq", help="wiki frequency TSV (word<TAB>freq; 2/3/4-char)")
     ap.add_argument("--threshold", type=int, default=100, help="Wiki frequency threshold (default 100)")
     ap.add_argument("--lengths", default="2,3,4", help="word lengths to include (default 2,3,4)")
-    ap.add_argument("--pattern", default="HHHH", help="4-char word 4-letter H/T pattern (default HHHH)")
-    ap.add_argument("--pattern3", default="HHH", help="3-char word 3-letter H/T pattern (default HHH)")
+    ap.add_argument("--pattern", default="HHHH", help="4-char word H/T pattern (4 or 5 codes; e.g. HHHH or HHHHT)")
+    ap.add_argument("--pattern3", default="HHH", help="3-char word H/T pattern (3 or 4 codes; e.g. HHH or HHHT)")
     ap.add_argument("--pattern2", default="HTHT", help="2-char word 4-letter H/T pattern: char1 head/tail + char2 head/tail (default HTHT)")
     ap.add_argument("--output", required=True, help="output TSV path")
     args = ap.parse_args()
@@ -148,8 +155,8 @@ def main() -> int:
         raise SystemExit("--lengths must be comma-separated 2,3,4")
     if not lengths or any(x not in VALID_LENGTHS for x in lengths):
         raise SystemExit("--lengths must be a subset of 2,3,4")
-    pat4 = parse_pattern(args.pattern, 4, "--pattern")
-    pat3 = parse_pattern(args.pattern3, 3, "--pattern3")
+    pat4 = parse_pattern(args.pattern, 4, "--pattern", allow_extra=True)
+    pat3 = parse_pattern(args.pattern3, 3, "--pattern3", allow_extra=True)
     pat2 = parse_pattern(args.pattern2, 4, "--pattern2")
     global canon
     canon = load_boshiamy(args.cin)
@@ -193,10 +200,12 @@ def main() -> int:
         for w, _ in entries[code]:
             if len(w) in words_by_len:
                 words_by_len[len(w)] += 1
-    codes3 = sum(1 for c in sorted_codes if len(c) == 3)
-    codes4 = sum(1 for c in sorted_codes if len(c) == 4)
-    max3 = max((len(entries[c]) for c in sorted_codes if len(c) == 3), default=0)
-    max4 = max((len(entries[c]) for c in sorted_codes if len(c) == 4), default=0)
+    codes_with_3 = [c for c in sorted_codes if any(len(w) == 3 for w, _ in entries[c])]
+    codes_with_4 = [c for c in sorted_codes if any(len(w) == 4 for w, _ in entries[c])]
+    codes3 = len(codes_with_3)
+    codes4 = len(codes_with_4)
+    max3 = max((len(entries[c]) for c in codes_with_3), default=0)
+    max4 = max((len(entries[c]) for c in codes_with_4), default=0)
     sources = ",".join(name for name, path in
                        [("moedict", args.moedict), ("news", args.news), ("wiki", args.wiki_freq)] if path)
     header = (f"# word-quick pattern={pat4} pattern3={pat3} pattern2={pat2} "

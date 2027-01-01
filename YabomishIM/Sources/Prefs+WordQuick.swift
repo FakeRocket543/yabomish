@@ -11,20 +11,20 @@ extension YabomishPrefs {
         }
     }
 
-    /// 每字 1 碼的 H/T 排列（H＝首碼、T＝尾碼）；預設 HHHH（每字首碼）。
+    /// 4字排列（H＝首碼、T＝尾碼）；預設 HHHH，補碼 HHHHT（5碼）。
     static var wordQuickPattern: String {
         get { snapshotValue(\.wordQuickPattern) }
         set {
-            defaults.set(WordQuickPattern.normalized(newValue), forKey: "wordQuickPattern")
+            defaults.set(WordQuickPattern.normalizedForWord(newValue, wordLength: 4), forKey: "wordQuickPattern")
             refreshSnapshot()
         }
     }
 
-    /// 3 字詞每字 1 碼的 H/T 排列；預設 HHH（每字首碼）。
+    /// 3字排列（H＝首碼、T＝尾碼）；預設 HHH，補碼 HHHT（4碼）。
     static var wordQuickPattern3: String {
         get { snapshotValue(\.wordQuickPattern3) }
         set {
-            defaults.set(WordQuickPattern.normalized(newValue, length: 3), forKey: "wordQuickPattern3")
+            defaults.set(WordQuickPattern.normalizedForWord(newValue, wordLength: 3), forKey: "wordQuickPattern3")
             refreshSnapshot()
         }
     }

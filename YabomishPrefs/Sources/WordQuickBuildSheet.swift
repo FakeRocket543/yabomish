@@ -215,10 +215,10 @@ struct WordQuickBuildSheet: View {
                     SettingsGroupBox {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("生成設定").font(Typo.body).fontWeight(.medium)
-                            Text("4字：\(store.wordQuickPattern)（4碼）　3字：\(store.wordQuickPattern3)（3碼）　2字：HTHT（4碼）　Wiki：≥\(store.wordQuickWikiThreshold)（\(store.wordQuickWikiThreshold == 50 ? "廣" : store.wordQuickWikiThreshold == 100 ? "精簡" : "嚴")）")
+                            Text("4字：\(store.wordQuickPattern)（\(store.wordQuickPattern.count)碼）　3字：\(store.wordQuickPattern3)（\(store.wordQuickPattern3.count)碼）　2字：HTHT（4碼）　Wiki：≥\(store.wordQuickWikiThreshold)（\(store.wordQuickWikiThreshold == 50 ? "廣" : store.wordQuickWikiThreshold == 100 ? "精簡" : "嚴")）")
                                 .font(Typo.caption).foregroundStyle(.secondary)
                                 .textSelection(.enabled)
-                            Text("排列取自輸入頁的 4字／3字欄位；2字固定 HTHT。")
+                            Text("排列取自輸入頁的 4字／3字欄位；2字固定 HTHT。4字可填 HHHHT（5碼）、3字可填 HHHT（4碼）作末字尾碼補碼。")
                                 .font(Typo.caption).foregroundStyle(.secondary)
                             Text("輸出：\(sharedDir)/word_quick.tsv（0600，原子替換）；生成後自動通知輸入法重載。")
                                 .font(Typo.caption).foregroundStyle(.secondary)

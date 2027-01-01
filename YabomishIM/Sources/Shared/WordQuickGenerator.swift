@@ -135,9 +135,9 @@ enum WordQuickGenerator {
         guard !lengths.isEmpty, lengths.isSubset(of: validLengths) else {
             throw WordQuickBuildError.invalidPattern("--lengths 只能是 2,3,4 的子集")
         }
-        let pat4 = try validatedPattern(config.pattern4, length: 4, name: "4字排列")
-        let pat3 = try validatedPattern(config.pattern3, length: 3, name: "3字排列")
-        let pat2 = try validatedPattern(config.pattern2, length: 4, name: "2字排列")
+        let pat4 = try validatedPattern(config.pattern4, wordLength: 4, allowExtra: true, name: "4字排列")
+        let pat3 = try validatedPattern(config.pattern3, wordLength: 3, allowExtra: true, name: "3字排列")
+        let pat2 = try validatedPattern(config.pattern2, wordLength: 4, allowExtra: false, name: "2字排列")
 
         guard config.moedictPath != nil || config.newsPath != nil || config.wikiPath != nil
                 || !config.generalPaths.isEmpty || !config.advPaths.isEmpty else {
@@ -232,6 +232,8 @@ enum WordQuickGenerator {
 
         var wordsByLen: [Int: Int] = [2: 0, 3: 0, 4: 0]
         var maxPerCode = 0
+        // Per-word-length code stats (not code-length stats) so HHHHT/HHHT tables
+        // still report meaningful 3字／4字 counts and max collisions.
         var codes3 = 0
         var codes4 = 0
         var max3 = 0
@@ -241,11 +243,15 @@ enum WordQuickGenerator {
             let vals = entries[code] ?? []
             maxPerCode = max(maxPerCode, vals.count)
             outRows += vals.count
-            if code.count == 3 { codes3 += 1; max3 = max(max3, vals.count) } else { codes4 += 1; max4 = max(max4, vals.count) }
+            var has3 = false
+            var has4 = false
             for e in vals {
                 let n = lengthOf(e.word)
                 if wordsByLen[n] != nil { wordsByLen[n, default: 0] += 1 }
+                if n == 3 { has3 = true } else if n == 4 { has4 = true }
             }
+            if has3 { codes3 += 1; max3 = max(max3, vals.count) }
+            if has4 { codes4 += 1; max4 = max(max4, vals.count) }
         }
         let lengthsHeader = lengths.sorted().map(String.init).joined(separator: ",")
         if maxPerCode > 256 {
@@ -342,10 +348,16 @@ enum WordQuickGenerator {
 
     // MARK: - Parsing
 
-    private static func validatedPattern(_ raw: String, length: Int, name: String) throws -> String {
+    private static func validatedPattern(_ raw: String, wordLength: Int, allowExtra: Bool,
+                                         name: String) throws -> String {
         let p = raw.uppercased()
-        guard p.count == length, p.allSatisfy({ $0 == "H" || $0 == "T" }) else {
-            throw WordQuickBuildError.invalidPattern("\(name)需為 \(length) 個 H／T（例：\(String(repeating: "H", count: length))）")
+        let maxCount = allowExtra ? wordLength + 1 : wordLength
+        let validLength = p.count == wordLength || (allowExtra && p.count == maxCount)
+        guard validLength, p.allSatisfy({ $0 == "H" || $0 == "T" }) else {
+            let example = String(repeating: "H", count: wordLength)
+            let example2 = allowExtra ? " 或 \(String(repeating: "H", count: wordLength))T" : ""
+            let countText = allowExtra ? "\(wordLength) 或 \(maxCount)" : "\(wordLength)"
+            throw WordQuickBuildError.invalidPattern("\(name)需為 \(countText) 個 H／T（例：\(example)\(example2)）")
         }
         return p
     }
@@ -536,11 +548,17 @@ enum WordQuickGenerator {
 
     private static func buildCode(_ codes: [String], pattern: String) -> String {
         let p = Array(pattern)
+        guard p.count == codes.count || p.count == codes.count + 1 else { return "" }
         var out = ""
-        out.reserveCapacity(codes.count)
+        out.reserveCapacity(p.count)
         for i in 0..<codes.count {
             let code = codes[i]
             out.append((p[i] == "H" ? code.first : code.last) ?? "?")
+        }
+        // Extra 補碼 position applies to the last character (e.g. HHHT / HHHHT).
+        if p.count == codes.count + 1, let lastCode = codes.last {
+            let last = codes.count - 1
+            out.append((p[last + 1] == "H" ? lastCode.first : lastCode.last) ?? "?")
         }
         return out
     }
