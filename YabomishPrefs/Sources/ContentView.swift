@@ -33,7 +33,7 @@ private struct SettingHit: Identifiable {
 
 private let settingIndex: [SettingHit] = [
     // 輸入
-    .init(title: "匯入字表",       page: "輸入", keywords: "liu cin 字表 匯入 import"),
+    .init(title: "匯入字表",       page: "輸入", keywords: "liu cin cangjie 倉頡 字表 匯入 import"),
     .init(title: "自動送字",       page: "輸入", keywords: "滿碼 auto commit"),
     .init(title: "拆碼提示",       page: "輸入", keywords: "送字顯示碼 code hint"),
     .init(title: "同音多讀",       page: "輸入", keywords: "讀音 homophone", fullOnly: true),
