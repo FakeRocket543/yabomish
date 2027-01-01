@@ -51,7 +51,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(keys["afmCandidateCount"]["min"], 1)
         self.assertEqual(keys["afmCandidateCount"]["max"], 3)
         self.assertEqual(keys["aiBaseURL"]["default"], "http://127.0.0.1:11434/v1")
-        self.assertEqual(keys["wordQuickPattern"]["default"], "THTH")
+        self.assertEqual(keys["wordQuickPattern"]["default"], "HHHH")
         self.assertEqual(keys["wordQuickPattern"]["pattern"], r"^[HT]{4}$")
         self.assertFalse(keys["wordQuickEnabled"]["default"])
         self.assertNotIn("nano", keys["aiCommand"]["variants"])
@@ -110,9 +110,9 @@ class SchemaTests(unittest.TestCase):
             ("currentContext", "tw"),
             ("currentContext", ""),
             ("modeIndicatorStyle", "both"),
+            ("wordQuickPattern", "HHHH"),
             ("wordQuickPattern", "THTH"),
             ("wordQuickPattern", "THHT"),
-            ("wordQuickPattern", "HHHH"),
         ]
         for key, value in good:
             self.assertEqual(yc.validate_value(key, value, keys[key]), [], f"unexpected error for {key}={value!r}")

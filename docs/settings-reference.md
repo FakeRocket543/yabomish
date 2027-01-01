@@ -140,7 +140,7 @@
 | 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
 |---|---|---|---|---|
 | `wordQuickEnabled` | bool | `false` |  | 4 碼詞快拼（實驗；預設關；需先匯入 sharedDir/word_quick.tsv） |
-| `wordQuickPattern` | string | `"THTH"` | 格式：^[HT]{4}$ | 4 碼詞排列：每位置 H=首碼／T=尾碼（預設 THTH＝尾頭尾頭；可自填 4 個 H/T，搭配 build_word_quick.py --pattern） |
+| `wordQuickPattern` | string | `"HHHH"` | 格式：^[HT]{4}$ | 4 碼詞排列：每位置 H=首碼／T=尾碼（預設 HHHH＝每字首碼，最好想像；可自填 4 個 H/T，搭配 build_word_quick.py --pattern） |
 
 ## 其他
 

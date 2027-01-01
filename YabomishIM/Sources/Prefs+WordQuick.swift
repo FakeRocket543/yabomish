@@ -11,7 +11,7 @@ extension YabomishPrefs {
         }
     }
 
-    /// 每字 1 碼的 H/T 排列（H＝首碼、T＝尾碼）；預設 THTH（尾頭尾頭）。
+    /// 每字 1 碼的 H/T 排列（H＝首碼、T＝尾碼）；預設 HHHH（每字首碼）。
     static var wordQuickPattern: String {
         get { snapshotValue(\.wordQuickPattern) }
         set {

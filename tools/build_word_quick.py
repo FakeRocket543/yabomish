@@ -6,7 +6,7 @@ lists/frequency corpora (Moedict / news / Wiki). Output is a TSV for
 `WordQuickTable`: `<code>\\t<word>\\t<score>`, sorted by merged frequency.
 
 Pattern: four H/T positions; H = first character of the character's shortest
-letter-only Boshiamy code, T = last character. Default THTH.
+letter-only Boshiamy code, T = last character. Default HHHH (each character's head).
 Default vocabulary: Moedict + news words, plus Wiki words with freq >= 100.
 """
 import argparse, collections, json, lzma, os, re, sys
@@ -111,7 +111,7 @@ def main() -> int:
     ap.add_argument("--news", help="news_word_freq.tsv")
     ap.add_argument("--wiki-freq", help="wiki 4-char frequency TSV (word<TAB>freq)")
     ap.add_argument("--threshold", type=int, default=100, help="Wiki frequency threshold (default 100)")
-    ap.add_argument("--pattern", default="THTH", help="4-letter H/T pattern (default THTH)")
+    ap.add_argument("--pattern", default="HHHH", help="4-letter H/T pattern (default HHHH)")
     ap.add_argument("--output", required=True, help="output TSV path")
     args = ap.parse_args()
     if len(args.pattern) != 4 or any(c not in "HT" for c in args.pattern):

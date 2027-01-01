@@ -38,7 +38,7 @@ func testWordQuickTableParsing() {
     check(WordQuickPattern.isValid("thht"), "lowercase H/T pattern accepted")
     check(!WordQuickPattern.isValid("HHHX"), "non-H/T pattern rejected")
     checkEqual(WordQuickPattern.normalized("hhhh"), "HHHH", "valid pattern uppercased")
-    checkEqual(WordQuickPattern.normalized("xxxx"), "THTH", "invalid pattern falls back to default THTH")
+    checkEqual(WordQuickPattern.normalized("xxxx"), "HHHH", "invalid pattern falls back to default HHHH")
 }
 
 func testWordQuickReload() {
