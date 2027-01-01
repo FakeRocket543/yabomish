@@ -51,6 +51,7 @@ struct YabomishPrefs {
         var fontSize: CGFloat = 16.0
         var fixedFontSize: CGFloat = 18.0
         var showCodeHint = false
+        var proofreadEnabled = false  // deterministic 輸入校訂提示（#89；預設關）
         var composingCodeCase = "lower"   // lower=abc（預設）／upper=ABC（僅顯示）
         var toastFontSize: CGFloat = 36.0
         var toastOpacity: CGFloat = 1.0
@@ -164,6 +165,7 @@ struct YabomishPrefs {
         s.fontSize = CGFloat(defaults.object(forKey: "fontSize") as? Double ?? 16.0)
         s.fixedFontSize = CGFloat(defaults.object(forKey: "fixedFontSize") as? Double ?? 18.0)
         s.showCodeHint = defaults.object(forKey: "showCodeHint") as? Bool ?? false
+        s.proofreadEnabled = defaults.object(forKey: "proofreadEnabled") as? Bool ?? false
         s.composingCodeCase = defaults.string(forKey: "composingCodeCase") ?? "lower"
         if s.composingCodeCase != "upper" { s.composingCodeCase = "lower" }
         s.toastFontSize = CGFloat(defaults.object(forKey: "toastFontSize") as? Double ?? 36.0)

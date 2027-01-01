@@ -248,7 +248,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 - **單一來源**：設定程式直接讀寫與輸入法共用的 UserDefaults suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立），不另存設定副本。三種 variant 的 suite 不同，調錯版本會看起來「沒生效」。
 - **即時套用**：設定程式每個 setter 寫入後呼叫 `postChange()`，透過 `DistributedNotificationCenter` 廣播 `com.yabomish.prefsChanged`；IM 收到立刻重讀偏好快照（`refreshSnapshot()`），AppDelegate 再以 0.5 秒去抖重載詞庫與自訂指令。匯入字表／快捷碼則廣播 `com.yabomish.reloadTables`。
 - **反向同步**：IM 端 `,,SG`、`,,FM`、語境等修改也會廣播 `com.yabomish.prefsChanged`，開著的設定視窗收到後重讀並重繪。
-- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 98 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
+- **手動改設定**：優先用 `python3 tools/yabomishctl.py`（`schema`／`get`／`set`／`apply`／`profile`／`backup`／`restore`；寫入前驗證、失敗 rollback、成功自動廣播 `com.yabomish.prefsChanged`）；完整 99 鍵見 `docs/settings-reference.md`（機器可讀 schema：`docs/settings-schema.json`；用法見 `skills/yabomish-settings`）。直接 `defaults write` 不會發通知，需重啟 IM 或自行補發 `com.yabomish.prefsChanged`，且須指定正確 variant 的 suite（stable `com.yabomishim.inputmethod.YabomishIM`；dev／nano 各自獨立）。
 - **UI 依賴與執行期閘門不同**：父開關關閉時子項只灰階停用、數值保留，重新開啟即恢復；「顯示模式提示」不是灰階依賴，而是執行期 HUD 總開關（見〈模式提示〉）。候選窗「組字顯示」只影響中文組字顯示，不影響查表或英文大小寫。
 
 ### AI 助手與本機 skill
@@ -337,6 +337,7 @@ Layer 3: 字級（bigram/trigram 預測下一字）
 
 - **空碼綁定**：用 4 碼空碼綁定自訂文字、agent 指令、prompt template。新增與匯入時會檢查碼長度、字表與一鍵指令的衝突
 - **匯入匯出** — 支援 tab-separated .txt 格式
+- **輸入校訂提示**（設定程式 → 輸入，`proofreadEnabled`，預設關）— 最近送出字詞若連續重複、常見虛詞雙字或相鄰重複詞，顯示「可能重複」；最新中文詞不在已下載詞庫時提示「詞庫查無此詞」（仍可送出、不自動改字）。本機 deterministic，無 AFM／網路。
 - **詞庫查詢斷詞預覽** — 在詞庫查詢輸入文字時，以 macOS NaturalLanguage `NLTokenizer` 繁中斷詞顯示「斷詞：詞／詞」；純本機、不需下載模型（#85）
 
 ### 候選窗

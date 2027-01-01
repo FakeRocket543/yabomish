@@ -154,6 +154,7 @@ KEY_META = {
     "visualEffects": {"allowed": ["full", "none"], "description": "Liquid Glass 效果等級"},
     "wordCorpus": {"allowed": ["wiki", "news", "moedict"], "depends_on": [{"key": "suggestEnabled", "equals": True}], "description": "中文詞級聯想語料"},
     "wordQuickEnabled": {"description": "蝦米詞快拼（實驗；3／4 碼詞輸入；預設關；需先匯入 sharedDir/word_quick.tsv）"},
+    "proofreadEnabled": {"description": "本機 deterministic 輸入校訂提示（重複字詞／詞庫查無此詞；預設關、不自動改字）"},
     "wordQuickPattern": {"default": "HHHH", "pattern": r"^[HT]{4}$", "description": "4 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHHH＝每字首碼；可自填 4 個 H/T，搭配 build_word_quick.py --pattern）"},
     "wordQuickPattern3": {"default": "HHH", "pattern": r"^[HT]{3}$", "description": "3 字詞排列（蝦米詞快拼）：每位置 H=首碼／T=尾碼（預設 HHH＝每字首碼；可自填 3 個 H/T，搭配 build_word_quick.py --pattern3）"},
     "wordQuickUseMoedict": {"description": "蝦米詞快拼語料：萌典（預設開）"},

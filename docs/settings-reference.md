@@ -5,7 +5,7 @@
 > IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`
 > 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。
 
-共 98 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
+共 99 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
 `defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發
 `com.yabomish.prefsChanged` 分散式通知。
 
@@ -172,6 +172,7 @@
 | `highContrast` | bool | `false` |  | 高對比模式 |
 | `pendingInputMode` | string | `null` | 內部；不含 nano | 內部：跨進程 pending 模式，讀後即移除 |
 | `prefsSuite` | string | `""` | 內部 | 內部：dev/nano 啟動參數指定 suite |
+| `proofreadEnabled` | bool | `false` |  | 本機 deterministic 輸入校訂提示（重複字詞／詞庫查無此詞；預設關、不自動改字） |
 | `punctuationPairing` | bool | `false` |  | 標點配對 |
 | `shiftDigitOutput` | string | `"symbol"` | 允許：symbol／digit | Shift+數字輸出符號或數字 |
 | `syncFolder` | string | （未設定） | 風險鍵 | 同步資料夾路徑（空＝本機 Application Support） |

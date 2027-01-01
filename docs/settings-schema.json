@@ -1235,6 +1235,22 @@
       "internal": true,
       "deprecated": false
     },
+    "proofreadEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "其他",
+      "description": "本機 deterministic 輸入校訂提示（重複字詞／詞庫查無此詞；預設關、不自動改字）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
     "punctuationPairing": {
       "type": "bool",
       "default": false,

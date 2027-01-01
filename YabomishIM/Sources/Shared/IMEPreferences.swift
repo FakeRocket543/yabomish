@@ -7,6 +7,8 @@ protocol IMEPreferences {
     var autoCommit: Bool { get }
     var fuzzyMatch: Bool { get }
     var showCodeHint: Bool { get }
+    /// 本機 deterministic 輸入校訂提示（#89；預設關）。
+    var proofreadEnabled: Bool { get }
     var suggestStrategy: String { get }
     var wordCorpus: String { get }
     var wordQuickEnabled: Bool { get }
@@ -30,6 +32,10 @@ protocol IMEPreferences {
     var outputSimplified: Bool { get }
 }
 
+extension IMEPreferences {
+    var proofreadEnabled: Bool { false }
+}
+
 /// Bridges the static YabomishPrefs into an instance conforming to IMEPreferences.
 final class DefaultPreferences: IMEPreferences {
     static let shared = DefaultPreferences()
@@ -37,6 +43,7 @@ final class DefaultPreferences: IMEPreferences {
     var autoCommit: Bool { YabomishPrefs.autoCommit }
     var fuzzyMatch: Bool { YabomishPrefs.fuzzyMatch }
     var showCodeHint: Bool { YabomishPrefs.showCodeHint }
+    var proofreadEnabled: Bool { YabomishPrefs.proofreadEnabled }
     var suggestStrategy: String { YabomishPrefs.suggestStrategy }
     var wordCorpus: String { YabomishPrefs.wordCorpus }
     var wordQuickEnabled: Bool { YabomishPrefs.wordQuickEnabled }
