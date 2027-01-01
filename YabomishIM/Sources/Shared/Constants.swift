@@ -41,7 +41,12 @@ enum AppConstants {
             "freq.db", "freq.db-wal", "freq.db-shm",
             "commands.json", "ai-endpoints.json",
             "user_snippets.json", "tables/user_shortcuts.txt",
-            "liu.cin", "liu.bin", "debug.log", "debug.log.old",
+            "liu.cin", "liu.bin",
+            "cangjie3.cin", "cangjie3.bin",
+            "cangjie5.cin", "cangjie5.bin",
+            "cangjie-quick.cin", "cangjie-quick.bin",
+            "active_cin_table.txt",
+            "debug.log", "debug.log.old",
         ] {
             let p = path + "/" + name
             if fm.fileExists(atPath: p) {

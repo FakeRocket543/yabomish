@@ -208,6 +208,14 @@ final class InputEngine {
             _notifyComposing(); return
         }
 
+        // Command prefix entry must not depend on the table's max code length
+        // (an empty or short table still needs ,, commands).
+        if char == "," && _composing.isEmpty {
+            _composing = ","
+            _notifyComposing()
+            return
+        }
+
         let newComposing = _composing + char
         let maxLen = cinTable.maxCodeLength
 

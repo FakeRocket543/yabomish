@@ -343,6 +343,7 @@ func makeTempCIN() -> String {
     a 號
     ab 哈
     b 不
+    qrst 測
     %chardef end
     """
     let path = NSTemporaryDirectory() + "test_\(UUID().uuidString).cin"
@@ -2685,6 +2686,11 @@ func testFullWidthInputMapping() {
 
 testFullWidthInputMapping()
 testFullWidthInputProperties()
+testCINTableProfileSelectionAndPaths()
+testCangjieCompileMaxCodeLengthAndLookup()
+testCangjieProfileLoadIsolated()
+testCangjieEngineTypingAndCommaCommands()
+testOptionalRealCangjieTables()
 testClipboardDeliveryPolicyProperties()
 testAuthorizedKeyAccountProperties()
 testCorpusAllowlistProperties()
