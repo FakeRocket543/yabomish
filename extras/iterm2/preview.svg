@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" font-family="Menlo, monospace" font-size="15">
+  <rect width="960" height="560" rx="12" fill="#0d0c12"/>
+  <rect x="18" y="16" width="924" height="28" rx="7" fill="#1c1a23"/>
+  <text x="32" y="35" fill="#c6c1b7" font-size="12">Yabomish — yabomish.itermcolors preview</text>
+  <rect x="24" y="58" width="912" height="228" rx="8" fill="#141319" stroke="#2c2a38"/>
+  <text x="44" y="86" fill="#8a8378">// Swift sample — comments calm, keywords restrained</text>
+  <text x="44" y="110" fill="#c77dff">struct</text><text x="112" y="110" fill="#ece9e2"> CINTableProfile </text><text x="310" y="110" fill="#8cc8ff">:</text><text x="328" y="110" fill="#ece9e2"> Equatable {</text>
+  <text x="44" y="134" fill="#c77dff">    let</text><text x="88" y="134" fill="#ece9e2"> displayName: </text><text x="248" y="134" fill="#7ee0ea">String</text>
+  <text x="44" y="158" fill="#ef7a4a">    func</text><text x="104" y="158" fill="#8cc8ff"> isInstalled</text><text x="230" y="158" fill="#ece9e2">(baseDir: </text><text x="360" y="158" fill="#7ee0ea">String</text><text x="410" y="158" fill="#ece9e2">) -&gt; </text><text x="480" y="158" fill="#7ee0ea">Bool</text>
+  <text x="44" y="182" fill="#e0a94f">        return</text><text x="120" y="182" fill="#ece9e2"> fileExists(atPath: path) </text><text x="420" y="182" fill="#e05a4f">&amp;&amp;</text><text x="448" y="182" fill="#ece9e2"> size &gt; </text><text x="552" y="182" fill="#e0a94f">0</text>
+  <text x="44" y="206" fill="#8a8378">    // 註解保持可讀，不搶眼</text>
+  <text x="44" y="230" fill="#7fb46b">    let path = </text><text x="196" y="230" fill="#e0a94f">"cangjie3.cin"</text>
+  <text x="44" y="254" fill="#ece9e2">}</text>
+  <text x="44" y="300" fill="#8a8378">--- a/README.md</text>
+  <text x="44" y="324" fill="#ff7b72">- old comment line</text>
+  <text x="44" y="348" fill="#9bd47f">+ new comment line</text>
+  <text x="44" y="374" fill="#56b6c2">@@ -1,3 +1,3 @@</text>
+  <text x="24" y="412" fill="#c6c1b7" font-size="12">ANSI palette</text>
+  <g>
+    <rect x="24" y="424" width="56" height="30" rx="5" fill="#1c1a23"/><rect x="84" y="424" width="56" height="30" rx="5" fill="#e05a4f"/><rect x="144" y="424" width="56" height="30" rx="5" fill="#7fb46b"/><rect x="204" y="424" width="56" height="30" rx="5" fill="#e0a94f"/><rect x="264" y="424" width="56" height="30" rx="5" fill="#6fa8dc"/><rect x="324" y="424" width="56" height="30" rx="5" fill="#c77dff"/><rect x="384" y="424" width="56" height="30" rx="5" fill="#56b6c2"/><rect x="444" y="424" width="56" height="30" rx="5" fill="#c6c1b7"/>
+    <rect x="504" y="424" width="56" height="30" rx="5" fill="#8a8378"/><rect x="564" y="424" width="56" height="30" rx="5" fill="#ff7b72"/><rect x="624" y="424" width="56" height="30" rx="5" fill="#9bd47f"/><rect x="684" y="424" width="56" height="30" rx="5" fill="#ffd580"/><rect x="744" y="424" width="56" height="30" rx="5" fill="#8cc8ff"/><rect x="804" y="424" width="56" height="30" rx="5" fill="#d7a6ff"/><rect x="864" y="424" width="56" height="30" rx="5" fill="#7ee0ea"/>
+  </g>
+  <rect x="24" y="474" width="912" height="62" rx="8" fill="#0d0c12" stroke="#2c2a38"/>
+  <circle cx="42" cy="505" r="7" fill="#ef7a4a"/><text x="60" y="510" fill="#ece9e2">Cursor #ef7a4a</text><text x="260" y="510" fill="#c6c1b7">Selection #2c2a38</text><text x="480" y="510" fill="#8a8378">Bright black #8a8378</text>
+</svg>
