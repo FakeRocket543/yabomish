@@ -324,7 +324,8 @@ func testOptionalRealCINWordQuickHybrid() {
     let engine = InputEngine(cinTable: cinTable)
     let mock = MockEngineDelegate()
     engine.delegate = mock
-    engine.setWordQuickMode(enabled: true, table: table)
+    check(engine.reloadWordQuick(enabled: true, tablePath: tablePath), "real reload enables word quick")
+    check(engine.isWordQuickMode, "real reload word quick active")
 
     // Real ordinary CIN character (code a) must still work with word quick on.
     let aExpect = cinTable.lookup("a")
@@ -352,6 +353,35 @@ func testOptionalRealCINWordQuickHybrid() {
                "real word-only 4-code returns word quick list ahead of fuzzy matches")
     engine.handleSpace()
     checkEqual(mock.commits.last, table.lookup("aaaa").first, "real word quick Space commits top word")
+
+    if table.acceptsCodeLength(3), !table.lookup("www").isEmpty {
+        engine.handleEscape()
+        for ch in "www" { engine.handleLetter(String(ch)) }
+        check(engine.currentCandidates.contains("淼"), "real CIN 3-letter candidate 淼 present")
+        if let idx = engine.currentCandidates.firstIndex(of: table.lookup("www")[0]) {
+            check(idx >= cinTable.lookup("www").count, "real 3-char words appended after CIN 3-letter chars")
+            engine.selectCandidate(at: idx)
+            checkEqual(mock.commits.last, table.lookup("www")[0], "real 3-char word commits via candidate selection")
+        } else {
+            check(false, "real 3-char word 游泳池 present in www candidates")
+        }
+    }
+    if table.acceptsCodeLength(4), let wowoTop = table.lookup("wowo").first {
+        engine.handleEscape()
+        for ch in "wowo" { engine.handleLetter(String(ch)) }
+        checkEqual(engine.currentCandidates, table.lookup("wowo"),
+                   "real 2-char HTHT word list preferred over fuzzy for wowo")
+        engine.handleSpace()
+        checkEqual(mock.commits.last, wowoTop, "real 2-char word commits on Space")
+    }
+    if table.acceptsCodeLength(4), let caooTop = table.lookup("caoo").first {
+        engine.handleEscape()
+        for ch in "caoo" { engine.handleLetter(String(ch)) }
+        checkEqual(engine.currentCandidates.first, caooTop, "real caoo returns word quick top (中華民國)")
+        engine.handleSpace()
+        checkEqual(mock.commits.last, caooTop, "real caoo commits word top")
+    }
+    engine.handleEscape()
 }
 
 func testOptionalWordQuickGeneratedTable() {

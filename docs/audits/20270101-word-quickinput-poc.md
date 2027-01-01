@@ -112,7 +112,7 @@ python3 tools/build_word_quick.py \
 ## 驗證
 
 - `./yabomish.sh test`：**1104 passed, 0 failed**（預設；含 WordQuick 混合長度 3/4 碼解析、3 碼＋4 碼合併候選、2/4 字共用 4 碼、VRSF、一般 CIN、schema 93 鍵與 CLI/skill 測試）
-- 加真實表環境變數（`YABOMISH_TEST_WORDQUICK_TSV=all-234.tsv`、`YABOMISH_TEST_REAL_CIN=liu.cin`）：**1114 passed, 0 failed**（含真實嘸蝦米 `a`／`ab` 單字＋`aaaa` 詞快拼混合 smoke test）
+- 加真實表環境變數（`YABOMISH_TEST_WORDQUICK_TSV=all-234.tsv`、`YABOMISH_TEST_REAL_CIN=liu.cin`）：**1123 passed, 0 failed**（含 production `reloadWordQuick` 載入合併表、真實嘸蝦米 `a`／`ab` 單字、`aaaa` 詞快拼、`www` 3字混合候選、`wowo` 2字 HTHT、`caoo` 4字 HHHH）
 - 真實合併表（per-length normalization）：`words=559152 (2=230017,3=248363,4=80772) codes=199808 (3=17446,4=182362) max_per_code=227 (3=227,4=126) missing=0`
 - 測試涵蓋：混合表 parser（3/4 碼接受、2/5 碼拒絕、legacy 4-only loader）、3字排列預設／驗證、`hasPrefix`、3碼混合（CIN 字優先、選候選詞、第4碼轉4碼候選）、4碼混合（2字與4字共用）、VRSF、fuzzy 優先權、overlong、backspace、停用回 CIN
-- Dev 0.5.21-beta-dev（包含 commit 本輪，HHHH／HHH／HTHT 合併表）：建置與安裝後實機驗證（待補）
+- Dev `0.5.21-beta-dev.20270101.2121.883ff70` 已建置與安裝；dev prefs `wordQuickEnabled=true`、`wordQuickPattern=HHHH`、`wordQuickPattern3=HHH`；`word_quick.tsv` 已換成 559,152 詞合併表（0600）。Production reload＋真實 CIN／合併表自動測試 1123 passed；本輪實機文字客戶端輸入源連接不穩，2／3／4 字實機操作待下一輪前台測試（一般字與 4 字已於前版 50ea6eb 實機驗證）
