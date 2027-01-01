@@ -23,6 +23,7 @@ enum WordQuickPattern {
 final class WordQuickTable {
     let codeLength: Int
     private let wordsByCode: [String: [String]]
+    private let codePrefixes: Set<String>
     private let wordCountValue: Int
 
     var isEmpty: Bool { wordsByCode.isEmpty }
@@ -49,7 +50,12 @@ final class WordQuickTable {
                 total += kept.count
             }
         }
+        var prefixes = Set<String>()
+        for code in map.keys {
+            for n in 1..<len { prefixes.insert(String(code.prefix(n))) }
+        }
         self.wordsByCode = map
+        self.codePrefixes = prefixes
         self.wordCountValue = total
     }
 
@@ -81,5 +87,11 @@ final class WordQuickTable {
 
     func lookup(_ code: String) -> [String] {
         wordsByCode[code.lowercased()] ?? []
+    }
+
+    /// Whether `raw` is a strict prefix of any stored 4-code word code.
+    /// Used to defer CIN auto-commit while the user is typing a word code.
+    func hasPrefix(_ raw: String) -> Bool {
+        codePrefixes.contains(raw.lowercased())
     }
 }

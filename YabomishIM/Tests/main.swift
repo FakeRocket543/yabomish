@@ -2692,7 +2692,9 @@ testCINFuzzProperties()
 testWordQuickTableParsing()
 testWordQuickEngineFlow()
 testWordQuickReload()
+testWordQuickHybridWithCIN()
 testOptionalWordQuickGeneratedTable()
+testOptionalRealCINWordQuickHybrid()
 
 // Security regressions
 testSecurityCINScriptInjectionIsInert()

@@ -305,40 +305,9 @@ final class InputEngine {
             _notifyComposing(); return
         }
 
-        // Experimental word-quick mode: fixed-length word abbreviation lookup,
-        // bypassing CIN prefix/snippet/frequency logic.
-        if _wordQuickEnabled, let table = _wordQuickTable, !_isEnglishMode {
-            let lower = char.lowercased()
-            if lower.count == 1, let scalar = lower.unicodeScalars.first,
-               scalar.value >= 97 && scalar.value <= 122 {
-                _currentSnippet = nil
-                _isWildcard = false
-                let newCode = _composing + lower
-                if newCode.count > table.codeLength {
-                    if !_currentCandidates.isEmpty {
-                        _commitFirstCandidate()
-                        _composing = lower
-                        _currentCandidates = []
-                    } else {
-                        _resetComposing()
-                        return
-                    }
-                } else {
-                    _composing = newCode
-                }
-                if _composing.count == table.codeLength {
-                    _currentCandidates = table.lookup(_composing)
-                } else {
-                    _currentCandidates = []
-                }
-                _notifyComposing()
-                _notifyCandidates()
-                return
-            }
-        }
-
         let newComposing = _composing + char
-        let maxLen = cinTable.maxCodeLength
+        let maxLen = max(cinTable.maxCodeLength,
+                         _wordQuickEnabled && !_isEnglishMode ? (_wordQuickTable?.codeLength ?? 0) : 0)
 
         if newComposing.count > maxLen {
             // If the new (longer) code is itself a snippet or a snippet prefix,
@@ -367,7 +336,7 @@ final class InputEngine {
 
         _refreshCandidates()
 
-        if _currentCandidates.isEmpty && _composing.count >= cinTable.maxCodeLength && !_isWildcard {
+        if _currentCandidates.isEmpty && _composing.count >= maxLen && !_isWildcard {
             #if !MINIMAL
             if !UserSnippets.shared.hasPrefix(_composing) {
                 _resetComposing(); return
@@ -378,7 +347,8 @@ final class InputEngine {
         }
 
         if prefs.autoCommit &&
-           _currentCandidates.count == 1 && _composing.count >= 2 && !_canExtendCode(_composing) {
+           _currentCandidates.count == 1 && _composing.count >= 2 &&
+           !_canExtendCode(_composing) && !_wordQuickHasPrefix(_composing) {
             _commitFirstCandidate(); return
         }
 
@@ -534,7 +504,7 @@ final class InputEngine {
         let map: [(String, Int)] = [("v", 1), ("r", 2), ("s", 3), ("f", 4)]
         for (letter, idx) in map {
             if char == letter && _currentCandidates.count > idx &&
-                (_wordQuickEnabled || !cinTable.hasPrefix(_composing + letter)) {
+                !cinTable.hasPrefix(_composing + letter) {
                 _commitText(_currentCandidates[idx]); return true
             }
         }
@@ -688,23 +658,52 @@ final class InputEngine {
         #endif
     }
 
+    private func _wordQuickHasPrefix(_ code: String) -> Bool {
+        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable else { return false }
+        return table.hasPrefix(code)
+    }
+
+    /// Matching 4-code words at exact word code length (nil/empty outside that).
+    private func _wordQuickCandidates(_ code: String) -> [String] {
+        guard _wordQuickEnabled, !_isEnglishMode, let table = _wordQuickTable,
+              code.count == table.codeLength, !code.contains("*") else { return [] }
+        return table.lookup(code)
+    }
+
+    /// Append words not already visible, preserving ordinary CIN candidates ahead of them.
+    private func _appendWordQuick(_ words: [String]) {
+        guard !words.isEmpty else { return }
+        var seen = Set(_currentCandidates)
+        for word in words where seen.insert(word).inserted {
+            _currentCandidates.append(word)
+        }
+    }
+
     private func _refreshCandidates() {
         _currentSnippet = nil
         let code = _composing
-        if _wordQuickEnabled, let table = _wordQuickTable {
-            _currentCandidates = code.count == table.codeLength ? table.lookup(code) : []
-            return
-        }
+        let wordQuick = _wordQuickCandidates(code)
         if _inputMode == .j {
             _currentCandidates = cinTable.lookup(code + ",") + cinTable.lookup(code + ".")
             #if !MINIMAL
             _appendSnippetIfNeeded()
             #endif
+            _appendWordQuick(wordQuick)
             return
         }
         let raw = _isWildcard ? cinTable.wildcardLookup(code) : cinTable.lookup(code)
         _currentCandidates = ranker.rank(raw: raw, code: code, prev: _lastCommitted,
                                          mode: _inputMode, cinTable: cinTable, freqTracker: freqTracker)
+
+        // If there is no exact CIN candidate but a 4-code word matches, prefer the
+        // word over fuzzy CIN approximations (word codes are exact lookups).
+        if _currentCandidates.isEmpty && !wordQuick.isEmpty {
+            _currentCandidates = wordQuick
+            #if !MINIMAL
+            _appendSnippetIfNeeded()
+            #endif
+            return
+        }
 
         // Fuzzy match: if no candidates, try adjacent-key substitution
         if _currentCandidates.isEmpty && !_isWildcard && code.count >= 2 && prefs.fuzzyMatch {
@@ -717,6 +716,7 @@ final class InputEngine {
         #if !MINIMAL
         _appendSnippetIfNeeded()
         #endif
+        _appendWordQuick(wordQuick)
     }
 
     #if !MINIMAL

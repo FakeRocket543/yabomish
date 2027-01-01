@@ -10,7 +10,7 @@
   - 4 個位置共 16 種 H/T 排列，全部可由使用者自填（設定程式預設 HHHH，欄位可輸入任何 4 個 H/T）
 - 詞庫：萌典＋新聞詞全留；Wiki 詞頻 **≥100（精簡）** 收錄
 - 排序：新聞與 Wiki 各自總詞頻正規化後等權合併；**同碼候選全部保留，不為去重刪詞**（`WordQuickTable` 只對同一 code 內完全相同詞去重，上限 256 候選/碼）
-- 操作：4 碼打完顯示候選；Space 選第 1、`v/r/s/f` 選第 2–5（沿用 VRSF）、候選窗可選第 6 以後；`,,` 指令維持；關閉後回到一般 CIN
+- 操作（混合模式）：一般 CIN 單字照常打（1–3 碼前綴、snippet、fuzzy、autoCommit、VRSF 皆保留）；4 碼時合併一般 CIN 字候選與 4 碼詞候選。Space 選第 1、`v/r/s/f` 選第 2–5（沿用 VRSF）、候選窗選第 6 以後；`,,` 指令維持；關閉後回到一般 CIN
 
 ## 16 種排列與量測（Wiki ≥100，每排列 80,772 詞）
 
@@ -50,11 +50,14 @@
 
 偏好鍵：`wordQuickEnabled`（bool，預設 `false`）、`wordQuickPattern`（string，預設 `HHHH`，schema 格式 `^[HT]{4}$`）。
 
-## 引擎行為
+## 引擎行為（混合模式）
 
-- `WordQuickTable`：讀 `code<TAB>word<TAB>score` TSV，保留順序、大小／行數上限、code 4 字母小寫化
-- `InputEngine.setWordQuickMode(enabled:table:)`：直接注入模式（測試／PoC）
-- `InputEngine.reloadWordQuick(enabled:tablePath:)`：由偏好＋固定路徑載入；以 `size|mtime` 簽章快取，未變不重讀 2.4MB 表；停用或缺表／壞表時安全回落一般 CIN
+- `WordQuickTable`：讀 `code<TAB>word<TAB>score` TSV，保留順序、大小／行數上限、code 4 字母小寫化；`hasPrefix(_:)` 供 autoCommit 前綴保護
+- **一般 CIN 單字不受影響**：1–3 碼照常顯示一般字候選與前綴、snippet、fuzzy；`v/r/s/f` 不再於一般 CIN 前綴可延伸時攔截選字（修正一般字打不出來的回歸）
+- **4 碼合併**：`_refreshCandidates` 先跑一般 CIN 精確候選＋snippet，再把 `WordQuickTable` 同碼詞候選附加在後（同詞去重、保留排序）。若 4 碼在一般 CIN 無精確候選，詞候選排在 fuzzy 近似字之前（避免 `caoo` 被 fuzzy 單字搶先）
+- Space 選合併後第 1（同時有 CIN 精確字時先一般字；只有詞時選詞）；VRSF 選第 2–5；候選窗可選其餘；第 5 個字母提交第 1 候選並開始新碼
+- Backspace 由 4 碼退到 3 碼時移除詞候選、回到一般 CIN 前綴；wildcard `*` 不套用詞候選；英文模式不套用；`,,` 指令維持
+- `InputEngine.setWordQuickMode(enabled:table:)`：直接注入模式（測試／PoC）；`reloadWordQuick(enabled:tablePath:)`：由偏好＋固定路徑載入，以 `size|mtime` 簽章快取，停用或表缺失／壞表時安全回落一般 CIN
 - 觸發點：`InputEngine.loadTable()`、`activateServer`、`prefsChanged` 背景通知、`reloadTables`（匯入詞碼表）
 - `WordQuickPattern`：`H/T` 4 碼驗證；無效值回落 `HHHH`
 - `IMEPreferences.wordQuickEnabled` 讓引擎可測試地讀取設定；`DefaultPreferences` 橋接 `YabomishPrefs`
@@ -84,7 +87,8 @@ python3 tools/build_word_quick.py \
 
 ## 驗證
 
-- `./yabomish.sh test`：**1055 passed, 0 failed**（含 WordQuick 解析／引擎流程／`reloadWordQuick` 缺表、停用、快取、回落 CIN／排列驗證 HHHH 預設；schema 92 鍵與 CLI/skill 測試）
+- `./yabomish.sh test`：**1078 passed, 0 failed**（預設；含混合模式單元：一般 CIN 1/2 碼、VRSF 不攔前綴、4 碼碰撞 CIN 字優先、word-only 碼優先於 fuzzy、backspace、5 碼提交、停用回 CIN）
+- 加真實表環境變數（`YABOMISH_TEST_WORDQUICK_TSV=HHHH.tsv`、`YABOMISH_TEST_REAL_CIN=liu.cin`）：**1088 passed, 0 failed**（含真實嘸蝦米 `a`／`ab` 單字＋`aaaa` HHHH 詞快拼混合 smoke test）
 - 真實資料建表（修訂表頭前後資料列逐位元相同）：THHT `words=80772 codes=64687 max_per_code=9`；HHHH `words=80772 codes=66398 max_per_code=100`；皆 `missing=0`
 - `./yabomish.sh build full`（含 Prefs app）與 `./yabomish.sh build nano`：成功
 - `python3 tools/gen_prefs_table.py --check`：92 鍵同步；`ruby tools/check-variant-matrix.rb`、`bash -n yabomish.sh`、`git diff --check`、`py_compile`：通過

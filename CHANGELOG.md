@@ -4,7 +4,7 @@
 
 ### 實驗（分支 feat/word-quickinput）
 
-- 新增可關閉的 4 字詞快拼 PoC：`WordQuickTable`、`InputEngine.setWordQuickMode`；同碼詞沿用 VRSF（Space 第1、v/r/s/f 第2–5）並可用候選窗選第6以後
+- 新增可關閉的 4 字詞快拼 PoC：`WordQuickTable`、`InputEngine.setWordQuickMode`；**混合模式**保留一般 CIN 單字（1–3 碼前綴、snippet、fuzzy、autoCommit、VRSF 不再攔一般前綴），4 碼合併一般 CIN 精確候選（優先）與詞候選（去重；無精確 CIN 字時詞優先於 fuzzy）；同碼詞沿用 VRSF（Space 第1、v/r/s/f 第2–5）並可用候選窗選第6以後
 - 新增 `tools/build_word_quick.py`（讀使用者自備 `liu.cin`＋開放詞頻，裝置端建表，不提交字表）與 `tools/build_wiki_word_freq.py`
 - 預設：Wiki 詞頻 ≥100（精簡）＋ **HHHH（每字首碼；最直覺、最好想像）**＋新聞／Wiki 正規化合併詞頻排序；4 字詞 80,772 筆、top-1 最高 96.80%、top-5 99.96%、最大同碼 100（重複不刪）
 - 設定程式 →「輸入」新增「4 碼詞快拼（實驗）」：預設關閉、排列預設 HHHH 且可自填 4 個 H/T、可匯入／原子替換 `word_quick.tsv`（0600）；引擎依偏好與 `size|mtime` 簽章安全重載，未匯入或缺表回落一般 CIN

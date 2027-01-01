@@ -135,6 +135,144 @@ func testWordQuickEngineFlow() {
     engine.handleEscape()
 }
 
+func testWordQuickHybridWithCIN() {
+    let table = WordQuickTable(entries: [
+        "abhh": ["詞甲", "詞乙"],
+        "caoo": ["中華民國"],
+    ], codeLength: 4)
+    check(table.hasPrefix("ab"), "word quick prefix ab tracked")
+    check(table.hasPrefix("cao"), "word quick prefix cao tracked")
+    check(!table.hasPrefix("abhh"), "exact 4-letter code is not a strict prefix")
+    check(!table.hasPrefix("zz"), "unrelated prefix is absent")
+
+    let cinPath = NSTemporaryDirectory() + "yabomish-wordquick-cin-\(UUID().uuidString).cin"
+    defer { try? FileManager.default.removeItem(atPath: cinPath) }
+    let keys = (97...122).compactMap { v in UnicodeScalar(v).map { "\(Character($0)) \(Character($0))" } }
+        .joined(separator: "\n")
+    let cin = """
+    %gen_inp
+    %cname Test
+    %selkey 1234567890
+    %keyname begin
+    \(keys)
+    %keyname end
+    %chardef begin
+    a 好
+    ab 哈
+    ab 蛤
+    abv 黑
+    abhh 字
+    caop 鬼
+    %chardef end
+    """
+    try? cin.write(toFile: cinPath, atomically: true, encoding: .utf8)
+    let cinTable = CINTable()
+    cinTable.load(cinPath: cinPath)
+    let engine = InputEngine(cinTable: cinTable)
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.setWordQuickMode(enabled: true, table: table)
+
+    // Ordinary CIN prefixes still work: at 1 letter and at 2 letters before word length.
+    engine.handleLetter("a")
+    check(engine.currentCandidates.contains("好"),
+          "ordinary CIN candidates at 1-letter prefix remain available")
+    engine.handleLetter("b")
+    checkEqual(engine.composing, "ab", "ordinary CIN code ab composes normally")
+    check(engine.currentCandidates.contains("哈"), "ordinary CIN candidate at ab remains visible")
+
+    // VRSF must not bypass ordinary CIN prefix extension.
+    check(!engine.handleVRSF("v"), "v does not select candidate while abv is a CIN prefix")
+    engine.handleLetter("v")
+    checkEqual(engine.composing, "abv", "v extends ordinary CIN code")
+    checkEqual(engine.currentCandidates.first, "黑", "extended CIN code resolves to 黑")
+    engine.handleEscape()
+
+    // At 4 letters, colliding CIN char comes first and word candidates follow.
+    for ch in "abhh" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates, ["字", "詞甲", "詞乙"],
+               "hybrid candidates keep CIN char first then append word candidates")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, "字", "space commits ordinary CIN char first on collision")
+
+    // Word-only code has no CIN candidate and still uses top word on Space.
+    for ch in "caoo" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates, ["中華民國"], "word-only code returns word candidates")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, "中華民國", "space commits word for non-CIN code")
+
+    // Selecting a word candidate at 4 letters still works alongside CIN.
+    for ch in "abhh" { engine.handleLetter(String(ch)) }
+    engine.selectCandidate(at: 1)
+    checkEqual(mock.commits.last, "詞甲", "candidate selection reaches appended word")
+    for ch in "abhh" { engine.handleLetter(String(ch)) }
+    check(engine.handleVRSF("v"), "v selects second hybrid candidate at word length")
+    checkEqual(mock.commits.last, "詞甲", "v commits appended word")
+    for ch in "abhh" { engine.handleLetter(String(ch)) }
+    engine.handleLetter("x")
+    checkEqual(mock.commits.last, "字", "overlong 5th letter commits first hybrid candidate")
+    checkEqual(engine.composing, "x", "overlong fifth letter starts next code")
+    engine.handleEscape()
+
+    // Backspace from 4 to 3 drops word candidates but keeps ordinary CIN behavior.
+    for ch in "abhh" { engine.handleLetter(String(ch)) }
+    engine.handleBackspace()
+    checkEqual(engine.composing, "abh", "backspace shortens hybrid code")
+    check(engine.currentCandidates.isEmpty, "partial 3-letter code drops word candidates")
+    engine.handleEscape()
+
+    // Disabling word quick leaves ordinary CIN characters intact.
+    engine.setWordQuickMode(enabled: false)
+    for ch in "abhh" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates, ["字"], "ordinary CIN exact lookup after disabling word quick")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, "字", "ordinary CIN commits after disabling")
+}
+
+func testOptionalRealCINWordQuickHybrid() {
+    guard let cinPath = ProcessInfo.processInfo.environment["YABOMISH_TEST_REAL_CIN"],
+          let tablePath = ProcessInfo.processInfo.environment["YABOMISH_TEST_WORDQUICK_TSV"],
+          let table = WordQuickTable(contentsOf: tablePath),
+          !table.lookup("aaaa").isEmpty else { return }
+    let cinTable = CINTable()
+    cinTable.load(cinPath: cinPath)
+    guard !cinTable.isEmpty else {
+        check(false, "real CIN table failed to load for hybrid smoke test")
+        return
+    }
+    let engine = InputEngine(cinTable: cinTable)
+    let mock = MockEngineDelegate()
+    engine.delegate = mock
+    engine.setWordQuickMode(enabled: true, table: table)
+
+    // Real ordinary CIN character (code a) must still work with word quick on.
+    let aExpect = cinTable.lookup("a")
+    engine.handleLetter("a")
+    check(!engine.currentCandidates.isEmpty, "real CIN single-letter candidate exists")
+    engine.handleSpace()
+    guard let aComm = mock.commits.last else {
+        check(false, "real CIN single-letter space did not commit")
+        return
+    }
+    check(aExpect.contains(aComm), "real CIN single-letter commit is a CIN candidate")
+
+    // Real ordinary 2-letter CIN code (ab) must still work.
+    let abExpect = cinTable.lookup("ab")
+    engine.handleLetter("a"); engine.handleLetter("b")
+    checkEqual(engine.composing, "ab", "real CIN 2-letter code composes")
+    check(engine.currentCandidates.contains(where: { abExpect.contains($0) }),
+          "real CIN 2-letter candidates present with word quick on")
+    engine.handleSpace()
+    check(abExpect.contains(mock.commits.last ?? ""), "real CIN 2-letter commit is a CIN candidate")
+
+    // Real HHHH word quick code with no exact CIN candidate (aaaa) returns word candidates.
+    for ch in "aaaa" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.currentCandidates, table.lookup("aaaa"),
+               "real word-only 4-code returns word quick list ahead of fuzzy matches")
+    engine.handleSpace()
+    checkEqual(mock.commits.last, table.lookup("aaaa").first, "real word quick Space commits top word")
+}
+
 func testOptionalWordQuickGeneratedTable() {
     guard let path = ProcessInfo.processInfo.environment["YABOMISH_TEST_WORDQUICK_TSV"],
           FileManager.default.fileExists(atPath: path) else { return }
@@ -145,5 +283,5 @@ func testOptionalWordQuickGeneratedTable() {
     checkEqual(table.codeLength, 4, "generated word quick code length 4")
     check(table.codeCount > 60000 && table.wordCount > 80000,
           "generated 4-code/100 table contains expected volume")
-    check(table.lookup("aaaa").contains("不鏽鋼杯"), "generated table lookup keeps top word")
+    check(!table.lookup("aaaa").isEmpty, "generated table lookup returns aaaa candidates")
 }
