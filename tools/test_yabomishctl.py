@@ -42,7 +42,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_schema_has_constraints_and_profiles(self):
         keys = self.schema["keys"]
-        self.assertEqual(len(keys), 93)
+        self.assertEqual(len(keys), 98)
         self.assertTrue(keys["aiAPIKey"]["sensitive"])
         self.assertFalse(keys["aiAPIKey"]["writable"])
         self.assertTrue(keys["aiCommand"]["risky"])
@@ -56,6 +56,12 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(keys["wordQuickPattern3"]["default"], "HHH")
         self.assertEqual(keys["wordQuickPattern3"]["pattern"], r"^[HT]{3}$")
         self.assertFalse(keys["wordQuickEnabled"]["default"])
+        self.assertTrue(keys["wordQuickUseMoedict"]["default"])
+        self.assertTrue(keys["wordQuickUseWiki"]["default"])
+        self.assertTrue(keys["wordQuickUseNews"]["default"])
+        self.assertEqual(keys["wordQuickWikiThreshold"]["default"], 100)
+        self.assertEqual(keys["wordQuickWikiThreshold"]["allowed"], [50, 100, 200])
+        self.assertFalse(keys["wordQuickAdvEnabled"]["default"])
         self.assertNotIn("nano", keys["aiCommand"]["variants"])
         self.assertIn("nano", keys["modeIndicatorStyle"]["variants"])
         self.assertFalse(keys["pendingInputMode"]["writable"])
@@ -91,6 +97,7 @@ class SchemaTests(unittest.TestCase):
             ("wordQuickPattern", "thht"),
             ("wordQuickPattern3", "HHHH"),
             ("wordQuickPattern3", "HHX"),
+            ("wordQuickWikiThreshold", 150),
             ("pendingInputMode", "x"),  # internal
             ("bigramSuggest", True),  # deprecated
         ]
@@ -119,6 +126,10 @@ class SchemaTests(unittest.TestCase):
             ("wordQuickPattern", "HHHH"),
             ("wordQuickPattern3", "HHH"),
             ("wordQuickPattern3", "HTH"),
+            ("wordQuickWikiThreshold", 50),
+            ("wordQuickWikiThreshold", 200),
+            ("wordQuickUseMoedict", False),
+            ("wordQuickAdvEnabled", True),
         ]
         for key, value in good:
             self.assertEqual(yc.validate_value(key, value, keys[key]), [], f"unexpected error for {key}={value!r}")
@@ -159,7 +170,8 @@ class SchemaTests(unittest.TestCase):
             )
         for key, entry in self.schema["keys"].items():
             for value in entry.get("allowed", []):
-                self.assertIn(f'"{value}"', text, f"allowed value missing from sources: {key}={value}")
+                needle = f'"{value}"' if isinstance(value, str) else str(value)
+                self.assertIn(needle, text, f"allowed value missing from sources: {key}={value}")
             for bound_key in ("min", "max"):
                 bound = entry.get(bound_key)
                 if bound is None:

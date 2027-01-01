@@ -1,6 +1,12 @@
-# 實驗：詞快拼（2／3／4 字詞合併表：HHHH／HHH／HTHT）
+# 實驗：蝦米詞快拼（2／3／4 字詞合併表：HHHH／HHH／HTHT）
 
-此分支（`feat/word-quickinput`）做可關閉的詞快拼，預設關閉；一般嘸蝦米單字輸入與 `,,` 指令不受影響。詞碼表不內建、不提交：由使用者用自己的 `liu.cin`＋開放詞頻在本機產生，再從設定程式匯入。
+此分支（`feat/word-quickinput`）做可關閉的蝦米詞快拼，預設關閉；一般嘸蝦米單字輸入與 `,,` 指令不受影響。詞碼表不內建、不提交：由使用者用自己的 `liu.cin`＋開放詞頻在本機產生，再從設定程式匯入。
+
+## 術語定義
+
+- **詞快拼**：以 **3 碼或 4 碼**用於詞輸入（本表：3 字 3 碼 HHH；2 字 4 碼 HTHT；4 字 4 碼 HHHH）。
+- **蝦米詞快拼**：以**嘸蝦米字表**（使用者自備 `liu.cin`）為字碼基礎的詞快拼；本分支實作，設定程式顯示「蝦米詞快拼（實驗）」。
+- **倉頡詞快拼**：以**倉頡字表**為字碼基礎的詞快拼；尚未實作，待多 CIN 字表平台（PR #81）穩定後延伸，不沿用嘸蝦米碼假設。**倉頡字表開放，後續不需要在裝置端自行生成，可直接處理／匯入已生成的詞碼表結果**（與蝦米詞快拼不同）。
 
 ## 規則
 
@@ -55,14 +61,21 @@
 
 ## 設定程式
 
-設定程式 →「輸入」→「4 碼詞快拼（實驗）」：
+設定程式 →「輸入」→「蝦米詞快拼（實驗）」：
 
-1. **排列欄位**：4字排列預設 `HHHH`、3字排列預設 `HHH`，各可自填 4／3 個 `H`/`T`（正規化大寫；需搭配 `tools/build_word_quick.py --pattern／--pattern3` 產生對應表）；2字固定 `HTHT`（不另設欄位）
-2. **匯入詞碼表⋯**：選擇 `.tsv` 或 `.txt`；驗證 3 或 4 字母 code＋詞、UTF-8、≤64MB、≤1,000,000 行；原子寫入 `sharedDir/word_quick.tsv`（0600）並通知 IM 重載。表頭 `pattern=`／`pattern3=`／`pattern2=` 會自動同步／顯示
-3. **啟用詞快拼**：預設關閉；沒有有效詞碼表時即使勾選也不會生效（切回一般 CIN）；匯入後重新啟用
-4. 詞碼表路徑依 variant 隔離：`~/Library/Application Support/Yabomish/word_quick.tsv`（dev：`YabomishDev`；nano：`YabomishNano`）
+1. **啟動前選語料**：萌典／維基／新聞勾選；Wiki 詞頻門檻 `50 廣／100 精簡／200 嚴`（三級）；至少開一種才可啟用蝦米詞快拼。排列欄位：4字 `HHHH`、3字 `HHH`（可自填）、2字固定 `HTHT`；專業詞庫頁可開「詞快拼 adv」（納入已啟用專業詞庫 WBMM 詞彙，+0.5 boost，表頭 `adv=1`）。
+2. **生成詞碼表（Swift，本機）**：設定頁「生成詞碼表…」開啟管理 sheet；使用本機 `sharedDir/liu.cin`＋使用者自選本機語料（萌典 `.json`、新聞詞頻 `.tsv`、Wiki 詞頻 `.tsv`；可放 `sharedDir/wordquick_sources/{dict-revised.json,news_word_freq.tsv,wiki_freq.tsv}` 自動預填），以 **Swift `WordQuickGenerator`** 依目前排列生成 `sharedDir/word_quick.tsv`（0600、原子替換）並通知 IM 重載；**全程不上傳、不內建、不打包散布衍生詞碼表**。`.json.xz` 需先解壓成 `.json`；`.pages` 等未來個人語料另見 #83。
+3. **匯入詞碼表⋯**：仍保留手動匯入 `.tsv/.txt`（驗證 3/4 字母 code＋詞、UTF-8、≤64MB、≤1,000,000 行；表頭 `pattern=`／`pattern3=`／`pattern2=` 自動同步）；適用外部工具產生或開放的倉頡詞快拼結果
+4. **啟用蝦米詞快拼**：預設關閉；沒有有效詞碼表時即使勾選也不會生效（切回一般 CIN）；生成或匯入後啟用
+5. 詞碼表路徑依 variant 隔離：`~/Library/Application Support/Yabomish/word_quick.tsv`（dev：`YabomishDev`；nano：`YabomishNano`）
 
-偏好鍵（schema 93 鍵）：`wordQuickEnabled`（bool，預設 `false`）、`wordQuickPattern`（string，預設 `HHHH`，`^[HT]{4}$`）、`wordQuickPattern3`（string，預設 `HHH`，`^[HT]{3}$`）。
+偏好鍵（schema 98 鍵）：`wordQuickEnabled`（false）、`wordQuickPattern`（HHHH）、`wordQuickPattern3`（HHH）、`wordQuickUseMoedict/UseWiki/UseNews`（true，啟動前選語料）、`wordQuickWikiThreshold`（100；allowed 50/100/200）、`wordQuickAdvEnabled`（false；專業詞庫頁開關）。語料／門檻／adv 變更後 UI 會提示重新生成；表頭記錄 `sources=...`、`wiki_threshold`、`adv=1 adv_terms=N`。
+
+## 候選窗建議（已做 Prefs 提示）
+
+- 詞快拼候選量比一般單字大：3 字 HHH 平均 14.24 詞/碼、最大 227；2 字 HTHT 最大 47；4 字 HHHH 最大 100；4 碼合併最大 126。VRSF 只覆蓋前 5 個（3 字 top-5 僅 91.52%），其餘仍需候選窗。
+- 建議使用 **「候選窗 → 游標跟隨」＋直排**（`panelPosition=cursor`、`cursorHorizontal=false`，兩者均為現有預設）：候選靠近游標與組字位置、可顯示較多候選、避免底部固定窗遮擋與視線往返。
+- 設定程式「輸入 → 蝦米詞快拼（實驗）」在 `wordQuickEnabled` 且候選窗為固定或游標橫排時顯示提示與「改用游標跟隨（直排）」按鈕；**不強制切換／不禁用固定窗**，保留無可靠游標矩形的 app 之 `fallbackFixed` 與使用者明確偏好。
 
 ## 引擎行為（混合模式）
 
@@ -99,6 +112,39 @@ python3 tools/build_word_quick.py \
 - 表頭：`# word-quick pattern=HHHH pattern3=HHH pattern2=HTHT lengths=2,3,4 wiki_threshold=100 source_words=... words=... codes=... max_per_code=... words2=... words3=... words4=... codes3=... codes4=... max3=... max4=... missing=0`
 - 重複候選全部保留；設定 UI 的排列欄位只做偏好記錄與表頭一致性提示，實際碼由匯入的詞碼表決定。
 
+## 需求（未實作）：個人優先詞庫（本機文件語料）
+
+> 追蹤：GitHub issue #83
+
+- 目標：使用者指定一批本機文件（`.md`／`.txt`／`.html`／`.docx`；`.pages` 以匯出／AppleScript 為第一版 fallback，不承諾直接解析 IWA），在本機清理→斷詞→統計→對詞快拼候選做**個人化加分／同碼重排**，形成「專屬個人優先詞庫」。
+- 來源處理：md/txt 直讀；html 抽正文去 script/style；docx 解 ZIP `word/document.xml`；Pages 提示匯出或使用 Pages 匯出文字。只收 2–4 字漢字詞且字都在使用者 `liu.cin` 可轉碼範圍。
+- 計分：`score' = baseScore + λ × personalScore` 或同碼候選 personal boost；保留全域詞頻底分、平滑與低頻門檻；可選「只重排既有詞」／「允許新增詞（需重算碼）」。
+- 輸出：本機 `word_quick_personal.tsv`（0600）或重建 `word_quick.tsv`；不進 repo、不上傳；與現有 `freqTracker` 實際選字學習分開調權重。
+- 評估：個人文件 hold-out 測 top-1／top-5 命中率、平均按鍵／選字數，不採 F1；小語料需避免過擬合與稀疏。
+- MVP：先支援 md/txt/html/docx＋只做既有候選重排；候選窗建議已先實作提示，不硬限制固定窗。
+- 概念定位：不是 transformer 自訓或模型微調，而是**本機語料先驗／個人詞庫查表＋候選重排**；無模型權重更新，隱私與可解釋性較佳。
+
+## 需求（未實作）：統一候選排序（固定同碼字、詞快拼、快捷碼）
+
+> 追蹤：GitHub issue #84
+
+- 目前固定同碼字 pin（`FreqTracker`）、詞快拼排序（table score＋混合附加）、快捷碼／snippet（`UserSnippets` 插入 index 0）、VRSF／selectCandidate 分散在不同層，容易有隱性優先權衝突。
+- 建議單一 `CandidateResolver` + 明示 tier，不合併不相容分數：
+  1. 語法層（`,,` 指令、模式、英文）先處理，不進候選排序。
+  2. Tier 1 使用者快捷碼（`user_shortcuts.txt`／user snippets）→ Tier 2 內建/plugin snippet。
+  3. Tier 3 單一 pin 層：`pin(code) → [candidateKey]`，可跨 CIN 字與詞快拼候選排序（舊 pinnedChars 遷移 `.char` key）；不覆蓋快捷碼。
+  4. Tier 4 一般 CIN 精確字：pin > 選字學習/上下文 > 字頻/領域/地區。
+  5. Tier 5 詞快拼精確詞：pin／個人詞庫 boost > table corpus score；與 CIN 精確字同碼時 CIN 字優先（pin 可覆蓋）；無精確 CIN 字時早於 fuzzy。
+  6. Tier 6 fuzzy CIN 只在無 exact CIN／word quick 時；聯想建議層分開。
+- Space／VRSF／數字／方向鍵／滑鼠一律讀同一份 resolved list；commit 依 payload（字／詞／snippet expansion／action）。先補 collision matrix tests 再改實作。
+
+## 資料權利／創作邊界（非法律意見）
+
+- 原版嘸蝦米的字根、字碼、`liu.cin`、商標屬於原權利人；本功能未修改 `.cin`，只在執行時讀取使用者自備字表，另存本機 `word_quick.tsv` 衍生詞碼表。
+- 使用者新增的是「詞級快拼層」的程式、UI、Swift generator、H/T 規則、混合候選策略、文件與量測；不宜宣稱是重新創作原版字碼表或官方相容品。
+- 逐字首尾碼取自嘸蝦米拆碼，衍生詞碼表可能構成授權／衍生資料風險：**不內建、不上傳、不提交、不打包散布**；蝦米詞快拼只在使用者啟動後依所選排列與本機語料在裝置端生成（Swift），輸出只留本機 `word_quick.tsv`（0600）。商業化或主張權利前應尋求專業法律意見。
+- 倉頡字表為開放表，倉頡詞快拼可直接處理／匯入已生成的結果（仍待多字表平台），不套用上述蝦米衍生表限制。
+
 ## 邊界與未做
 
 - 不內建、不提交嘸蝦米或任何第三方字表；衍生詞碼表（含 Downloads 的 16 份與 all-234）不進 repo
@@ -111,8 +157,10 @@ python3 tools/build_word_quick.py \
 
 ## 驗證
 
-- `./yabomish.sh test`：**1104 passed, 0 failed**（預設；含 WordQuick 混合長度 3/4 碼解析、3 碼＋4 碼合併候選、2/4 字共用 4 碼、VRSF、一般 CIN、schema 93 鍵與 CLI/skill 測試）
-- 加真實表環境變數（`YABOMISH_TEST_WORDQUICK_TSV=all-234.tsv`、`YABOMISH_TEST_REAL_CIN=liu.cin`）：**1123 passed, 0 failed**（含 production `reloadWordQuick` 載入合併表、真實嘸蝦米 `a`／`ab` 單字、`aaaa` 詞快拼、`www` 3字混合候選、`wowo` 2字 HTHT、`caoo` 4字 HHHH）
+- `./yabomish.sh test`：**1135 passed, 0 failed**（預設；含 WordQuick 混合長度、Swift generator small golden、adv 測試、schema 98 鍵與 CLI/skill 測試）
+- Swift 生成器 real parity e2e：**1166 passed, 0 failed**；real parity byte-identical to Python reference（559,152 詞、199,808 碼、max 227；sources=moedict,news,wiki）；adv WBMM 測試抽出 >500 專業詞、adv-only 生成成功
+- 加真實表／CIN 的 production reload 測試：`reloadWordQuick` 載入合併表、真實 `a`／`ab` 單字、`aaaa`、`www` 3字混合、`wowo` 2字 HTHT、`caoo` 4字 HHHH
 - 真實合併表（per-length normalization）：`words=559152 (2=230017,3=248363,4=80772) codes=199808 (3=17446,4=182362) max_per_code=227 (3=227,4=126) missing=0`
 - 測試涵蓋：混合表 parser（3/4 碼接受、2/5 碼拒絕、legacy 4-only loader）、3字排列預設／驗證、`hasPrefix`、3碼混合（CIN 字優先、選候選詞、第4碼轉4碼候選）、4碼混合（2字與4字共用）、VRSF、fuzzy 優先權、overlong、backspace、停用回 CIN
 - Dev `0.5.21-beta-dev.20270101.2121.883ff70` 已建置與安裝；dev prefs `wordQuickEnabled=true`、`wordQuickPattern=HHHH`、`wordQuickPattern3=HHH`；`word_quick.tsv` 已換成 559,152 詞合併表（0600）。Production reload＋真實 CIN／合併表自動測試 1123 passed；本輪實機文字客戶端輸入源連接不穩，2／3／4 字實機操作待下一輪前台測試（一般字與 4 字已於前版 50ea6eb 實機驗證）
+- 術語／候選窗提示／Swift generator + Prefs sheet：build full 與 build nano 成功；新版來源資料夾 Prefs UI e2e（AX 按「生成詞碼表…」→「生成詞碼表」）自動偵測 `/Users/fl/Library/Application Support/YabomishDev/wordquick_sources`、顯示 萌典／新聞／維基 語料與 Wiki 50/100/200、adv 狀態，生成 `word_quick.tsv` 0600 且與 Python 參考表位元組完全相同

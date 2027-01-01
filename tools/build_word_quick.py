@@ -197,9 +197,11 @@ def main() -> int:
     codes4 = sum(1 for c in sorted_codes if len(c) == 4)
     max3 = max((len(entries[c]) for c in sorted_codes if len(c) == 3), default=0)
     max4 = max((len(entries[c]) for c in sorted_codes if len(c) == 4), default=0)
+    sources = ",".join(name for name, path in
+                       [("moedict", args.moedict), ("news", args.news), ("wiki", args.wiki_freq)] if path)
     header = (f"# word-quick pattern={pat4} pattern3={pat3} pattern2={pat2} "
               f"lengths={','.join(str(x) for x in lengths)} wiki_threshold={args.threshold} "
-              f"source_words={len(words)} words={out_rows} codes={len(entries)} "
+              f"sources={sources} source_words={len(words)} words={out_rows} codes={len(entries)} "
               f"max_per_code={max_per} missing={missing} words2={words_by_len[2]} "
               f"words3={words_by_len[3]} words4={words_by_len[4]} codes3={codes3} "
               f"codes4={codes4} max3={max3} max4={max4}\n")

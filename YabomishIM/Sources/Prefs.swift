@@ -89,6 +89,11 @@ struct YabomishPrefs {
         var wordQuickEnabled = false
         var wordQuickPattern = "HHHH"
         var wordQuickPattern3 = "HHH"
+        var wordQuickUseMoedict = true
+        var wordQuickUseWiki = true
+        var wordQuickUseNews = true
+        var wordQuickWikiThreshold = 100
+        var wordQuickAdvEnabled = false
         var regionVariant = "tw"
         var charSuggest = true
         var emojiSuggest = true
@@ -201,6 +206,12 @@ struct YabomishPrefs {
         if !WordQuickPattern.isValid(s.wordQuickPattern) { s.wordQuickPattern = WordQuickPattern.defaultPattern }
         s.wordQuickPattern3 = defaults.string(forKey: "wordQuickPattern3") ?? "HHH"
         if !WordQuickPattern.isValid(s.wordQuickPattern3, length: 3) { s.wordQuickPattern3 = WordQuickPattern.defaultPattern3 }
+        s.wordQuickUseMoedict = defaults.object(forKey: "wordQuickUseMoedict") as? Bool ?? true
+        s.wordQuickUseWiki = defaults.object(forKey: "wordQuickUseWiki") as? Bool ?? true
+        s.wordQuickUseNews = defaults.object(forKey: "wordQuickUseNews") as? Bool ?? true
+        let wqThreshold = defaults.object(forKey: "wordQuickWikiThreshold") as? Int ?? 100
+        s.wordQuickWikiThreshold = [50, 100, 200].contains(wqThreshold) ? wqThreshold : 100
+        s.wordQuickAdvEnabled = defaults.object(forKey: "wordQuickAdvEnabled") as? Bool ?? false
         s.regionVariant = defaults.string(forKey: "regionVariant") ?? "tw"
         s.charSuggest = defaults.object(forKey: "charSuggest") as? Bool ?? true
         s.emojiSuggest = defaults.object(forKey: "emojiSuggest") as? Bool ?? true

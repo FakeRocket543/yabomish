@@ -36,11 +36,15 @@ struct InputTab: View {
     @State private var wordQuickSize: Int64 = 0
     @State private var wordQuickHeaderPattern: String?
     @State private var wordQuickHeaderPattern3: String?
+    @State private var wordQuickHeaderSources: String?
+    @State private var wordQuickHeaderWikiThreshold: Int?
+    @State private var wordQuickHeaderAdv: Int?
     @State private var wordQuickSummary = ""
     @State private var wordQuickPatternDraft = WordQuickPattern.defaultPattern
     @State private var wordQuickPattern3Draft = WordQuickPattern.defaultPattern3
     @State private var wordQuickPatternError: String?
     @State private var wordQuickPattern3Error: String?
+    @State private var showWordQuickBuild = false
 
     /// 匯入結果回饋（成功／失敗共用同一個 alert）
     struct ImportResult: Identifiable {
@@ -106,16 +110,47 @@ struct InputTab: View {
                     }
                 }
 
-                // ── 2／3／4 字詞快拼（實驗）──
-                SettingsSection(title: "4 碼詞快拼（實驗）",
-                                footnote: "2／3／4 字詞合併同一張表：4字預設 HHHH（每字首碼）、3字預設 HHH（每字首碼）、2字固定 HTHT（每字首碼＋尾碼，共4碼）；H＝首碼、T＝尾碼。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由 tools/build_word_quick.py 以本機 liu.cin 與開放詞頻產生後匯入，不內建字表。3／4字排列可自填 H/T；量測與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
-                    ToggleRow(label: "啟用詞快拼", icon: "text.word.spacing",
+                // ── 蝦米詞快拼（實驗）：2／3／4 字詞 ──
+                SettingsSection(title: "蝦米詞快拼（實驗）",
+                                footnote: "詞快拼＝以 3 或 4 碼輸入詞；蝦米詞快拼＝以本機嘸蝦米字表為基礎（倉頡字表基礎者稱倉頡詞快拼，尚未實作，可直接匯入生成結果）。2／3／4 字詞合併同一張表：4字預設 HHHH（4碼，每字首碼）、3字預設 HHH（3碼，每字首碼）、2字固定 HTHT（4碼，每字首碼＋尾碼）；H＝首碼、T＝尾碼。同碼候選全部保留；Space 選第1、v/r/s/f 選第2–5、候選窗可選第6以後。詞碼表由本機 Swift「生成詞碼表…」讀取本機 liu.cin 與自選開放詞頻即時生成（不上傳、不內建、不打包），或工具產生後匯入。3／4字排列可自填 H/T；量測與限制見 docs/audits/20270101-word-quickinput-poc.md。") {
+                    HStack(spacing: 16) {
+                        Text("語料來源").font(Typo.body)
+                        Toggle("萌典", isOn: $store.wordQuickUseMoedict).toggleStyle(.checkbox)
+                        Toggle("維基", isOn: $store.wordQuickUseWiki).toggleStyle(.checkbox)
+                        Toggle("新聞", isOn: $store.wordQuickUseNews).toggleStyle(.checkbox)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    InsetDivider()
+                    SegmentedRow("Wiki 詞頻門檻", selection: $store.wordQuickWikiThreshold,
+                                 options: [(50, "50 廣"), (100, "100 精簡"), (200, "200 嚴")],
+                                 disabledReason: store.wordQuickUseWiki ? nil : "需開啟維基語料")
+                    InsetDivider()
+                    ToggleRow(label: "啟用蝦米詞快拼", icon: "text.word.spacing",
                               desc: "2／3／4 字詞查詢；一般嘸蝦米單字仍照常輸入（混合模式）",
+                              disabledReason: anyCorpusEnabled ? nil : "至少開啟一種語料（萌典／維基／新聞）",
                               on: $store.wordQuickEnabled)
                     if store.wordQuickEnabled && !wordQuickImported {
                         Text("已啟用但尚未匯入詞碼表，目前不會生效。")
                             .font(Typo.caption).foregroundStyle(.orange)
                             .padding(.horizontal, 12).padding(.bottom, 8)
+                    }
+                    if store.wordQuickEnabled && (store.panelPosition != "cursor" || store.cursorHorizontal) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "cursorarrow.click")
+                                .foregroundStyle(Typo.accent)
+                                .frame(width: 22)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("詞快拼候選較多（3字最多 227、2字 47、4字 100；3字 top-5 僅 91.5%），建議使用「候選窗 → 游標跟隨」＋直排，避免視線往返與遮擋。")
+                                    .font(Typo.caption).foregroundStyle(.secondary)
+                                Button("改用游標跟隨（直排）") {
+                                    store.panelPosition = "cursor"
+                                    store.cursorHorizontal = false
+                                }
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12).padding(.bottom, 8)
                     }
                     InsetDivider()
                     HStack(spacing: 8) {
@@ -123,13 +158,13 @@ struct InputTab: View {
                             .foregroundStyle(wordQuickImported ? Typo.success : .secondary)
                             .frame(width: 22)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(wordQuickImported ? "已匯入 word_quick.tsv（\(formatBytes(wordQuickSize))）" : "尚未匯入詞碼表")
+                            Text(wordQuickImported ? "本機詞碼表 word_quick.tsv（\(formatBytes(wordQuickSize))）" : "尚未生成詞碼表")
                                 .font(Typo.body)
                             if wordQuickImported && !wordQuickSummary.isEmpty {
                                 Text(wordQuickSummary)
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             } else if !wordQuickImported {
-                                Text("請以 tools/build_word_quick.py 產生 .tsv（預設 2／3／4 字、Wiki ≥100、HHHH／HHH／HTHT）後匯入")
+                                Text("按「生成詞碼表…」依所選語料與排列本機生成，或匯入外部 .tsv（如倉頡詞快拼結果）")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -142,12 +177,30 @@ struct InputTab: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     InsetDivider()
+                    HStack(spacing: 8) {
+                        Image(systemName: "hammer")
+                            .foregroundStyle(Typo.accent)
+                            .frame(width: 22)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("本機生成詞碼表（Swift）").font(Typo.body)
+                            Text("讀本機 liu.cin＋自選開放詞頻；依目前排列即時生成，全程不上傳、不內建、不打包衍生表")
+                                .font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button("生成詞碼表…") { showWordQuickBuild = true }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    InsetDivider()
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "character.textbox")
                             .font(.system(size: 15))
                             .foregroundStyle(Typo.accent)
                             .frame(width: 22)
                         VStack(alignment: .leading, spacing: 5) {
+                            if headerConfigStale {
+                                Text("語料／Wiki 門檻／adv 設定與目前詞碼表不同，請重新生成詞碼表。")
+                                    .font(Typo.caption).foregroundStyle(.orange)
+                            }
                             HStack(spacing: 6) {
                                 Text("4字排列").font(Typo.body)
                                 TextField("HHHH", text: $wordQuickPatternDraft)
@@ -263,6 +316,9 @@ struct InputTab: View {
                 wordQuickPattern3Error = "3字排列需為 3 個 H／T（例：HHH）"
             }
         }
+        .sheet(isPresented: $showWordQuickBuild) {
+            WordQuickBuildSheet(store: store) { refreshWordQuickState() }
+        }
         .alert(importAlertTitle,
                isPresented: Binding(
                    get: { importResult != nil },
@@ -291,7 +347,7 @@ struct InputTab: View {
         if cinImported { showImportForm = false }
     }
 
-    // MARK: - 4 碼詞快拼狀態
+    // MARK: - 蝦米詞快拼狀態
 
     private func refreshWordQuickState() {
         let path = sharedDir + "/word_quick.tsv"
@@ -302,29 +358,64 @@ struct InputTab: View {
         guard exists else {
             wordQuickHeaderPattern = nil
             wordQuickHeaderPattern3 = nil
+            wordQuickHeaderSources = nil
+            wordQuickHeaderWikiThreshold = nil
+            wordQuickHeaderAdv = nil
             wordQuickSummary = ""
             return
         }
         let header = wordQuickHeader(at: path)
         wordQuickHeaderPattern = header.pattern
         wordQuickHeaderPattern3 = header.pattern3
+        wordQuickHeaderSources = header.sources
+        wordQuickHeaderWikiThreshold = header.wikiThreshold
+        wordQuickHeaderAdv = header.adv
         var parts: [String] = []
         if let pattern = header.pattern { parts.append("4字 \(pattern)") }
         if let pattern3 = header.pattern3 { parts.append("3字 \(pattern3)") }
         if let pattern2 = header.pattern2 { parts.append("2字 \(pattern2)") }
+        if let sources = header.sources {
+            let names = sources.split(separator: ",").map { s -> String in
+                switch String(s) { case "moedict": return "萌典"; case "wiki": return "維基"; case "news": return "新聞"; default: return String(s) }
+            }
+            parts.append("語料 " + (names.isEmpty ? "無" : names.joined(separator: "／")))
+        }
+        if let threshold = header.wikiThreshold { parts.append("Wiki≥\(threshold)") }
+        if header.adv == 1 { parts.append("adv") }
         if let words = header.words { parts.append("\(words) 詞") }
         if let codes = header.codes { parts.append("\(codes) 碼") }
         wordQuickSummary = parts.joined(separator: "・")
     }
 
-    /// 讀取產生器寫在 TSV 開頭的中繼資料（# word-quick pattern=... pattern3=... pattern2=... words=... codes=...）。
-    private func wordQuickHeader(at path: String) -> (pattern: String?, pattern3: String?, pattern2: String?, words: Int?, codes: Int?) {
+    private var anyCorpusEnabled: Bool {
+        store.wordQuickUseMoedict || store.wordQuickUseWiki || store.wordQuickUseNews
+    }
+    private var currentSourcesToken: String {
+        var parts: [String] = []
+        if store.wordQuickUseMoedict { parts.append("moedict") }
+        if store.wordQuickUseNews { parts.append("news") }
+        if store.wordQuickUseWiki { parts.append("wiki") }
+        return parts.joined(separator: ",")
+    }
+    private var headerConfigStale: Bool {
+        guard wordQuickImported else { return false }
+        if let s = wordQuickHeaderSources, s != currentSourcesToken { return true }
+        if let t = wordQuickHeaderWikiThreshold, t != store.wordQuickWikiThreshold { return true }
+        if let a = wordQuickHeaderAdv, (a == 1) != store.wordQuickAdvEnabled { return true }
+        return false
+    }
+
+    /// 讀取產生器寫在 TSV 開頭的中繼資料。
+    private func wordQuickHeader(at path: String) -> (pattern: String?, pattern3: String?, pattern2: String?, sources: String?, wikiThreshold: Int?, adv: Int?, words: Int?, codes: Int?) {
         guard let fh = try? FileHandle(forReadingFrom: URL(fileURLWithPath: path)),
-              let data = try? fh.read(upToCount: 8192) else { return (nil, nil, nil, nil, nil) }
+              let data = try? fh.read(upToCount: 8192) else { return (nil, nil, nil, nil, nil, nil, nil, nil) }
         try? fh.close()
         var pattern: String?
         var pattern3: String?
         var pattern2: String?
+        var sources: String?
+        var wikiThreshold: Int?
+        var adv: Int?
         var words: Int?
         var codes: Int?
         let text = String(decoding: data, as: UTF8.self)
@@ -340,6 +431,12 @@ struct InputTab: View {
                 } else if token.hasPrefix("pattern2=") {
                     let p = String(token.dropFirst(9)).uppercased()
                     if WordQuickPattern.isValid(p, length: 4) { pattern2 = p }
+                } else if token.hasPrefix("sources=") {
+                    sources = String(token.dropFirst(8))
+                } else if token.hasPrefix("wiki_threshold=") {
+                    wikiThreshold = Int(token.dropFirst(15))
+                } else if token.hasPrefix("adv=") {
+                    adv = Int(token.dropFirst(4))
                 } else if token.hasPrefix("words=") {
                     words = Int(token.dropFirst(6))
                 } else if token.hasPrefix("codes=") {
@@ -347,7 +444,7 @@ struct InputTab: View {
                 }
             }
         }
-        return (pattern, pattern3, pattern2, words, codes)
+        return (pattern, pattern3, pattern2, sources, wikiThreshold, adv, words, codes)
     }
 
     private func commitWordQuickPattern() {
@@ -379,7 +476,7 @@ struct InputTab: View {
         panel.allowsOtherFileTypes = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.message = "選擇 4 碼詞快拼詞碼表（.tsv）"
+        panel.message = "選擇蝦米詞快拼詞碼表（.tsv）"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         importWordQuickTable(from: url)
     }
@@ -398,7 +495,7 @@ struct InputTab: View {
         }
         guard let table = WordQuickTable(contentsOf: src.path), !table.isEmpty else {
             importResult = ImportResult(success: false,
-                                        message: "這不是有效的詞快拼詞碼表（需為 3 或 4 字母 code＋2／3／4 字詞，UTF-8、≤64MB、≤1,000,000 行）：\n\(src.lastPathComponent)")
+                                        message: "這不是有效的蝦米詞快拼詞碼表（需為 3 或 4 字母 code＋2／3／4 字詞，UTF-8、≤64MB、≤1,000,000 行）：\n\(src.lastPathComponent)")
             return
         }
         let header = wordQuickHeader(at: src.path)
@@ -408,15 +505,17 @@ struct InputTab: View {
         let fm = FileManager.default
         do {
             try fm.createDirectory(atPath: sharedDir, withIntermediateDirectories: true)
+            try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: sharedDir)
             let tmp = dest + ".tmp-\(UUID().uuidString.prefix(8))"
             defer { try? fm.removeItem(atPath: tmp) }
             try fm.copyItem(atPath: src.path, toPath: tmp)
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp)
             if fm.fileExists(atPath: dest) {
                 _ = try fm.replaceItemAt(URL(fileURLWithPath: dest), withItemAt: URL(fileURLWithPath: tmp))
             } else {
                 try fm.moveItem(atPath: tmp, toPath: dest)
             }
-            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest)
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest)
             if let headerPattern {
                 store.wordQuickPattern = headerPattern
                 wordQuickPatternDraft = headerPattern

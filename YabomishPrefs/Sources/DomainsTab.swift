@@ -136,6 +136,12 @@ struct ProDomainsTab: View {
 
     var body: some View {
         SettingsPage {
+            SettingsSection(title: "詞快拼 adv（專業詞庫）",
+                            footnote: "開啟後，於輸入頁「蝦米詞快拼 → 生成詞碼表…」會納入本頁已啟用的專業詞庫詞彙並優先排序（本機生成、不上傳、不打包衍生表）。") {
+                ToggleRow(label: "啟用詞快拼 adv", icon: "text.badge.plus",
+                          desc: "專業詞庫詞彙納入蝦米詞快拼並優先；生成詞碼表時套用專業詞庫頁已啟用的詞庫",
+                          on: $store.wordQuickAdvEnabled)
+            }
             ForEach(DomainData.proCategoryOrder, id: \.self) { cat in
                 if let items = grouped[cat], !items.isEmpty {
                     SettingsSection(title: DomainData.categoryLabel(cat),
