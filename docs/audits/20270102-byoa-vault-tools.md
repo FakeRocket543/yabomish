@@ -42,7 +42,13 @@
   - `chart.py` 拒絕 symlink 的 attachments／vault root；CSV 以 `MAX_CSV_BYTES+1` bounded read，`csv.Error` 轉 `invalid_data`；新增 `MAX_PIXELS=16_000_000` 防止 512MB 容器 OOM。
   - Docker tests 允許合法 `@sha256:<64hex>` digest pin（仍拒絕畸形 digest／placeholder），README digest 測試同步調整。
   - Deep fuzz 隨機 TG/NR/PH 迴圈改填 bounded random keyCount，確保真的進入 reader；Swift tests 1507 passed。
-- 待補（#109 驗收）：Docker daemon 目前不可用（`docker info` 失敗；Colima installed but not running），尚未實際 `docker build`／`docker run`、取得 digest、釘選 tag/digest、在 Colima 下產 PNG 到 attachments，以及驗證 pip/npm 版本實際可安裝。
+- **2027-01-02 實測完成（#109）**：
+  - 啟動 Colima 0.10.3（`colima start --cpu 2 --memory 3`）→ Docker 29.5.2 可用；`docker build -t yabomish/tools docker/tools` 成功，映像約 650 MB，本地 image ID `sha256:997589f6de7cd567227fd53cab7240dd36ee936ffff7ccb23eec8fb300958b60`。
+  - 基礎映像已釘選：`ARG BASE_IMAGE=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e`；重建成功（cache hit，同 image ID）。
+  - 硬化參數下 `docker run` 成功：`chart.py` 由 `/vault/00-inbox/data.csv` 產生 `/vault/attachments/chart.png`，PNG 1185×660、11,729 bytes（`file` 驗證 PNG RGBA）。
+  - 重要環境註記：Colima 預設共享 `$HOME` 不共享 host `/tmp`；vault 若放 `/tmp` 容器內會看不到。測試需用家目錄下 vault；README 已註明。
+  - MCP `create_chart` 真實 e2e（helper → Docker）：發現並修正 `-i` 必須放在 docker image 之前（原本誤傳給 chart.py 造成 `unrecognized arguments: -i`）；修正後 helper 回 `{"ok":true,"path":"attachments/e2e.png","markdown":"![[e2e.png]]"}`，實際 PNG 10,679 bytes（PNG signature 89504e47）。
+  - 尚未實測：#109 其餘內容的 SVG、CJK 字型實際渲染、pandoc、mmdc；映像未推送 registry（因此沒有 RepoDigest，只有本地 image ID 與 base digest）。
 
 ## #80 同步補強：corpus deep reader fuzz
 - `WikiCorpus.swift`：`readTgValues`／`readPhrases` 改 static（以明確 offset 參數傳入），原本 query 呼叫改用 static 版本，行為不變；新增 `fuzzTGReadersForTesting`／`fuzzPhraseReadersForTesting`。

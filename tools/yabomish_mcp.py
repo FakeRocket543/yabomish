@@ -1236,6 +1236,9 @@ class App:
         ]
         if hasattr(os, "getuid"):
             command.extend(["--user", f"{os.getuid()}:{os.getgid()}"])
+        if data_bytes is not None:
+            # -i 是 docker run 的選項，必須放在 image 之前才會把 stdin 接進容器。
+            command.append("-i")
         command.extend(
             [
                 "-v",
@@ -1250,7 +1253,7 @@ class App:
             ]
         )
         if data_bytes is not None:
-            command.extend(["-i", "--data", "-"])
+            command.extend(["--data", "-"])
         else:
             command.extend(["--input", f"/vault/{csv_rel}"])
         if title is not None:
@@ -1598,6 +1601,20 @@ class MCPHandler(BaseHTTPRequestHandler):
 # CLI
 
 
+def _watch_parent(parent_pid: int) -> None:
+    """Exit when the launching app/process disappears (prevents orphan sidecars)."""
+    while True:
+        time.sleep(0.5)
+        try:
+            if os.getppid() != parent_pid:
+                os._exit(0)
+            os.kill(parent_pid, 0)
+        except ProcessLookupError:
+            os._exit(0)
+        except PermissionError:
+            continue
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yabomish_mcp.py",
@@ -1629,6 +1646,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional JSONL audit log path (created 0600; tool/time/result only)",
     )
+    parser.add_argument(
+        "--parent-pid",
+        type=int,
+        default=None,
+        help="Exit automatically when this parent PID disappears (used by app sidecar)",
+    )
     return parser
 
 
@@ -1637,6 +1660,8 @@ def main(argv: Optional[list] = None) -> int:
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
+    if args.parent_pid is not None and args.parent_pid <= 1:
+        parser.error("--parent-pid must be > 1")
     if args.token and args.token_file:
         parser.error("use only one of --token or --token-file")
     token = args.token or os.environ.get("YABOMISH_MCP_TOKEN")
@@ -1690,6 +1715,8 @@ def main(argv: Optional[list] = None) -> int:
             flush=True,
         )
         return 1
+    if args.parent_pid is not None:
+        threading.Thread(target=_watch_parent, args=(args.parent_pid,), daemon=True).start()
     print(
         json.dumps({"ok": True, "host": HOST, "port": server.server_address[1]}),
         flush=True,

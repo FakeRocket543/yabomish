@@ -198,9 +198,10 @@ final class FreqTracker {
 
     // MARK: - Query (pure in-memory; no SQLite, no queue hop)
 
-    func sorted(_ candidates: [String], forCode code: String) -> [String] {
+    func sorted(_ candidates: [String], forCode code: String,
+                applyPins: Bool = true) -> [String] {
         if code.hasPrefix(",") { return candidates }
-        let pinned = cachedPinned(code)
+        let pinned = applyPins ? cachedPinnedCharTexts(code) : nil
         let counts = cachedFreq(code)
         var result: [String]
         if !counts.isEmpty {
@@ -215,10 +216,13 @@ final class FreqTracker {
         return front + rest
     }
 
-    func sortedWithContext(_ candidates: [String], forCode code: String, prev: String) -> [String] {
+    func sortedWithContext(_ candidates: [String], forCode code: String, prev: String,
+                           applyPins: Bool = true) -> [String] {
         if code.hasPrefix(",") { return candidates }
-        guard !prev.isEmpty else { return sorted(candidates, forCode: code) }
-        let pinned = cachedPinned(code)
+        guard !prev.isEmpty else {
+            return sorted(candidates, forCode: code, applyPins: applyPins)
+        }
+        let pinned = applyPins ? cachedPinnedCharTexts(code) : nil
         let uni = cachedFreq(code)
         let bi = cachedBigram(prev)
         var result: [String]
@@ -280,15 +284,39 @@ final class FreqTracker {
         return pinnedCache[code]
     }
 
-    /// Set pinned order for a code. chars is the ordered list of characters.
-    func pin(code: String, chars: [String]) {
+    /// Pinned entries normalized as typed candidate keys (`char:字`, `word:詞`).
+    /// Legacy `freq.db` rows stored bare chars; those migrate to `.char` keys here.
+    func pinnedKeys(forCode code: String) -> [String]? {
+        guard let raw = cachedPinned(code), !raw.isEmpty else { return nil }
+        return raw.map { CandidateKey.normalizePin($0) }
+    }
+
+    /// Character-only projection of pinned entries for legacy callers.
+    private func cachedPinnedCharTexts(_ code: String) -> [String]? {
+        guard let keys = pinnedKeys(forCode: code) else { return nil }
+        let chars = keys.compactMap { key -> String? in
+            guard let parsed = CandidateKey.parse(key), parsed.kind == .char else { return nil }
+            return parsed.text
+        }
+        return chars.isEmpty ? nil : chars
+    }
+
+    /// Set pinned order for a code using typed candidate keys (kind+text).
+    /// Order is explicit user intent and may mix `.char` and `.word` targets.
+    func pin(code: String, keys: [String]) {
         guard !suppressRecording else { return }
+        let normalized = keys.map { CandidateKey.normalizePin($0) }
         bgQueue.sync {
-            guard store.setPinned(code: code, chars: chars) else { return }
+            guard store.setPinned(code: code, chars: normalized) else { return }
             cacheLock.lock()
-            pinnedCache[code] = chars
+            pinnedCache[code] = normalized
             cacheLock.unlock()
         }
+    }
+
+    /// Legacy API: pin CIN characters. Stored as `.char` keys for migration.
+    func pin(code: String, chars: [String]) {
+        pin(code: code, keys: chars.map { CandidateKey.char($0) })
     }
 
     /// Remove pinned order for a code.
@@ -301,9 +329,11 @@ final class FreqTracker {
         }
     }
 
-    /// Get pinned chars for a code (from cache).
+    /// Get pinned target texts for a code (from cache). Kept for legacy callers:
+    /// bare char pins return their chars; typed pins return their target text.
     func pinnedChars(forCode code: String) -> [String]? {
-        cachedPinned(code)
+        guard let raw = cachedPinned(code) else { return nil }
+        return raw.map { CandidateKey.text($0) }
     }
 
     // MARK: - Lookup history（查字歷史）

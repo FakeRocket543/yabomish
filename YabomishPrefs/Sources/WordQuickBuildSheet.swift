@@ -13,6 +13,7 @@ struct WordQuickBuildSheet: View {
     @State private var isBuilding = false
     @State private var errorMessage: String?
     @State private var result: WordQuickBuildResult?
+    @State private var conflictWarning: String?
 
     private var sharedDir: String {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -237,6 +238,10 @@ struct WordQuickBuildSheet: View {
                                     .font(Typo.caption).foregroundStyle(.secondary)
                                 Text(result.outputPath).font(Typo.caption).foregroundStyle(.secondary)
                                     .textSelection(.enabled).lineLimit(2)
+                                if let conflictWarning {
+                                    Text(conflictWarning).font(Typo.caption).foregroundStyle(Typo.warning)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12).padding(.vertical, 10)
@@ -333,6 +338,7 @@ struct WordQuickBuildSheet: View {
         guard !isBuilding else { return }
         errorMessage = nil
         result = nil
+        conflictWarning = nil
         guard (anyCorpusEnabled || !generalPaths.isEmpty || !advPaths.isEmpty),
               !missingMoedict, !missingNews, !missingWiki, !generalMissing, !advMissing, cinExists else {
             errorMessage = "生成條件不足，請確認字表、語料來源資料夾與至少一種語料或詞庫。"
@@ -358,6 +364,10 @@ struct WordQuickBuildSheet: View {
                 DispatchQueue.main.async {
                     isBuilding = false
                     result = built
+                    let conflicts = ShortcutWordQuickConflicts.conflicts(
+                        shortcutCodes: ShortcutFileStore.loadShortcuts().map(\.code),
+                        wordQuickPath: outPath)
+                    conflictWarning = conflicts.isEmpty ? nil : "注意：以下既有快捷碼與新詞快拼同碼（快捷碼優先、不阻擋）：\(conflicts.joined(separator: "、"))"
                     DistributedNotificationCenter.default().post(
                         name: Notification.Name("com.yabomish.reloadTables"), object: nil)
                     onFinished()

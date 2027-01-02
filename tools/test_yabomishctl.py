@@ -42,7 +42,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_schema_has_constraints_and_profiles(self):
         keys = self.schema["keys"]
-        self.assertEqual(len(keys), 100)
+        self.assertEqual(len(keys), 103)
         self.assertTrue(keys["aiAPIKey"]["sensitive"])
         self.assertFalse(keys["aiAPIKey"]["writable"])
         self.assertTrue(keys["aiCommand"]["risky"])
@@ -64,6 +64,14 @@ class SchemaTests(unittest.TestCase):
         self.assertFalse(keys["wordQuickAdvEnabled"]["default"])
         self.assertFalse(keys["proofreadEnabled"]["default"])
         self.assertFalse(keys["wordQuickGeneralDictEnabled"]["default"])
+        # #107 local MCP helper prefs
+        self.assertFalse(keys["mcpEnabled"]["default"])
+        self.assertFalse(keys["mcpEnabled"]["risky"])
+        self.assertEqual(keys["mcpPort"]["default"], 8080)
+        self.assertEqual(keys["mcpPort"]["min"], 1024)
+        self.assertEqual(keys["mcpPort"]["max"], 65535)
+        self.assertEqual(keys["mcpVaultPath"]["default"], "")
+        self.assertTrue(keys["mcpVaultPath"]["risky"])
         self.assertNotIn("nano", keys["aiCommand"]["variants"])
         self.assertIn("nano", keys["modeIndicatorStyle"]["variants"])
         self.assertFalse(keys["pendingInputMode"]["writable"])
@@ -102,6 +110,11 @@ class SchemaTests(unittest.TestCase):
             ("wordQuickWikiThreshold", 150),
             ("pendingInputMode", "x"),  # internal
             ("bigramSuggest", True),  # deprecated
+            ("mcpPort", 1023),
+            ("mcpPort", 65536),
+            ("mcpPort", "8080"),
+            ("mcpEnabled", "true"),
+            ("mcpVaultPath", 123),
         ]
         for key, value in bad:
             errs = yc.validate_value(key, value, keys[key])
@@ -136,6 +149,12 @@ class SchemaTests(unittest.TestCase):
             ("wordQuickAdvEnabled", True),
             ("proofreadEnabled", True),
             ("wordQuickGeneralDictEnabled", True),
+            ("mcpEnabled", True),
+            ("mcpPort", 1024),
+            ("mcpPort", 8080),
+            ("mcpPort", 65535),
+            ("mcpVaultPath", ""),
+            ("mcpVaultPath", "/Users/example/Vault"),
         ]
         for key, value in good:
             self.assertEqual(yc.validate_value(key, value, keys[key]), [], f"unexpected error for {key}={value!r}")

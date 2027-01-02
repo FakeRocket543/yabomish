@@ -10,6 +10,7 @@ final class InputEngine {
     private let zhuyinLookup: ZhuyinLookup
     private let suggestionEngine: SuggestionEngine
     let prefs: IMEPreferences
+    let snippetProvider: CandidateSnippetProviding?
     private let lock = NSRecursiveLock()
 
     func sync<T>(_ body: () -> T) -> T {
@@ -28,7 +29,8 @@ final class InputEngine {
          zhuyinLookup: ZhuyinLookup = .shared,
          suggestionEngine: SuggestionEngine = .shared,
          wikiCorpus: WikiCorpus = .shared,
-         prefs: IMEPreferences = DefaultPreferences.shared) {
+         prefs: IMEPreferences = DefaultPreferences.shared,
+         snippets: CandidateSnippetProviding? = nil) {
         self.cinTable = cinTable ?? CINTable()
         self.freqTracker = freqTracker ?? FreqTracker()
         self.zhuyinLookup = zhuyinLookup
@@ -38,7 +40,14 @@ final class InputEngine {
         DebugLog.log("YabomishKB: InputEngine init homophoneAutoExit=\(prefs.homophoneAutoExit)")
         CommaCommandRunner.reload()
         #if !MINIMAL
-        UserSnippets.shared.reload()
+        if let snippets {
+            self.snippetProvider = snippets
+        } else {
+            UserSnippets.shared.reload()
+            self.snippetProvider = UserSnippets.shared
+        }
+        #else
+        self.snippetProvider = nil
         #endif
     }
 
@@ -46,7 +55,8 @@ final class InputEngine {
 
     var _composing = ""
     var _currentCandidates: [String] = []
-    var _currentSnippet: String?
+    /// Parallel resolved items for `_currentCandidates` (payload/tier/kind).
+    var _currentItems: [CandidateItem] = []
     var _isWildcard = false
     var _isEnglishMode = false
     /// Experimental word-abbreviation mode (opt-in via setWordQuickMode).
@@ -68,6 +78,7 @@ final class InputEngine {
     var _isPinMode = false
     var _pinCode = ""
     var _pinPicked: [String] = []
+    var _pinPickedKeys: [String] = []
 
     // ,, command
     private var _commaCommandBuffer = ""
@@ -182,8 +193,8 @@ final class InputEngine {
     var currentModeLabel: String { sync { _modeLabel(for: _inputMode) } }
     var currentModeName: String { sync { _currentModeName } }
 
-    func clearCandidates() { sync { _currentCandidates = [] } }
-    func setCandidates(_ c: [String]) { sync { _currentCandidates = c } }
+    func clearCandidates() { sync { _currentCandidates = []; _currentItems = [] } }
+    func setCandidates(_ c: [String]) { sync { _currentCandidates = c; _currentItems = [] } }
 
     /// 語料下載完成後重載聯想資料（網路版首次啟用）。
     /// 於引擎鎖內執行，避免與 suggest() 查詢競態；重讀耗時與啟動相當。
@@ -221,8 +232,7 @@ final class InputEngine {
         // Pin mode: letters build the code to pin
         if _isPinMode {
             _pinCode += char; _composing = "PIN:" + _pinCode
-            let raw = cinTable.lookup(_pinCode)
-            _currentCandidates = raw
+            _refreshPinModeCandidates()
             _notifyComposing(); _notifyCandidates(); return
         }
 
@@ -258,7 +268,7 @@ final class InputEngine {
 
         let previousComposing = _composing
         let previousCandidates = _currentCandidates
-        let previousSnippet = _currentSnippet
+        let previousItems = _currentItems
         let previousWasWildcard = _isWildcard
         let previousHadExactCandidate = _hasExactCandidatesLocked(for: previousComposing)
 
@@ -269,8 +279,7 @@ final class InputEngine {
         if newComposing.count > maxLen {
             // If the new (longer) code is itself a snippet or a snippet prefix,
             // keep typing instead of committing or resetting.
-            #if !MINIMAL
-            let isSnippetOrPrefix = UserSnippets.shared.expansion(for: newComposing) != nil || UserSnippets.shared.hasPrefix(newComposing)
+            let isSnippetOrPrefix = _snippetExpansion(newComposing) != nil || _snippetHasPrefix(newComposing)
             if isSnippetOrPrefix {
                 _composing = newComposing
             } else if !_currentCandidates.isEmpty {
@@ -279,14 +288,6 @@ final class InputEngine {
             } else {
                 _resetComposing(); return
             }
-            #else
-            if !_currentCandidates.isEmpty {
-                _commitFirstCandidate()
-                _composing = char; _isWildcard = false
-            } else {
-                _resetComposing(); return
-            }
-            #endif
         } else {
             _composing = newComposing
         }
@@ -305,12 +306,11 @@ final class InputEngine {
             // (the failed longer composition already overwrote _currentCandidates).
             _composing = previousComposing
             _currentCandidates = previousCandidates
-            _currentSnippet = previousSnippet
+            _currentItems = previousItems
             _isWildcard = previousWasWildcard
             _commitFirstCandidate()
             _composing = char
             _isWildcard = false
-            _currentSnippet = nil
             _refreshCandidates()
         }
 
@@ -323,14 +323,9 @@ final class InputEngine {
             return
         }
 
-        if _currentCandidates.isEmpty && _composing.count >= maxLen && !_isWildcard {
-            #if !MINIMAL
-            if !UserSnippets.shared.hasPrefix(_composing) {
-                _resetComposing(); return
-            }
-            #else
+        if _currentCandidates.isEmpty && _composing.count >= maxLen && !_isWildcard
+            && !_snippetHasPrefix(_composing) {
             _resetComposing(); return
-            #endif
         }
 
         if prefs.autoCommit &&
@@ -349,13 +344,16 @@ final class InputEngine {
         // Pin mode: space confirms the pinned order
         if _isPinMode {
             if !_pinCode.isEmpty && !_pinPicked.isEmpty {
-                freqTracker.pin(code: _pinCode, chars: _pinPicked)
+                let pickedKeys = _pinPickedKeys.count == _pinPicked.count
+                    ? _pinPickedKeys
+                    : _pinPicked.map { CandidateKey.char($0) }
+                freqTracker.pin(code: _pinCode, keys: pickedKeys)
                 delegate?.engineDidShowToast("已固定 \(_pinCode) → \(_pinPicked.joined())")
             } else if !_pinCode.isEmpty && _pinPicked.isEmpty {
                 // No picks yet — treat as "show candidates"
                 _notifyCandidates(); return
             }
-            _isPinMode = false; _pinCode = ""; _pinPicked = []
+            _isPinMode = false; _pinCode = ""; _pinPicked = []; _pinPickedKeys = []
             _resetComposing(); _currentCandidates = []; _notifyCandidates()
             delegate?.engineDidClearComposing(); return
         }
@@ -383,6 +381,7 @@ final class InputEngine {
         if _isPinMode {
             if !_pinPicked.isEmpty {
                 _pinPicked.removeLast()
+                if !_pinPickedKeys.isEmpty { _pinPickedKeys.removeLast() }
                 _composing = "PIN:" + _pinCode + (_pinPicked.isEmpty ? "" : " → " + _pinPicked.joined())
                 _notifyComposing()
             } else if !_pinCode.isEmpty {
@@ -392,7 +391,7 @@ final class InputEngine {
                     delegate?.engineDidClearComposing()
                 } else {
                     _composing = "PIN:" + _pinCode
-                    _currentCandidates = cinTable.lookup(_pinCode)
+                    _refreshPinModeCandidates()
                     _notifyComposing(); _notifyCandidates()
                 }
             } else {
@@ -417,7 +416,7 @@ final class InputEngine {
         if _composing.isEmpty {
             if !_recentCommitted.isEmpty { _recentCommitted = String(_recentCommitted.dropLast()) }
             if !_afmContext.isEmpty { _afmContext = String(_afmContext.dropLast()) }
-            if !_currentCandidates.isEmpty { _currentCandidates = []; _notifyCandidates() }
+            if !_currentCandidates.isEmpty { _currentCandidates = []; _currentItems = []; _notifyCandidates() }
             delegate?.engineDidDeleteBack()
             return
         }
@@ -434,7 +433,7 @@ final class InputEngine {
         if reverseModes.handleSameSoundEnterIfActive() { return }
         // Pin mode: Enter dismisses without committing the PIN: label
         if _isPinMode {
-            _isPinMode = false; _pinCode = ""; _pinPicked = []
+            _isPinMode = false; _pinCode = ""; _pinPicked = []; _pinPickedKeys = []
             _resetComposing()
             return
         }
@@ -444,7 +443,7 @@ final class InputEngine {
 
     func handleEscape() { sync {
         let wasSpecial = reverseModes.isInSpecialMode
-        if _isPinMode { _isPinMode = false; _pinCode = ""; _pinPicked = [] }
+        if _isPinMode { _isPinMode = false; _pinCode = ""; _pinPicked = []; _pinPickedKeys = [] }
         if _isInCommaCommand { _isInCommaCommand = false; _commaCommandBuffer = "" }
         reverseModes.resetForEscape()
         _currentCandidates = []; _notifyCandidates()
@@ -456,6 +455,7 @@ final class InputEngine {
         guard !_composing.isEmpty else { return }
         _composing += "*"; _isWildcard = true
         _currentCandidates = cinTable.wildcardLookup(_composing)
+        _currentItems = CandidateItem.cinItems(_currentCandidates)
         _notifyComposing(); _notifyCandidates()
     } }
 
@@ -466,7 +466,10 @@ final class InputEngine {
         if _isPinMode && !_pinCode.isEmpty {
             let ch = _currentCandidates[index]
             if !_pinPicked.contains(ch) {
+                let key = _resolvedItem(at: index)?.key
+                    ?? (ch.count == 1 ? CandidateKey.char(ch) : CandidateKey.word(ch))
                 _pinPicked.append(ch)
+                _pinPickedKeys.append(key)
                 _composing = "PIN:" + _pinCode + " → " + _pinPicked.joined()
                 _notifyComposing()
             }
@@ -477,15 +480,7 @@ final class InputEngine {
             // Bigram suggestion — commit directly
             _commitText(_currentCandidates[index])
         } else {
-            #if !MINIMAL
-            if index == 0, let snippet = _currentSnippet {
-                _commitSnippet(snippet)
-            } else {
-                _commitText(_currentCandidates[index])
-            }
-            #else
-            _commitText(_currentCandidates[index])
-            #endif
+            _commitCandidate(at: index)
         }
     } }
     func handleVRSF(_ char: String) -> Bool { sync {
@@ -495,7 +490,7 @@ final class InputEngine {
             if char == letter && _currentCandidates.count > idx &&
                 !cinTable.hasPrefix(_composing + letter) &&
                 (_composing.isEmpty || !_wordQuickExtendsOrCompletes(_composing + letter)) {
-                _commitText(_currentCandidates[idx]); return true
+                _commitCandidate(at: idx); return true
             }
         }
         return false
@@ -646,7 +641,7 @@ final class InputEngine {
         recordCommitForAFM(text)
         maybeShowProofHint()
 
-        _composing = ""; _currentCandidates = []
+        _composing = ""; _currentCandidates = []; _currentItems = []
         _isWildcard = false
         if reverseModes.finishCommitSameSound() {
             delegate?.engineDidClearComposing()
@@ -689,24 +684,16 @@ final class InputEngine {
         delegate?.engineDidShowProofHint(first.message, duration: 1.8)
     }
 
-    /// Commit candidates[0]：有 snippet 時送出展開文字（MINIMAL build 無 snippet 來源，恆走 _commitText）。
+    /// Commit candidates[0] via its resolved payload (snippet expansion or text).
     private func _commitFirstCandidate() {
-        #if !MINIMAL
-        if let snippet = _currentSnippet {
-            _commitSnippet(snippet)
-        } else {
-            _commitText(_currentCandidates[0])
-        }
-        #else
-        _commitText(_currentCandidates[0])
-        #endif
+        _commitCandidate(at: 0)
     }
 
     #if !MINIMAL
-    private func _commitSnippet(_ text: String) {
+    func _commitSnippet(_ text: String) {
         DebugLog.log("YabomishKB: commitSnippet='\(text)' composing='\(_composing)'")
         delegate?.engineDidCommit(text)
-        _composing = ""; _currentCandidates = []; _currentSnippet = nil
+        _composing = ""; _currentCandidates = []; _currentItems = []
         _isWildcard = false; reverseModes.clearSameSoundBase()
         _notifyCandidates(); delegate?.engineDidClearComposing()
         _prevCommitted = _lastCommitted
@@ -721,7 +708,7 @@ final class InputEngine {
     #endif
 
     func _resetComposing() {
-        _composing = ""; _currentCandidates = []; _isWildcard = false
+        _composing = ""; _currentCandidates = []; _currentItems = []; _isWildcard = false
         reverseModes.clearSameSoundBase()
         _isInCommaCommand = false; _commaCommandBuffer = ""
         reverseModes.clearZhuyinSlots()

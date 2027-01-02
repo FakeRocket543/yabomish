@@ -30,14 +30,14 @@ extension InputEngine: CommaCommandHost {
     func commaSetInputMode(_ mode: InputEngine.InputMode) { _inputMode = mode }
     func commaApplyInputMode(_ mode: InputEngine.InputMode) -> String {
         reverseModes.resetSpecialModesForModeCommand()
-        _isPinMode = false; _pinCode = ""; _pinPicked = []
+        _isPinMode = false; _pinCode = ""; _pinPicked = []; _pinPickedKeys = []
         _currentCandidates = []; _notifyCandidates()
         _inputMode = mode
         return _modeLabel(for: mode)
     }
     func commaEnterPinMode() {
         reverseModes.resetAllForPinCommand()
-        _isPinMode = true; _pinCode = ""; _pinPicked = []
+        _isPinMode = true; _pinCode = ""; _pinPicked = []; _pinPickedKeys = []
         _composing = "PIN:"; _currentCandidates = []
         _notifyComposing(); _notifyCandidates()
     }

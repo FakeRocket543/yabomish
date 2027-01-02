@@ -93,7 +93,7 @@ final class FreqStore {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let code = String(cString: sqlite3_column_text(stmt, 0))
                 let chars = String(cString: sqlite3_column_text(stmt, 1))
-                pinned[code] = Array(chars).map(String.init)
+                pinned[code] = Self.decodePinnedKeys(chars)
             }
         }
         sqlite3_finalize(stmt)
@@ -146,13 +146,32 @@ final class FreqStore {
 
     // MARK: - Pinned order
 
+    /// Versioned JSON encoding for typed pin keys (`char:字`, `word:詞`) while
+    /// keeping legacy bare-character rows readable (`decodePinnedKeys`).
+    static func encodePinnedKeys(_ keys: [String]) -> String {
+        if let data = try? JSONSerialization.data(withJSONObject: keys, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            return "k1:" + json
+        }
+        return keys.joined()
+    }
+
+    static func decodePinnedKeys(_ raw: String) -> [String] {
+        if raw.hasPrefix("k1:"),
+           let data = raw.dropFirst(3).data(using: .utf8),
+           let arr = try? JSONSerialization.jsonObject(with: data) as? [String] {
+            return arr
+        }
+        return Array(raw).map(String.init)
+    }
+
     /// Returns false if the pinned upsert statement is unavailable (DB open failure).
     func setPinned(code: String, chars: [String]) -> Bool {
         guard let stmt = stmtUpsertPinned else { return false }
-        let joined = chars.joined()
+        let encoded = Self.encodePinnedKeys(chars)
         sqlite3_reset(stmt)
         sqlite3_bind_text(stmt, 1, code, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 2, joined, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, encoded, -1, SQLITE_TRANSIENT)
         sqlite3_step(stmt)
         return true
     }

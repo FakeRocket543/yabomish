@@ -169,6 +169,9 @@ KEY_META = {
     "afmNextSentence": {"depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 下一句建議模式"},
     "afmPauseSeconds": {"min": 0.5, "max": 10.0, "depends_on": [{"key": "afmSuggest", "equals": True}], "description": "AFM 停頓觸發秒數（0.5–10 秒）"},
     "afmSuggest": {"description": "Apple Foundation Models 停頓補全（macOS 26+；獨立於聯想輸入）"},
+    "mcpEnabled": {"description": "本機 MCP helper 開關（#107；預設關；只綁 127.0.0.1，不自動開隧道）"},
+    "mcpPort": {"min": 1024, "max": 65535, "description": "本機 MCP helper 監聽埠號（1024–65535，預設 8080；無效值回落 8080）"},
+    "mcpVaultPath": {"risky": True, "description": "MCP vault 根目錄（由設定程式 NSOpenPanel 選取，需存在且可寫；空字串＝停用 vault 工具）"},
 }
 
 
@@ -395,6 +398,7 @@ def group_of(key: str) -> str:
         ("domain", "詞庫"), ("homophone", "同音字"), ("inputMode", "模式"),
         ("appMode", "模式"), ("region", "繁簡"), ("outputSimplified", "繁簡"),
         ("translation", "翻譯"),
+        ("mcp", "MCP"),
     ]:
         if key.lower().startswith(prefix.lower()):
             return label

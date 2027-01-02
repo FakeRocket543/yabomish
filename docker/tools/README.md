@@ -18,12 +18,13 @@
 
 ## 版本與釘選
 
-- 基礎映像：`node:22-bookworm-slim`（Dockerfile 以 `ARG BASE_IMAGE` 覆寫；Debian bookworm 提供 Python 3.11、pandoc、chromium）
+- 基礎映像：`node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e`（Dockerfile 已釘選；`ARG BASE_IMAGE` 可覆寫；Debian bookworm 提供 Python 3.11、pandoc、chromium）
+- 2027-01-02 實測：Docker 29.5.2／Colima 0.10.3；`docker build -t yabomish/tools docker/tools` 成功；本地映像 ID `sha256:997589f6de7cd567227fd53cab7240dd36ee936ffff7ccb23eec8fb300958b60`（約 650 MB，未推送 registry）；硬化參數下 `chart.py` 產生 PNG 成功（1185×660、11,729 bytes）。
 - Python：`matplotlib==3.11.2`（要求 Python >= 3.11）
 - mermaid：`@mermaid-js/mermaid-cli@12.2.0` + `puppeteer@25.9.0`（mermaid-cli 12 要求 Node >= 22.13、puppeteer ^25）
 - 系統套件：Debian apt 的 `pandoc`、`chromium`、`fonts-noto-cjk`、`fonts-dejavu-core`（未另釘 apt 版本）
 
-上述版本號為實作當日選定（尚未經 Docker build 驗證實際可安裝）；**尚未填入任何映像 digest**（目前環境沒有可用的 Docker daemon，不能實際 build 取得 digest）。實際 build 後請依下列方式釘選：
+上述版本號已於 2027-01-02 經實際 Docker build 驗證可安裝；基礎映像 digest 已釘選於 Dockerfile。`yabomish/tools` 為本機建置映像（無 registry RepoDigest），本地映像 ID 記錄如上；若發佈到 registry 再補 `tag@sha256`。需要更新釘選時：
 
 ```shell
 # 1. 先 build，取得實際基礎映像與成品 digest
@@ -274,7 +275,13 @@ python3 docker/tools/chart.py --help
 
 測試涵蓋：Dockerfile 非 root、唯讀友善環境、版本釘選、無憑證／docker socket；`chart.py` 無 eval／shell 與延遲匯入 matplotlib；拒絕非法輸出路徑（含 `..`、同名前綴、symlink 逃脫）、非法圖表類型、非法資料與非有限數；README 的安全旗標與 `docker_unavailable` 約定。
 
-## 尚未驗證（待有 Docker 的環境）
+## 已驗證／尚未驗證（2027-01-02）
 
-- 本機目前 `docker info` 失敗（Colima 已安裝但未啟動，依指示不自動啟動），因此**尚未實際 build 映像、執行容器、量測映像大小或取得 digest**。
-- 尚未實測 `chart.py` 在容器內以 matplotlib 產生 PNG／SVG、CJK 字型、pandoc 轉檔與 `mmdc` mermaid 渲染；這些需在 Docker daemon 可用後補跑，並把實際 digest 釘選結果記錄到版本文件。
+已驗證（Colima 0.10.3 + Docker 29.5.2，vault 位於 Colima 共享的 `$HOME` 下）：
+- `docker build -t yabomish/tools docker/tools` 成功，基礎映像 digest 已釘選。
+- 硬化 `docker run --rm --read-only --tmpfs /tmp:... --cap-drop ALL --security-opt no-new-privileges --network none --memory 512m --cpus 1 --pids-limit 128 --user "$(id -u):$(id -g)" -v "$VAULT":/vault:rw yabomish/tools python chart.py --input /vault/00-inbox/data.csv --output /vault/attachments/chart.png` 成功輸出 PNG（1185×660、11,729 bytes）。
+- `chart.py` CLI 錯誤驗證（見 `tools/test_docker_tools.py` 33 tests）。
+
+尚未實測：
+- `chart.py` SVG 輸出、CJK 字型（Noto CJK）實際渲染、pandoc 轉檔與 `mmdc` mermaid 渲染。
+- 在 `/tmp` 掛載 vault 的注意事項：Colima 預設共享 `$HOME`，不共享 host `/tmp`；vault 應放在使用者家目錄（或 Colima 明確共享路徑），否則容器內 `/vault` 會是空的。

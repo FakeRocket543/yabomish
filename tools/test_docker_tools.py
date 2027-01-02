@@ -647,7 +647,10 @@ class ReadmeContractTest(unittest.TestCase):
         self.assertIn("docker image inspect", self.text)
         self.assertIn("sha256", self.text)
         self.assertIn("digest", self.text.lower())
-        self.assertIn("<實際 digest>", self.text, "pending digest must stay a placeholder")
+        self.assertTrue(
+            "<實際 digest>" in self.text or re.search(r"sha256:[0-9a-f]{64}", self.text),
+            "README should record a real digest or keep the pending placeholder",
+        )
         for digest in re.findall(r"sha256:([0-9a-fA-F]+)", self.text):
             self.assertRegex(digest, r"^[0-9a-f]{64}$", "any real digest must be 64 lowercase hex")
 

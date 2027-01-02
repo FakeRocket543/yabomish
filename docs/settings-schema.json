@@ -1036,6 +1036,56 @@
         "global"
       ]
     },
+    "mcpEnabled": {
+      "type": "bool",
+      "default": false,
+      "group": "MCP",
+      "description": "本機 MCP helper 開關（#107；預設關；只綁 127.0.0.1，不自動開隧道）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
+    "mcpPort": {
+      "type": "int",
+      "default": 8080,
+      "group": "MCP",
+      "description": "本機 MCP helper 監聽埠號（1024–65535，預設 8080；無效值回落 8080）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": false,
+      "writable": true,
+      "internal": false,
+      "deprecated": false,
+      "min": 1024,
+      "max": 65535
+    },
+    "mcpVaultPath": {
+      "type": "string",
+      "default": "",
+      "group": "MCP",
+      "description": "MCP vault 根目錄（由設定程式 NSOpenPanel 選取，需存在且可寫；空字串＝停用 vault 工具）",
+      "variants": [
+        "stable",
+        "dev",
+        "nano"
+      ],
+      "sensitive": false,
+      "risky": true,
+      "writable": true,
+      "internal": false,
+      "deprecated": false
+    },
     "modeIndicatorBgOpacity": {
       "type": "double",
       "default": 0.85,

@@ -43,6 +43,7 @@ private let settingIndex: [SettingHit] = [
     .init(title: "Shift＋數字鍵",  page: "輸入", keywords: "符號 數字 shift digit"),
     .init(title: "蝦米詞快拼",     page: "輸入", keywords: "蝦米 詞快拼 3碼 4碼 蝦米詞快拼 倉頡詞快拼 word quick HHHH HHH HTHT 排列 詞碼表"),
     .init(title: "固定同碼字排序", page: "輸入", keywords: "pin 固定 排序"),
+    .init(title: "本機 MCP 工具伺服器", page: "輸入", keywords: "mcp vault localhost tunnel helper 工具伺服器 連接埠 port 107"),
     .init(title: "查字歷史",       page: "輸入", keywords: "反查 歷史 lookup", fullOnly: true),
     // 翻譯
     .init(title: "翻譯目標語言",   page: "翻譯", keywords: "翻譯 translation tr 系統 語言 目標"),

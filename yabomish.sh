@@ -156,6 +156,8 @@ build_im() {
     done
     # 可選回饋音效（AAC；CC0 素材，明細見 docs/licenses/sounds.md）
     [ -d "$IM_RES/Sounds" ] && cp -R "$IM_RES/Sounds" "$IM_APP/Contents/Resources/"
+    # 本機 MCP helper（#107）：stdlib-only，full/min/nano 都帶；AppDelegate 從 Resources 啟動 sidecar
+    [ -f "$ROOT/tools/yabomish_mcp.py" ] && cp "$ROOT/tools/yabomish_mcp.py" "$IM_APP/Contents/Resources/"
     # variant-matrix: MINIMAL 編譯剔除注音/拼音模式後,三份 JSON 成死重(610KB)——與 release.sh 同步豁免
     if [ "$MODE" = "min" ]; then
         rm -f "$IM_APP/Contents/Resources/zhuyin_data.json" "$IM_APP/Contents/Resources/pinyin_data.json" "$IM_APP/Contents/Resources/char_freq.json"
@@ -284,6 +286,7 @@ build_prefs() {
         "$IM_SRC/Shared/OutlinedLabel.swift" \
         "$IM_SRC/Shared/WordQuickTable.swift" \
         "$IM_SRC/Shared/WordQuickGenerator.swift" \
+        "$IM_SRC/Shared/ShortcutWordQuickConflicts.swift" \
         "$IM_SRC/Shared/ChineseWordSegmenter.swift"
     chmod +x "$PREFS_APP/Contents/MacOS/YabomishPrefs"
     if [ "$MODE" != "min" ]; then
