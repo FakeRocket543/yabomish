@@ -267,6 +267,15 @@ Layer 3: 字級（bigram/trigram 預測下一字）
   ```
 - CLI 支援 `schema`／`get`／`validate`／`set`／`apply`／`profile`／`backup`／`restore`；`--suite` 可選 `stable`／`dev`／`nano`。寫入前驗證、失敗 rollback、成功自動通知 IM；直接 `defaults write` 不會通知，需重啟或補發通知。設定程式「說明」頁也有相同引導與「AI 助手與本機 skill」搜尋項目。
 
+### Vault skill（BYOA，準備中）
+
+repo 另附 `skills/yabomish-vault/SKILL.md` 與 `docker/tools/`，供使用者的 agent 透過 Yabomish 本地 MCP 操作 Obsidian vault；**本地 MCP（#107）與 Docker 實測尚未完成**，目前為可版本控管的文字合約與工具箱資產。
+
+- **觸發詞**：`,,vault`、`,,report`、`,,notion`；也包含把選取文字寫進 vault、做深入報告、畫圖表。agent 會先呼叫 `get_selection` 與 `get_context`，再 `search_vault`，只寫 `00-inbox/` 的 `status: draft`，內部連結用 `[[Note]]`，不碰 `.obsidian/`。
+- **安裝三步驟**：① 安裝 skill：`npx skills add yabomish/vault`，或在 agent 對話輸入 `/install yabomish-vault`（從 repo 用 `skills/yabomish-vault/`）② 確認 agent 已載入且本地 MCP 可連線 ③ 更新：`git pull` 或重新執行安裝命令；skill 為純文字，不需重裝 App。
+- **Docker 圖表**：不得在 host 跑 Python；用 `docker run --rm -v <vault>:/vault yabomish/tools python chart.py --input /vault/00-inbox/data.csv --output /vault/attachments/chart.png`，Markdown 以 `![[chart.png]]` 引用。映像硬化參數、安全邊界與未驗證項目見 `docker/tools/README.md`；Docker 未啟動時不自動啟動 Colima，回 `docker_unavailable`。
+- **驗證**：`python3 tools/test_vault_skill.py -v`、`python3 tools/test_docker_tools.py -q`；端對端 MCP 流程與 Colima build／digest 釘選待 #107／#109 完成後補測。
+
 ### 輸入
 
 ![輸入](images/prefs-input.webp)

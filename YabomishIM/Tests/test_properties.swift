@@ -380,6 +380,35 @@ func testCorpusBinaryFuzz() {
     let manyVals = makeWBMM(valCount: 0xFFFF)
     check(corpus.fuzzWBMMContainsForTesting(manyVals, word: "ab"),
           "wbmmContains handles huge valCount capped")
+    // Deterministic TGMM / PHMM payloads must exercise reader loops.
+    var tgPayload = [UInt8](repeating: 0, count: 26)
+    tgPayload[0] = 0x54; tgPayload[1] = 0x47; tgPayload[2] = 0x4D; tgPayload[3] = 0x4D
+    putU32(&tgPayload, 4, 1)       // keyCount
+    putU32(&tgPayload, 8, 0x4E2D)  // prev2 "中"
+    putU32(&tgPayload, 12, 0x6587) // prev1 "文"
+    putU32(&tgPayload, 16, 0)      // val offset
+    tgPayload[20] = 1; tgPayload[21] = 0 // val count
+    putU32(&tgPayload, 22, 0x41)
+    check(corpus.fuzzTGReadersForTesting(Data(tgPayload)) == 1,
+          "valid TGMM payload reader returns scalar")
+    check(corpus.fuzzTGReadersForTesting(Data(tgPayload), limit: -1) == 0,
+          "TGMM negative limit reader is clamped")
+    var phPayload = [UInt8](repeating: 0, count: 23)
+    phPayload[0] = 0x50; phPayload[1] = 0x48; phPayload[2] = 0x4D; phPayload[3] = 0x4D
+    putU32(&phPayload, 4, 1)       // keyCount
+    putU32(&phPayload, 8, 0x4E2D)  // key "中"
+    putU32(&phPayload, 12, 0)      // phrase offset
+    phPayload[16] = 1; phPayload[17] = 0 // phrase count
+    phPayload[18] = 1              // 1 scalar in phrase
+    putU32(&phPayload, 19, 0x41)
+    check(corpus.fuzzPhraseReadersForTesting(Data(phPayload), magic: [0x50, 0x48, 0x4D, 0x4D]) == 1,
+          "valid PHMM payload reader returns phrase scalar")
+    check(corpus.fuzzPhraseReadersForTesting(Data(phPayload), magic: [0x50, 0x48, 0x4D, 0x4D], limit: -1) == 0,
+          "PHMM negative limit reader is clamped")
+    let phNR = Data([0x4E, 0x52] + phPayload.dropFirst(2))
+    check(corpus.fuzzPhraseReadersForTesting(phNR, magic: [0x4E, 0x52, 0x4D, 0x4D]) == 1,
+          "valid NRMM payload reader returns phrase scalar")
+
     // Header validation: section bound must accept minimal valid and reject one byte short.
     var ph = [UInt8](repeating: 0, count: 18)
     ph[0] = 0x50; ph[1] = 0x48; ph[2] = 0x4D; ph[3] = 0x4D
@@ -412,13 +441,22 @@ func testCorpusBinaryFuzz() {
         _ = corpus.fuzzWBMMContainsForTesting(Data(bytes), word: "ab")
         _ = corpus.fuzzWBMMContainsForTesting(Data(bytes), word: "")
         _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+        _ = corpus.fuzzTGReadersForTesting(Data(bytes), limit: 3)
+        _ = corpus.fuzzPhraseReadersForTesting(Data(bytes), magic: [0x50, 0x48, 0x4D, 0x4D], limit: 3)
+        _ = corpus.fuzzPhraseReadersForTesting(Data(bytes), magic: [0x4E, 0x52, 0x4D, 0x4D], limit: 3)
         if i % 7 == 0 {
             bytes[0] = 0x54; bytes[1] = 0x47; bytes[2] = 0x4D; bytes[3] = 0x4D
+            putU32(&bytes, 4, UInt32(rng.int(max(1, (size - 8) / 14))))
             _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+            _ = corpus.fuzzTGReadersForTesting(Data(bytes), limit: 3)
             bytes[0] = 0x4E; bytes[1] = 0x52
+            putU32(&bytes, 4, UInt32(rng.int(max(1, (size - 8) / 10))))
             _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+            _ = corpus.fuzzPhraseReadersForTesting(Data(bytes), magic: [0x4E, 0x52, 0x4D, 0x4D], limit: 3)
             bytes[0] = 0x50; bytes[1] = 0x48
+            putU32(&bytes, 4, UInt32(rng.int(max(1, (size - 8) / 10))))
             _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+            _ = corpus.fuzzPhraseReadersForTesting(Data(bytes), magic: [0x50, 0x48, 0x4D, 0x4D], limit: 3)
         }
     }
     // Public negative-limit boundary calls must clamp without trapping.

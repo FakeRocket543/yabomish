@@ -37,10 +37,10 @@
 
 ## 2027-01-02 更新（main `6892a84` 後）
 - **Live dev smoke 完成（單次 commit 驗收）**：dev `0.6.1-beta-dev.20270102.1527.6892a84` 實測嘸蝦米補碼詞快拼 `aaama `→金戈鐵馬；真實行列30表 `a `→一、`w1 `→，、`; `→口、`[a `→`[一`；真實大易表 `6 `→車、`ab'`→今、`ab[`→傌、`~a `→`~人`、`~~h` 指南（48 個 `~~`／0 個 `,,`）。詳見 `docs/audits/20270102-dev-live-smoke-6892a84.md`。
-- **corpus binary parser fuzz（部分完成）**：
-  - 新增 `testCorpusBinaryFuzz`（`Tests/test_properties.swift`，default tests **1502 passed**）：含 deterministic WBMM/PHMM/NRMM/TGMM fixture 正向與截斷拒絕斷言、`wbmmContains` 空字／大量 value cutoff、300 組隨機／截斷 header fuzz，以及公開查詢 API 負 limit 邊界。
+- **corpus binary parser fuzz（部分完成；deep reader fuzz 已補）**：
+  - 新增 `testCorpusBinaryFuzz`（`Tests/test_properties.swift`，default tests **1507 passed**）：含 deterministic WBMM/PHMM/NRMM/TGMM fixture 正向與截斷拒絕斷言、`wbmmContains` 空字／大量 value cutoff、300 組隨機／截斷 header fuzz，以及公開查詢 API 負 limit 邊界。
   - 依 `CorpusFuzzScout` 靜態審查修正 `WikiCorpus.swift`：WBMM header 現驗證 `keyCount <= (valIndexOff-keyIndexOff)/12`（避免 malformed bin 被接受）；`loadTrigram/loadNER/loadPhrases/loadWordBigram/loadWordNews/loadJingjing` 改為完整驗證後才提交 metadata（修正失敗 reload 的部分覆寫；PHMM/NRMM header 邊界為 `8 + 10*kc`）；`loadJingjing` 停用／失敗時清零 keyCount/offsets；`readTgValues/readPhrases/queryWBMM` 夾住負 limit；`wbmmContains` 加空字 guard 與 value count 上限 128；`EnglishBigram.load` 同步加入 keyCount section 驗證與負 limit 夾住。
-  - 尚未直接 fuzz `readTgValues`/`readPhrases` 的深層 reader 路徑；完整 corpus fuzz（含實際 15MB 表 soak）仍列 release 前待辦。
+  - 後續再補深層 reader fuzz：`readTgValues`／`readPhrases` 已改 static 並加 `fuzzTGReadersForTesting`／`fuzzPhraseReadersForTesting` deterministic payload＋負 limit＋隨機截斷測試（default tests **1507 passed**）；完整 corpus fuzz（含實際 15MB 表 soak）與 RSS 上限仍列 release 前待辦。
 - **e2e harness 限制**：`e2e_live` 的 NSTextField 無法可靠做同一欄位連續第二次 commit（一般嘸蝦米 `a ` 兩次亦只留一筆），多字 live soak 需改用 TextEdit / IMK client；本輪 soak 未完成。
 - **macOS 14/15/26/27 矩陣、stable DMG／公證、版本凍結**：未完成，仍不建議對外 stable release。
 - 最新 checklist：freeze/live smoke 部分完成（餘 Cangjie live、多字 soak）；corpus fuzz 部分完成；其餘 soak/matrix/DMG 未完成。
