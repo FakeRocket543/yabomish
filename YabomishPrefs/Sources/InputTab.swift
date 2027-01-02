@@ -32,6 +32,7 @@ struct InputTab: View {
     @State private var activeTableID = CINTableProfile.defaultID
     @State private var installedProfiles: Set<String> = []
     @State private var cinSize: Int64 = 0
+    @State private var leaderOverride: String?
 
     var body: some View {
         let _ = store.generation   // IM 選單／,,SG 等外部偏好變更時重繪
@@ -70,6 +71,29 @@ struct InputTab: View {
                             }
                             Spacer()
                             Text(cinStatusText).font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        if CINTableProfile.supportsCommandLeaderOverride(activeProfile) {
+                            HStack(spacing: 8) {
+                                Text("命令前綴").font(Typo.caption)
+                                Menu(currentCommandLeader) {
+                                    ForEach(CINTableProfile.availableCommandLeaders(for: activeProfile), id: \.self) { leader in
+                                        Button("\(leader)\(leader == activeProfile.commandLeader ? "（預設）" : "")") {
+                                            selectCommandLeader(leader)
+                                        }
+                                    }
+                                    if leaderOverride != nil {
+                                        Divider()
+                                        Button("恢復預設 \(activeProfile.commandLeader)") {
+                                            selectCommandLeader(activeProfile.commandLeader)
+                                        }
+                                    }
+                                }
+                                .menuStyle(.borderlessButton)
+                                .fixedSize()
+                                Spacer()
+                                Text("需與字表字碼不衝突；嘸蝦米／倉頡固定 ,,")
+                                    .font(Typo.caption).foregroundStyle(.secondary)
+                            }
                         }
                         Text(activeProfile.detail + "；匯入或切換後輸入法會自動重載。")
                             .font(Typo.caption).foregroundStyle(.secondary)
@@ -156,12 +180,30 @@ struct InputTab: View {
         return cinSize > 0 ? "已匯入 \(PrefsFileImporter.formatBytes(cinSize))" : "已編譯"
     }
 
+    private var currentCommandLeader: String {
+        leaderOverride ?? activeProfile.commandLeader
+    }
+
     private func refreshCinState() {
         let base = sharedDir
         activeTableID = CINTableProfile.activeProfile(baseDir: base).id
         installedProfiles = Set(CINTableProfile.all.filter { $0.isInstalled(baseDir: base) }.map(\.id))
+        leaderOverride = CINTableProfile.commandLeaderOverride(profileID: activeProfile.id, baseDir: base)
         let path = activeProfile.cinPath(baseDir: base)
         cinSize = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    private func selectCommandLeader(_ leader: String) {
+        do {
+            try CINTableProfile.setCommandLeaderOverride(
+                leader == activeProfile.commandLeader ? nil : leader,
+                profileID: activeProfile.id, baseDir: sharedDir)
+            refreshCinState()
+            DistributedNotificationCenter.default().post(
+                name: .init("com.yabomish.reloadTables"), object: nil)
+        } catch {
+            importResult = ImportResult(success: false, message: error.localizedDescription)
+        }
     }
 
     private func selectTable(_ newID: String) {

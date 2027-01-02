@@ -145,4 +145,14 @@ func testArray30ProfileAndRouting() {
 
     // Array30 roots include v/r/s/f: VRSF selection is disabled so they stay roots.
     check(!engine.handleVRSF("v"), "Array30 disables VRSF quick-select for root letters")
+
+    // #117: PIN mode is table-aware and accepts a 5-code table code (no 4-code assumption).
+    engine._isPinMode = true
+    engine._pinCode = ""
+    engine._pinPicked = []
+    for ch in "abcde" { engine.handleLetter(String(ch)) }
+    checkEqual(engine.composing, "PIN:abcde", "PIN mode accepts 5-code Array30 code")
+    check(engine.currentCandidates.contains("盟"), "PIN mode lookup works at 5 codes")
+    engine.handleEscape()
+    engine._isPinMode = false
 }

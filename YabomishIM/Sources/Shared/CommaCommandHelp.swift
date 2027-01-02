@@ -3,7 +3,8 @@ import Foundation
 /// Static help text for the `,,H` command and shared command descriptions.
 /// Extracted from InputEngine to keep the engine a pure state machine.
 enum CommaCommandHelp {
-    static func helpText(suggestCommands: Bool) -> String {
+    static func helpText(suggestCommands: Bool, commandLeader: String = ",,") -> String {
+        let leader = commandLeader.count == 2 ? commandLeader : ",,"
         let sgxHelp = suggestCommands
             ? "• ,,SG 聯想開關\n• ,,Xxx 切換語境  ,,XS 儲存  ,,XI 顯示\n"
             : ""
@@ -24,7 +25,7 @@ enum CommaCommandHelp {
         #endif
         // nano/stable 雙變體皆有設定程式(nano 為 MINIMAL 編譯變體),,,P 兩邊都是活指令
         let prefsHelp = "• ,,P 打開設定程式\n"
-        return """
+        let text = """
         【Yabomish 輸入法 使用指南】
 
         ▎基本輸入
@@ -69,6 +70,7 @@ enum CommaCommandHelp {
         • 拖拉候選字區上緣可調整鍵盤高度
         • 設定頁可用滑桿調整（以螢幕百分比儲存）
         """
+        return leader == ",," ? text : text.replacingOccurrences(of: ",,", with: leader)
     }
 
     /// Mode map shared by dispatch and switchToMode.

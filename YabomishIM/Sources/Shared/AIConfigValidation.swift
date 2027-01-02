@@ -27,8 +27,14 @@ enum AIConfigValidation {
     static let builtinSummaryKey = "sum"
     /// 可由「匯入預設範本」加入、且未匯入時仍以內建 prompt 提供的摘要指令。
     static let summaryTemplateKeys: Set<String> = ["sum", "sumtw", "sumus", "sumjp"]
-    /// 快捷碼長度：固定 4 碼。字表的編碼最長 4 碼，輸入法打不到更長的快捷碼。
+    /// 舊版固定 4 碼（Boshiamy）；保留供既有呼叫端/測試。
     static let shortcutCodeLength = 4...4
+
+    /// 依字表實際最長碼決定快捷碼長度（最短 4 碼；Cangjie/Array30 可到 5 碼）。
+    static func shortcutCodeLength(for cinCodes: Set<String>?) -> ClosedRange<Int> {
+        let tableMax = cinCodes?.map(\.count).max() ?? 4
+        return 4...max(4, tableMax)
+    }
 
     /// 一個碼的檢查結果。usable 以外都會擋存檔，overridesShortcut 只顯示警告。
     enum CodeStatus: Equatable {
@@ -77,7 +83,7 @@ enum AIConfigValidation {
     }
 
     /// 字表占用：code 本身是字表編碼，或是某個較長字表編碼的前綴。
-    /// 前綴規則是保守判斷。這個 IM 的字表最長 4 碼，所以目前不會產生前綴占用。
+    /// 前綴規則是保守判斷；多字表（Cangjie/Array30 最長 5 碼）可能產生前綴占用。
     static func cinOccupies(_ code: String, cinCodes: Set<String>) -> Bool {
         if cinCodes.contains(code) { return true }
         return cinCodes.contains { $0.count > code.count && $0.hasPrefix(code) }
@@ -109,7 +115,8 @@ enum AIConfigValidation {
     /// - existingShortcut: 這個碼已在 user_shortcuts.txt 中，儲存會覆蓋。
     static func shortcutCodeStatus(_ code: String, cinCodes: Set<String>?,
                                    commandKeys: Set<String>, existingShortcut: Bool) -> CodeStatus {
-        if let s = formatStatus(code, length: shortcutCodeLength) { return s }
+        let allowed = shortcutCodeLength(for: cinCodes)
+        if let s = formatStatus(code, length: allowed) { return s }
         if commandKeys.contains(code) { return .occupiedByOtherCommand }
         guard let cin = cinCodes else { return .cannotVerify }
         if cinOccupies(code, cinCodes: cin) { return .occupiedCIN }

@@ -23,11 +23,16 @@ protocol CommaCommandHost: AnyObject {
     func commaFinishDisablingZhuyin()
     var commaIsPinyinMode: Bool { get }
     var commaIsPinyinSimplified: Bool { get }
+    var commaCommandLeader: String { get }
     func commaEnterPinyinMode(simplified: Bool)
     func commaExitPinyinMode()
     func commaNotifyCandidates()
     func commaClearCandidatesAndNotify()
     func commaToggleSameSoundMode() -> Bool
+}
+
+extension CommaCommandHost {
+    var commaCommandLeader: String { ",," }
 }
 
 /// Focused `,,` command dispatcher extracted from `InputEngine`.
@@ -272,7 +277,7 @@ final class CommaCommandDispatcher {
             #else
             let suggestCommands = true
             #endif
-            let helpText = CommaCommandHelp.helpText(suggestCommands: suggestCommands)
+            let helpText = CommaCommandHelp.helpText(suggestCommands: suggestCommands, commandLeader: host.commaCommandLeader)
             delegate?.engineDidCommit(helpText)
             host.commaRecordCommitForAFM(helpText)  // 多行說明含換行 → AFM 語境依規則清空
             return

@@ -102,6 +102,9 @@ final class InputEngine {
     }
 
     private func _commandLeaderLocked() -> String {
+        if let override = cinTable.commandLeaderOverride, override.count == 2 {
+            return override
+        }
         let leader = _activeProfileLocked().commandLeader
         return leader.count == 2 ? leader : ",,"
     }
@@ -139,7 +142,10 @@ final class InputEngine {
     /// are showing (supports Dayi's non-digit selection keys `'[]-\6789`).
     /// A compose key that continues the current code stays a compose key.
     func shouldSelectCandidateKey(_ char: Character) -> Bool { sync {
-        guard !_isEnglishMode, !_currentCandidates.isEmpty, selKeys.contains(char) else { return false }
+        guard !_isEnglishMode, !_currentCandidates.isEmpty else { return false }
+        // %selkey 以及 %endkey（含非數字 endkey）都可作為候選選擇鍵；
+        // 若字元同時是目前碼的有效 compose 延伸，仍優先組字。
+        guard selKeys.contains(char) || cinTable.endKeys.contains(char) else { return false }
         if !_composing.isEmpty, _activeProfileLocked().composeKeys.contains(char),
            cinTable.validNextKeys(after: _composing).contains(char) {
             return false

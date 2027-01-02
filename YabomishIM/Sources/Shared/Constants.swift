@@ -48,6 +48,7 @@ enum AppConstants {
             "array30.cin", "array30.bin",
             "dayi.cin", "dayi.bin",
             "active_cin_table.txt",
+            "command_leaders.json",
             "word_quick.tsv",
             "debug.log", "debug.log.old",
         ] {

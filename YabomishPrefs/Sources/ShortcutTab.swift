@@ -135,7 +135,9 @@ struct ShortcutTab: View {
     @ViewBuilder
     private var statusView: some View {
         if let status = codeStatus {
-            if let msg = status.message(code: normalizedCode, maxLength: 4) {
+            let cin = ShortcutFileStore.cinCodesIfAvailable()
+            let maxLength = AIConfigValidation.shortcutCodeLength(for: cin).upperBound
+            if let msg = status.message(code: normalizedCode, maxLength: maxLength) {
                 Text(msg)
                     .foregroundStyle(status.blocksSave ? Typo.error : Typo.warning)
                     .font(Typo.caption)
@@ -149,9 +151,16 @@ struct ShortcutTab: View {
     private var conflictNote: String? {
         let codes = Set(shortcuts.map(\.code))
         var lines: [String] = []
-        // 既有的短碼（不足 4 碼或含非字母）只標示，不自動刪除
-        let badFormat = codes.filter { AIConfigValidation.formatStatus($0, length: AIConfigValidation.shortcutCodeLength) != nil }
-        if !badFormat.isEmpty { lines.append("不符 4 碼規則（請修正或刪除，未自動刪除）：\(badFormat.sorted().joined(separator: "、"))") }
+        // 既有的短碼（不足 4 碼／超過字表最長碼或含非字母）只標示，不自動刪除
+        let cinForFormat = ShortcutFileStore.cinCodesIfAvailable()
+        let allowedLength = AIConfigValidation.shortcutCodeLength(for: cinForFormat)
+        let badFormat = codes.filter { AIConfigValidation.formatStatus($0, length: allowedLength) != nil }
+        if !badFormat.isEmpty {
+            let rule = allowedLength.lowerBound == allowedLength.upperBound
+                ? "\(allowedLength.lowerBound) 碼"
+                : "\(allowedLength.lowerBound)–\(allowedLength.upperBound) 碼"
+            lines.append("不符 \(rule)規則（請修正或刪除，未自動刪除）：\(badFormat.sorted().joined(separator: "、"))")
+        }
         let cmd = AIConfigValidation.crossAreaConflicts(shortcutCodes: codes, commandKeys: ShortcutFileStore.commandKeysOnDisk())
         if !cmd.isEmpty { lines.append("與一鍵指令同碼（指令與快捷碼只能擇一）：\(cmd.joined(separator: "、"))") }
         if let cin = ShortcutFileStore.cinCodesIfAvailable() {

@@ -4,6 +4,7 @@
 
 ### 新增
 
+- 多字表後續（#115–#118）：真實字表 env-gated 測試（行列30／大易）、`%quick`/`%quickkey` 解析與 quickCandidates API、非數字 `%endkey` 選字、space_style 4 不主動送字、動態快捷碼長度（4–字表最長碼）、WelcomeView 字表 profile Picker、`CommaCommandHelp` 動態 leader、`command_leaders.json` per-profile leader override（僅行列30／大易，衝突掃描／0600）與 InputTab 命令前綴 Menu。
 - 支援大易字表（#77）：新增 `dayi` profile（`dayi.cin/.bin`、0600、active 切換）；47 鍵 composeKeys（0–9 與 `; , . / [ ] \ ` - ' =`）、`commandLeader=~~`、停用 VRSF；數字優先字根但候選窗內 `%selkey` 數字（6–9）可選字、非數字 `%selkey`（`'[]-\6789`）由 Router 支援；`CINTableStorage` 匯入前掃描命令 leader 字元衝突並拒絕；測試 1–4 碼、數字／標點字根、pending `~~` literal fallback。
 - 支援行列30字表（#76）：新增 `array30` profile（`array30.cin/.bin`、0600、獨立 active 切換不覆蓋 liu.cin）；30 字根鍵 `a–z , . ; /`、`w+數字` 延伸碼在數字選字前判斷 `validNextKeys`；table-specific 命令 leader（行列30 用 `[[`，嘸蝦米／倉頡維持 `,,`）含 pending／literal fallback；解析 `%keyname`／`%selkey`／`%endkey`／`%space_style`／`%phase_auto_skip_endkey`／`%flag_disp_*`；短碼 1–5 碼測試。
 - 多字表 Profile 與倉頡三代／五代／速成（#75／#78／#81）：設定 → 輸入新增「使用中字表」，可選嘸蝦米（預設）、倉頡三代、倉頡五代、倉頡速成；字表皆由使用者自備、不內建不打包；各表使用獨立 `.cin`／`.bin` 不覆蓋 `liu.cin`，`active_cin_table.txt` 記錄使用中字表（0600）。`CINTable._maxCodeLength` 改依實際碼長（支援 1–5 碼與速成 2 碼，空表保留 4 碼命令 fallback）；`,,` 命令保留；四碼快捷碼／空碼綁定的嘸蝦米假設仍待後續調整。
