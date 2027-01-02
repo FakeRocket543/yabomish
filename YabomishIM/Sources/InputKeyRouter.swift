@@ -143,6 +143,13 @@ final class InputKeyRouter {
         // Shift held: temporary English / wildcard / full-width space
         if flags.contains(.shift) && !flags.contains(.command) && !flags.contains(.control) && !flags.contains(.option) {
             host.newEngineShiftUsed = true
+            // Shifted command leader (Dayi `~~`): route to the engine as a leader
+            // character before pending-literal flushing/literal symbol output.
+            if let sh = keyCodeToShifted[keyCode],
+               host.engine.isCommandLeaderFirstChar(String(sh)) {
+                host.engine.handleLetter(String(sh))
+                return true
+            }
             flushPendingLeaderLiteral(host: host, client: client)
             // 萬用碼先於數字分支：組字中 Shift+8 一律萬用碼（不受 shiftDigitOutput 偏好影響）。
             // 原本數字分支在前，會把 Shift+8 攔成「送出第一候選＋插入字面 8」，萬用碼幾乎不可達。
@@ -294,7 +301,7 @@ final class InputKeyRouter {
         // compose key and must run before VRSF / digit selection / idle digits.
         // For non-continuing digits, flush a pending table command leader first.
         if !flags.contains(.shift), let digit = keyCodeToDigit[keyCode] {
-            if host.engine.shouldComposeDigit(String(digit)) {
+            if host.engine.shouldComposeDigitKey(digit) {
                 host.engine.handleLetter(String(digit))
                 return true
             }
@@ -306,10 +313,10 @@ final class InputKeyRouter {
             return true
         }
 
-        // Digit keys — select candidate (composing or suggestion mode)
-        if !host.engine.currentCandidates.isEmpty, let digit = keyCodeToDigit[keyCode],
-           host.engine.selKeys.contains(digit) {
-            if let selected = host.panel.selectByKey(digit) {
+        // Selection keys — profile %selkey may be non-digit (Dayi `'[]-\6789`).
+        if let selChar = keyCodeToDigit[keyCode] ?? keyCodeToChar[keyCode],
+           host.engine.shouldSelectCandidateKey(selChar) {
+            if let selected = host.panel.selectByKey(selChar) {
                 let idx = host.candidateIndex(of: selected)
                 host.engine.selectCandidate(at: idx)
                 return true

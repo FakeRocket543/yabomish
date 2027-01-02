@@ -65,7 +65,19 @@ struct CINTableProfile: Equatable {
         allowsVRSFSelection: false
     )
 
-    static let all: [CINTableProfile] = [.boshiamy, .cangjie3, .cangjie5, .cangjieQuick, .array30]
+    static let dayi = CINTableProfile(
+        id: "dayi",
+        displayName: "大易",
+        detail: "大易／gcin dayi 字表（使用者自備；40 組字根含 0–9 與標點、非數字選字鍵）",
+        cinFileName: "dayi.cin",
+        binFileName: "dayi.bin",
+        composeKeys: Set("abcdefghijklmnopqrstuvwxyz0123456789;,./[]\\`-'="),
+        commandLeader: "~~",
+        allowsDigitCompose: false,
+        allowsVRSFSelection: false
+    )
+
+    static let all: [CINTableProfile] = [.boshiamy, .cangjie3, .cangjie5, .cangjieQuick, .array30, .dayi]
 
     static let activeFileName = "active_cin_table.txt"
 
@@ -113,6 +125,17 @@ struct CINTableProfile: Equatable {
     }
 }
 
+enum CINTableStorageError: LocalizedError {
+    case commandLeaderConflict(displayName: String, leader: String, code: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .commandLeaderConflict(let displayName, let leader, let code):
+            return "字表有字碼「\(code)」使用命令前綴字元「\(leader.prefix(1))」，與\(displayName)命令前綴「\(leader)」衝突；為避免無法輸入，未匯入此字表。"
+        }
+    }
+}
+
 enum CINTableStorage {
     /// Path for the active table under `baseDir`. Legacy Boshiamy fallback
     /// (`~/Library/YabomishIM/liu.cin`) is handled by the IM target only.
@@ -124,9 +147,50 @@ enum CINTableStorage {
         profile.binPath(baseDir: baseDir)
     }
 
+    /// Reject tables whose `%chardef` uses the profile's command-leader first
+    /// character (e.g. Dayi `~~` vs a code containing `~`). Legacy `,,` profiles
+    /// are exempt to keep existing Boshiamy/Cangjie tables importable.
+    static func validateCINForProfile(srcURL: URL, profile: CINTableProfile) throws {
+        guard profile.commandLeader != ",,", let first = profile.commandLeader.first else { return }
+        guard let fh = FileHandle(forReadingAtPath: srcURL.path) else { return }
+        defer { try? fh.close() }
+        var leftover = Data()
+        var inChardef = false
+        var bytes = 0
+        let maxBytes: UInt64 = 100_000_000
+        func checkLine(_ raw: Data) throws {
+            let line = String(decoding: raw, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty { return }
+            if line == "%chardef begin" { inChardef = true; return }
+            if line == "%chardef end" { inChardef = false; return }
+            guard inChardef else { return }
+            let firstToken = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? ""
+            guard !firstToken.isEmpty else { return }
+            let code = firstToken.lowercased()
+            if code.contains(first) {
+                throw CINTableStorageError.commandLeaderConflict(displayName: profile.displayName,
+                                                                 leader: profile.commandLeader,
+                                                                 code: code)
+            }
+        }
+        while bytes < Int(maxBytes) {
+            let chunk = (try? fh.read(upToCount: 64 * 1024)) ?? Data()
+            if chunk.isEmpty { break }
+            bytes += chunk.count
+            leftover.append(chunk)
+            while let nl = leftover.firstIndex(of: 0x0A) {
+                let lineData = leftover.subdata(in: leftover.startIndex..<nl)
+                leftover.removeSubrange(leftover.startIndex...nl)
+                try checkLine(lineData)
+            }
+        }
+        if !leftover.isEmpty { try checkLine(leftover) }
+    }
+
     /// Copy an imported .cin into the profile's own path and invalidate its
     /// compiled bin. Boshiamy goes to liu.cin; Cangjie profiles never overwrite it.
     static func importCIN(from src: URL, profile: CINTableProfile, baseDir: String) throws {
+        try validateCINForProfile(srcURL: src, profile: profile)
         let fm = FileManager.default
         try fm.createDirectory(atPath: baseDir, withIntermediateDirectories: true)
         let dest = profile.cinPath(baseDir: baseDir)
