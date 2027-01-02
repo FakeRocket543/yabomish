@@ -54,7 +54,9 @@ func testCINTableProfileSelectionAndPaths() {
                "Cangjie5 uses isolated bin path")
     checkEqual(CINTableProfile.cangjieQuick.cinPath(baseDir: dir), dir + "/cangjie-quick.cin",
                "Cangjie Quick uses isolated path")
-    checkEqual(CINTableProfile.all.count, 4, "profiles: Boshiamy, CJ3, CJ5, CJ Quick")
+    checkEqual(CINTableProfile.array30.cinPath(baseDir: dir), dir + "/array30.cin",
+               "Array30 uses isolated path")
+    checkEqual(CINTableProfile.all.count, 5, "profiles: Boshiamy, CJ3, CJ5, CJ Quick, Array30")
 
     check(CINTableProfile.setActiveID("cangjie5", baseDir: dir), "setActiveID accepts known profile")
     checkEqual(CINTableProfile.activeID(baseDir: dir), "cangjie5", "active profile persists")

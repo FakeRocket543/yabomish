@@ -45,6 +45,7 @@ enum AppConstants {
             "cangjie3.cin", "cangjie3.bin",
             "cangjie5.cin", "cangjie5.bin",
             "cangjie-quick.cin", "cangjie-quick.bin",
+            "array30.cin", "array30.bin",
             "active_cin_table.txt",
             "word_quick.tsv",
             "debug.log", "debug.log.old",

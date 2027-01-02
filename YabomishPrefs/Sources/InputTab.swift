@@ -39,7 +39,7 @@ struct InputTab: View {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
                         Label("輸入字表", systemImage: "doc.badge.arrow.up").font(Typo.h2)
-                        Text("預設嘸蝦米（liu.cin）。可另外匯入自備的倉頡三代／五代／速成 .cin；不內建字表、不互相覆蓋，只在本機編譯使用。")
+                        Text("預設嘸蝦米（liu.cin）。可另外匯入自備的倉頡三代／五代／速成、行列30 .cin；不內建字表、不互相覆蓋，只在本機編譯使用。")
                             .font(Typo.body).foregroundStyle(.secondary)
                         HStack(spacing: 10) {
                             Text("使用中字表").font(Typo.caption)

@@ -49,6 +49,17 @@ final class InputKeyRouter {
         }
     }
 
+    /// Emit a pending table-specific command-leader character literally to the
+    /// client and clear engine pending state; returns true when emitted.
+    @discardableResult
+    private func flushPendingLeaderLiteral(host: InputKeyRoutingHost,
+                                           client: NSObjectProtocol & IMKTextInput) -> Bool {
+        guard let lit = host.engine.takePendingCommandLeaderLiteral() else { return false }
+        client.insertText(lit, replacementRange: host.notFoundRange)
+        host.engine.recordExternalCommitForAFM(lit)
+        return true
+    }
+
     func handle(_ event: NSEvent, client: NSObjectProtocol & IMKTextInput, host: InputKeyRoutingHost) -> Bool {
         host.engineClient = client
         ModeIndicatorController.shared.noteActivity()
@@ -132,6 +143,7 @@ final class InputKeyRouter {
         // Shift held: temporary English / wildcard / full-width space
         if flags.contains(.shift) && !flags.contains(.command) && !flags.contains(.control) && !flags.contains(.option) {
             host.newEngineShiftUsed = true
+            flushPendingLeaderLiteral(host: host, client: client)
             // 萬用碼先於數字分支：組字中 Shift+8 一律萬用碼（不受 shiftDigitOutput 偏好影響）。
             // 原本數字分支在前，會把 Shift+8 攔成「送出第一候選＋插入字面 8」，萬用碼幾乎不可達。
             if keyCode == 28 && !host.engine.composing.isEmpty {
@@ -181,6 +193,19 @@ final class InputKeyRouter {
         // Special keys
         switch keyCode {
         case 49: // Space
+            if let lit = host.engine.takePendingCommandLeaderLiteral() {
+                // Pending first command-leader + non-leader key: emit it literally,
+                // then let Space act as normal idle space.
+                client.insertText(lit, replacementRange: host.notFoundRange)
+                host.engine.recordExternalCommitForAFM(lit)
+                if host.fullWidthInputMode {
+                    let out = FullWidthInput.fullWidthSpace
+                    client.insertText(out, replacementRange: host.notFoundRange)
+                    host.engine.recordExternalCommitForAFM(out)
+                    return true
+                }
+                return false
+            }
             if host.engine.composing.isEmpty {
                 // 純聯想顯示（組字已空）：空白鍵輸出空白，並比照 Enter 收掉提示
                 if !host.engine.currentCandidates.isEmpty {
@@ -198,10 +223,12 @@ final class InputKeyRouter {
             host.engine.handleSpace()
             return true
         case 51: // Backspace
+            if host.engine.takePendingCommandLeaderLiteral() != nil { return true }
             if host.engine.composing.isEmpty { return false }
             host.engine.handleBackspace()
             return true
         case 53: // Escape
+            if host.engine.takePendingCommandLeaderLiteral() != nil { return true }
             if host.engine.composing.isEmpty {
                 // Exit special modes (same-sound, zhuyin, pinyin) even when composing is empty
                 if host.engine.isInSpecialMode {
@@ -218,6 +245,11 @@ final class InputKeyRouter {
             host.engine.handleEscape()
             return true
         case 36: // Enter
+            if let lit = host.engine.takePendingCommandLeaderLiteral() {
+                client.insertText(lit, replacementRange: host.notFoundRange)
+                host.engine.recordExternalCommitForAFM(lit)
+                return false
+            }
             if host.engine.composing.isEmpty && host.engine.currentCandidates.isEmpty { return false }
             if host.engine.composing.isEmpty && !host.engine.currentCandidates.isEmpty {
                 // 純聯想顯示（組字已空）：Enter 不代選第一個聯想詞 —
@@ -230,6 +262,11 @@ final class InputKeyRouter {
             host.engine.handleEnter()
             return true
         default: break
+        }
+
+        // Non-letter navigation keys with a pending command-leader: emit literal first.
+        if (keyCode >= 123 && keyCode <= 126) || keyCode == 48 || keyCode == 121 || keyCode == 116 {
+            flushPendingLeaderLiteral(host: host, client: client)
         }
 
         // Arrow keys
@@ -253,13 +290,25 @@ final class InputKeyRouter {
         if keyCode == 116 && host.panel.isVisible_ { host.panel.pageUp(); return true }
 
 
+        // Array30 w+digit: a digit that continues a valid table code is a
+        // compose key and must run before VRSF / digit selection / idle digits.
+        // For non-continuing digits, flush a pending table command leader first.
+        if !flags.contains(.shift), let digit = keyCodeToDigit[keyCode] {
+            if host.engine.shouldComposeDigit(String(digit)) {
+                host.engine.handleLetter(String(digit))
+                return true
+            }
+            flushPendingLeaderLiteral(host: host, client: client)
+        }
+
         // VRSF quick-select
         if let ch = keyCodeToChar[keyCode], host.engine.handleVRSF(String(ch)) {
             return true
         }
 
         // Digit keys — select candidate (composing or suggestion mode)
-        if !host.engine.currentCandidates.isEmpty, let digit = keyCodeToDigit[keyCode] {
+        if !host.engine.currentCandidates.isEmpty, let digit = keyCodeToDigit[keyCode],
+           host.engine.selKeys.contains(digit) {
             if let selected = host.panel.selectByKey(digit) {
                 let idx = host.candidateIndex(of: selected)
                 host.engine.selectCandidate(at: idx)
@@ -268,15 +317,28 @@ final class InputKeyRouter {
         }
 
         // Non-CIN punctuation passthrough: - = \ ` ' ; /
+        // Table compose keys (Array30 , . ; /) take precedence over passthrough.
         let passthroughKeyCodes: Set<UInt16> = [27, 24, 42, 50, 39, 41, 44]
-        if passthroughKeyCodes.contains(keyCode) {
-            commitOrEscapeComposing(host: host)
-            if let sh = keyCodeToShifted[keyCode], flags.contains(.shift) {
-                client.insertText(String(sh), replacementRange: host.notFoundRange)
-            } else if let ch = keyCodeToChar[keyCode] {
-                client.insertText(String(ch), replacementRange: host.notFoundRange)
+        // Brackets are literal passthrough unless they are the active table's
+        // first command-leader character (Array30 [[) or a compose key.
+        let isBracketKey = keyCode == 33 || keyCode == 30
+        let bracketCh = keyCodeToChar[keyCode]
+        let isLeaderFirst = bracketCh.map { String($0) == String(host.engine.commandLeader.prefix(1)) } ?? false
+        let isBracketLiteral = isBracketKey && !isLeaderFirst
+            && !(bracketCh.map { host.engine.composeKeys.contains($0) } ?? false)
+        if passthroughKeyCodes.contains(keyCode) || isBracketLiteral {
+            let ch = keyCodeToChar[keyCode]
+            let isComposeKey = ch.map { host.engine.composeKeys.contains($0) } ?? false
+            if !isComposeKey {
+                flushPendingLeaderLiteral(host: host, client: client)
+                commitOrEscapeComposing(host: host)
+                if let sh = keyCodeToShifted[keyCode], flags.contains(.shift) {
+                    client.insertText(String(sh), replacementRange: host.notFoundRange)
+                } else if let ch = keyCodeToChar[keyCode] {
+                    client.insertText(String(ch), replacementRange: host.notFoundRange)
+                }
+                return true
             }
-            return true
         }
 
         // Letter/punctuation keys

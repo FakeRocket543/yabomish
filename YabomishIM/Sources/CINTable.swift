@@ -83,6 +83,18 @@ final class CINTable {
     var s2t: [String: String] { locked { _s2t } }
     private var _selKeys: [Character] = Array("1234567890")
     var selKeys: [Character] { locked { _selKeys } }
+    private var _endKeys: [Character] = Array("1234567890")
+    var endKeys: [Character] { locked { _endKeys } }
+    private var _keyNameKeys: Set<Character> = []
+    var keyNameKeys: Set<Character> { locked { _keyNameKeys } }
+    private var _spaceStyle: Int = 0
+    var spaceStyle: Int { locked { _spaceStyle } }
+    private var _phaseAutoSkipEndkey = false
+    var phaseAutoSkipEndkey: Bool { locked { _phaseAutoSkipEndkey } }
+    private var _flagDispFullMatch = false
+    var flagDispFullMatch: Bool { locked { _flagDispFullMatch } }
+    private var _flagDispPartialMatch = false
+    var flagDispPartialMatch: Bool { locked { _flagDispPartialMatch } }
     private var _cinName: String = ""
     var cinName: String { locked { _cinName } }
     private var _tableID: String?
@@ -138,8 +150,15 @@ final class CINTable {
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _t2s = [:]; _s2t = [:]
         _selKeys = Array("1234567890")
+        _endKeys = Array("1234567890")
+        _keyNameKeys = []
+        _spaceStyle = 0
+        _phaseAutoSkipEndkey = false
+        _flagDispFullMatch = false
+        _flagDispPartialMatch = false
         _cinName = ""
         _tableID = profileID
+        parseCINHeaderMetadata(path: cinPath)
 
         // 1. Try mmap binary
         if FileManager.default.fileExists(atPath: binPath) {
@@ -192,6 +211,12 @@ final class CINTable {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _selKeys = Array("1234567890")
+        _endKeys = Array("1234567890")
+        _keyNameKeys = []
+        _spaceStyle = 0
+        _phaseAutoSkipEndkey = false
+        _flagDispFullMatch = false
+        _flagDispPartialMatch = false
         _cinName = ""
         _tableID = nil
         _maxCodeLength = 0
@@ -212,6 +237,7 @@ final class CINTable {
         }
         for k in overlay.keys { if k.count > _maxCodeLength { _maxCodeLength = k.count } }
         if _maxCodeLength == 0 { _maxCodeLength = 4 }
+        parseCINHeaderMetadata(path: cinPath)
         DebugLog.log("YabomishIM: load(cinPath:) maxCodeLength=\(_maxCodeLength)")
     }
 
@@ -227,6 +253,12 @@ final class CINTable {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _selKeys = Array("1234567890")
+        _endKeys = Array("1234567890")
+        _keyNameKeys = []
+        _spaceStyle = 0
+        _phaseAutoSkipEndkey = false
+        _flagDispFullMatch = false
+        _flagDispPartialMatch = false
         _cinName = ""
         _tableID = nil
         // Try compile to bin first
@@ -250,6 +282,7 @@ final class CINTable {
         }
         for k in overlay.keys { if k.count > _maxCodeLength { _maxCodeLength = k.count } }
         if _maxCodeLength == 0 { _maxCodeLength = 4 }
+        parseCINHeaderMetadata(path: path)
         DebugLog.log("YabomishIM: Loaded \(entryCount) bin entries + \(overlay.count) overlay entries from \(path)")
     }
 
@@ -428,6 +461,65 @@ final class CINTable {
             ti = prefix.index(after: ti)
         }
         return true
+    }
+
+    // MARK: - Header metadata (%keyname / %endkey / %space_style / flags)
+
+    /// Parse the small ASCII CIN header before %chardef without reading a huge
+    /// chardef body; works when a compiled .bin is loaded and its text source exists.
+    private func parseCINHeaderMetadata(path: String) {
+        guard let fh = FileHandle(forReadingAtPath: path) else { return }
+        defer { try? fh.close() }
+        var leftover = Data()
+        var bytes = 0
+        let maxHeaderBytes = 1_000_000
+        var inKeyname = false
+        var done = false
+
+        func handleLine(_ raw: Data) -> Bool {
+            let line = String(decoding: raw, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty { return false }
+            if line == "%keyname begin" { inKeyname = true; return false }
+            if line == "%keyname end" { inKeyname = false; return false }
+            if inKeyname {
+                let token = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? ""
+                if token.count == 1, let ch = token.first, ch.isASCII {
+                    _keyNameKeys.insert(Character(ch.lowercased()))
+                }
+                return false
+            }
+            if line == "%chardef begin" { return true }
+            if line.hasPrefix("%selkey ") {
+                let keys = String(line.dropFirst(8)).trimmingCharacters(in: .whitespaces)
+                if !keys.isEmpty { _selKeys = Array(keys) }
+            } else if line.hasPrefix("%endkey ") {
+                let keys = String(line.dropFirst(8)).trimmingCharacters(in: .whitespaces)
+                if !keys.isEmpty { _endKeys = Array(keys) }
+            } else if line.hasPrefix("%space_style ") {
+                if let n = Int(String(line.dropFirst(13)).trimmingCharacters(in: .whitespaces)) { _spaceStyle = n }
+            } else if line == "%phase_auto_skip_endkey" {
+                _phaseAutoSkipEndkey = true
+            } else if line == "%flag_disp_full_match" {
+                _flagDispFullMatch = true
+            } else if line == "%flag_disp_partial_match" {
+                _flagDispPartialMatch = true
+            }
+            return false
+        }
+
+        while !done && bytes < maxHeaderBytes {
+            let chunk = (try? fh.read(upToCount: 64 * 1024)) ?? Data()
+            if chunk.isEmpty { break }
+            bytes += chunk.count
+            leftover.append(chunk)
+            while let nl = leftover.firstIndex(of: 0x0A) {
+                let lineData = leftover.subdata(in: leftover.startIndex..<nl)
+                leftover.removeSubrange(leftover.startIndex...nl)
+                if handleLine(lineData) { done = true; break }
+            }
+        }
+        if !done, !leftover.isEmpty { _ = handleLine(leftover) }
     }
 
     // MARK: - Text CIN parser (fallback + overlay)
