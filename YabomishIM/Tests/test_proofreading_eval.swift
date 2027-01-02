@@ -1,4 +1,5 @@
 import Foundation
+import Carbon
 
 /// Fixed deterministic proofreading evaluation set for #91.
 /// Uses explicit token sequences (derived from NLTokenizer once) so results are
@@ -84,4 +85,54 @@ func testInputProofreaderEval() {
     check(cases.count == 15, "proofread eval covers all required categories")
     check(elapsedMs < 5000, "proofread eval elapsed reasonable: \(String(format: "%.2f", elapsedMs))ms")
     check(true, "proofread eval summary cases=\(cases.count) chars=\(totalChars) issues=\(totalIssues) fp=\(falsePositives) fn=\(misses) mismatches=\(mismatches) soft=\(softHintVerified) ms=\(String(format: "%.2f", elapsedMs))")
+}
+
+/// Test-only preference double for proofreading hint gating.
+private struct ProofHintGatePrefs: IMEPreferences {
+    let proofreadEnabled: Bool
+    var suggestEnabled = false
+    var autoCommit = false
+    var fuzzyMatch = false
+    var showCodeHint = false
+    var suggestStrategy = ""
+    var wordCorpus = ""
+    var wordQuickEnabled = false
+    var charSuggest = false
+    var emojiSuggest = false
+    var emojiFirst = false
+    var suggestLayerOrder: [String] = []
+    var regionVariant = ""
+    var punctuationPairing = false
+    var homophoneAutoExit = false
+    var afmSuggest = false
+    var afmNextSentence = false
+    var afmPauseSeconds = 0.0
+    var afmCandidateCount = 0
+    var afmInEnglishMode = false
+    var outputSimplified = false
+    func domainEnabled(_ key: String) -> Bool { false }
+    func domainPriority(_ key: String) -> Int { 0 }
+}
+
+/// #91 settings/engine path: deterministic proof hint only fires when the
+/// independent proofreadEnabled switch is on; disabling it stays silent.
+func testProofreadingEngineHintGate() {
+    let onDelegate = MockEngineDelegate()
+    let onEngine = InputEngine(cinTable: CINTable(), prefs: ProofHintGatePrefs(proofreadEnabled: true))
+    onEngine.delegate = onDelegate
+    onEngine._commitText("打打打")
+    if IsSecureEventInputEnabled() {
+        check(!onDelegate.codeHints.contains(where: { $0.contains("可能重複") }),
+              "secure input suppresses proof hint")
+    } else {
+        check(onDelegate.codeHints.contains(where: { $0.contains("可能重複") && $0.contains("打打打") }),
+              "proofreadEnabled=true emits deterministic proof hint: \(onDelegate.codeHints)")
+    }
+
+    let offDelegate = MockEngineDelegate()
+    let offEngine = InputEngine(cinTable: CINTable(), prefs: ProofHintGatePrefs(proofreadEnabled: false))
+    offEngine.delegate = offDelegate
+    offEngine._commitText("打打打")
+    check(!offDelegate.codeHints.contains(where: { $0.contains("可能重複") }),
+          "proofreadEnabled=false emits no proof hint")
 }
