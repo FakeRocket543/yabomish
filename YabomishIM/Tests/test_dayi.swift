@@ -187,3 +187,65 @@ func testDayiCommandLeaderConflictValidation() {
     check(!FileManager.default.fileExists(atPath: base + "/import/dayi.cin"),
           "rejected conflicting table is not copied")
 }
+
+func testCommandLeaderOverride() {
+    let base = makeDayiFixture()
+    defer { try? FileManager.default.removeItem(atPath: base) }
+    check(CINTableProfile.availableCommandLeaders(for: .dayi).contains("||"), "Dayi offers alternative leader ||")
+    check(CINTableProfile.availableCommandLeaders(for: .array30).contains("]]"), "Array30 offers alternative leader ]]")
+    do {
+        try CINTableProfile.setCommandLeaderOverride("||", profileID: "dayi", baseDir: base)
+        checkEqual(CINTableProfile.commandLeaderOverride(profileID: "dayi", baseDir: base), "||",
+                   "leader override persists")
+        let path = base + "/" + CINTableProfile.commandLeaderFileName
+        let perms = (try? FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        checkEqual(perms & 0o777, 0o600, "command leader overrides file is 0600")
+        let table = CINTable()
+        table.load(profile: .dayi, baseDir: base)
+        let engine = InputEngine(cinTable: table)
+        checkEqual(engine.commandLeader, "||", "engine uses overridden leader for Dayi")
+        check(engine.isCommandLeaderFirstChar("|"), "overridden leader first char recognized")
+        engine.handleLetter("|")
+        checkEqual(engine.composing, "|", "single pipe pending for overridden leader")
+        engine.handleLetter("|")
+        check(engine._isInCommaCommand, "double || enters command mode")
+        engine.handleEscape()
+    } catch {
+        check(false, "setting valid leader override failed: \(error.localizedDescription)")
+    }
+
+    do {
+        try CINTableProfile.setCommandLeaderOverride("~~", profileID: "cangjie5", baseDir: base)
+        check(false, "legacy ,, profiles reject leader override")
+    } catch {
+        check(error.localizedDescription.contains("不支援"), "legacy leader override error explains rejection")
+    }
+
+    // Conflict scan lists all offending codes and override setting rejects without changing file.
+    let conflictBase = makeDayiFixture(extraChardef: "#a 符\n#b 號\n#c 印")
+    defer { try? FileManager.default.removeItem(atPath: conflictBase) }
+    let cinURL = URL(fileURLWithPath: CINTableProfile.dayi.cinPath(baseDir: conflictBase))
+    do {
+        let codes = try CINTableStorage.commandLeaderConflictCodes(srcURL: cinURL, leader: "##")
+        checkEqual(codes, ["#a", "#b", "#c"], "conflict scan collects all offending codes in order")
+    } catch {
+        check(false, "conflict scan threw unexpectedly: \(error.localizedDescription)")
+    }
+    do {
+        try CINTableProfile.setCommandLeaderOverride("##", profileID: "dayi", baseDir: conflictBase)
+        check(false, "conflicting leader override should be rejected")
+    } catch {
+        check(error.localizedDescription.contains("3 個字碼"), "conflict error reports count")
+        check(error.localizedDescription.contains("#a"), "conflict error reports example code")
+    }
+    check(CINTableProfile.commandLeaderOverride(profileID: "dayi", baseDir: conflictBase) == nil,
+          "rejected override is not persisted")
+
+    do {
+        try CINTableProfile.setCommandLeaderOverride(nil, profileID: "dayi", baseDir: base)
+        check(CINTableProfile.commandLeaderOverride(profileID: "dayi", baseDir: base) == nil,
+              "clearing leader override falls back to profile default ~~")
+    } catch {
+        check(false, "clearing leader override failed: \(error.localizedDescription)")
+    }
+}

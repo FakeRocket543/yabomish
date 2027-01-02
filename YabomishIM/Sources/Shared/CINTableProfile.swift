@@ -80,6 +80,84 @@ struct CINTableProfile: Equatable {
     static let all: [CINTableProfile] = [.boshiamy, .cangjie3, .cangjie5, .cangjieQuick, .array30, .dayi]
 
     static let activeFileName = "active_cin_table.txt"
+    static let commandLeaderFileName = "command_leaders.json"
+    static let selectableCommandLeaders = ["[[", "]]", "~~", "||", "##"]
+
+    static func supportsCommandLeaderOverride(_ profile: CINTableProfile) -> Bool {
+        profile.id == "array30" || profile.id == "dayi"
+    }
+
+    static func availableCommandLeaders(for profile: CINTableProfile) -> [String] {
+        var list = selectableCommandLeaders
+        if !list.contains(profile.commandLeader) { list.insert(profile.commandLeader, at: 0) }
+        return list
+    }
+
+    static func isValidCommandLeader(_ leader: String) -> Bool {
+        let chars = Array(leader)
+        guard chars.count == 2, chars[0] == chars[1], let c = chars.first else { return false }
+        return c.isASCII && !c.isWhitespace && !c.isNewline && !c.isLetter && !c.isNumber
+    }
+
+    private static func commandLeaderPath(baseDir: String) -> String {
+        baseDir + "/" + commandLeaderFileName
+    }
+
+    static func commandLeaderOverrides(baseDir: String) -> [String: String] {
+        let path = commandLeaderPath(baseDir: baseDir)
+        guard let data = FileManager.default.contents(atPath: path),
+              let dict = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return dict.filter { $0.key == "array30" || $0.key == "dayi" }
+            .filter { isValidCommandLeader($0.value) }
+    }
+
+    static func commandLeaderOverride(profileID: String, baseDir: String) -> String? {
+        commandLeaderOverrides(baseDir: baseDir)[profileID]
+    }
+
+    /// Set/clear a per-profile command leader override (`,,` profiles rejected).
+    /// Validates candidate form and scans an installed .cin for first-char conflicts.
+    static func setCommandLeaderOverride(_ leader: String?, profileID: String,
+                                         baseDir: String) throws {
+        guard let profile = profile(id: profileID) else { return }
+        guard supportsCommandLeaderOverride(profile) else {
+            throw CINTableStorageError.leaderOverrideUnsupported(displayName: profile.displayName,
+                                                                  leader: leader ?? "")
+        }
+        var overrides = commandLeaderOverrides(baseDir: baseDir)
+        if let leader, leader != profile.commandLeader {
+            guard isValidCommandLeader(leader) else {
+                throw CINTableStorageError.leaderOverrideUnsupported(displayName: profile.displayName,
+                                                                      leader: leader)
+            }
+            let cin = profile.cinPath(baseDir: baseDir)
+            if FileManager.default.fileExists(atPath: cin) {
+                let conflicts = try CINTableStorage.commandLeaderConflictCodes(
+                    srcURL: URL(fileURLWithPath: cin), leader: leader)
+                if !conflicts.isEmpty {
+                    throw CINTableStorageError.commandLeaderConflict(
+                        displayName: profile.displayName, leader: leader, codes: conflicts)
+                }
+            }
+            overrides[profileID] = leader
+        } else {
+            overrides.removeValue(forKey: profileID)
+        }
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: baseDir, withIntermediateDirectories: true)
+        let path = commandLeaderPath(baseDir: baseDir)
+        let data = try JSONEncoder().encode(overrides)
+        let tmp = path + ".tmp-" + UUID().uuidString.prefix(8)
+        defer { try? fm.removeItem(atPath: tmp) }
+        try data.write(to: URL(fileURLWithPath: tmp))
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp)
+        if fm.fileExists(atPath: path) {
+            _ = try fm.replaceItemAt(URL(fileURLWithPath: path), withItemAt: URL(fileURLWithPath: tmp))
+        } else {
+            try fm.moveItem(atPath: tmp, toPath: path)
+        }
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+    }
 
     static func profile(id: String) -> CINTableProfile? {
         all.first { $0.id == id }
@@ -126,12 +204,17 @@ struct CINTableProfile: Equatable {
 }
 
 enum CINTableStorageError: LocalizedError {
-    case commandLeaderConflict(displayName: String, leader: String, code: String)
+    case commandLeaderConflict(displayName: String, leader: String, codes: [String])
+    case leaderOverrideUnsupported(displayName: String, leader: String)
 
     var errorDescription: String? {
         switch self {
-        case .commandLeaderConflict(let displayName, let leader, let code):
-            return "字表有字碼「\(code)」使用命令前綴字元「\(leader.prefix(1))」，與\(displayName)命令前綴「\(leader)」衝突；為避免無法輸入，未匯入此字表。"
+        case .commandLeaderConflict(let displayName, let leader, let codes):
+            let examples = codes.prefix(5).joined(separator: "、")
+            let suffix = codes.count > 5 ? "…" : ""
+            return "字表有 \(codes.count) 個字碼使用命令前綴字元「\(leader.prefix(1))」（例：\(examples)\(suffix)），與\(displayName)命令前綴「\(leader)」衝突；為避免無法輸入，未匯入此字表。"
+        case .leaderOverrideUnsupported(let displayName, let leader):
+            return "\(displayName)不支援變更命令前綴「\(leader)」；嘸蝦米／倉頡固定使用 ,,。"
         }
     }
 }
@@ -147,33 +230,31 @@ enum CINTableStorage {
         profile.binPath(baseDir: baseDir)
     }
 
-    /// Reject tables whose `%chardef` uses the profile's command-leader first
-    /// character (e.g. Dayi `~~` vs a code containing `~`). Legacy `,,` profiles
-    /// are exempt to keep existing Boshiamy/Cangjie tables importable.
-    static func validateCINForProfile(srcURL: URL, profile: CINTableProfile) throws {
-        guard profile.commandLeader != ",,", let first = profile.commandLeader.first else { return }
-        guard let fh = FileHandle(forReadingAtPath: srcURL.path) else { return }
+    /// Scan `%chardef` codes using the command leader's first character.
+    /// Returns unique offending codes in file order (bounded).
+    static func commandLeaderConflictCodes(srcURL: URL, leader: String) throws -> [String] {
+        guard leader != ",,", leader.count == 2, let first = leader.first else { return [] }
+        guard let fh = FileHandle(forReadingAtPath: srcURL.path) else { return [] }
         defer { try? fh.close() }
         var leftover = Data()
         var inChardef = false
         var bytes = 0
         let maxBytes: UInt64 = 100_000_000
-        func checkLine(_ raw: Data) throws {
+        var codes: [String] = []
+        var seen = Set<String>()
+        func checkLine(_ raw: Data) {
             let line = String(decoding: raw, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty { return }
             if line == "%chardef begin" { inChardef = true; return }
             if line == "%chardef end" { inChardef = false; return }
-            guard inChardef else { return }
+            guard inChardef, codes.count < 64 else { return }
             let firstToken = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? ""
-            guard !firstToken.isEmpty else { return }
             let code = firstToken.lowercased()
-            if code.contains(first) {
-                throw CINTableStorageError.commandLeaderConflict(displayName: profile.displayName,
-                                                                 leader: profile.commandLeader,
-                                                                 code: code)
+            if !code.isEmpty, code.contains(first), seen.insert(code).inserted {
+                codes.append(code)
             }
         }
-        while bytes < Int(maxBytes) {
+        while bytes < Int(maxBytes) && codes.count < 64 {
             let chunk = (try? fh.read(upToCount: 64 * 1024)) ?? Data()
             if chunk.isEmpty { break }
             bytes += chunk.count
@@ -181,10 +262,22 @@ enum CINTableStorage {
             while let nl = leftover.firstIndex(of: 0x0A) {
                 let lineData = leftover.subdata(in: leftover.startIndex..<nl)
                 leftover.removeSubrange(leftover.startIndex...nl)
-                try checkLine(lineData)
+                checkLine(lineData)
             }
         }
-        if !leftover.isEmpty { try checkLine(leftover) }
+        if !leftover.isEmpty { checkLine(leftover) }
+        return codes
+    }
+
+    /// Reject tables whose `%chardef` uses the profile's command-leader first
+    /// character (e.g. Dayi `~~` vs a code containing `~`). Legacy `,,` profiles
+    /// are exempt to keep existing Boshiamy/Cangjie tables importable.
+    static func validateCINForProfile(srcURL: URL, profile: CINTableProfile) throws {
+        let conflicts = try commandLeaderConflictCodes(srcURL: srcURL, leader: profile.commandLeader)
+        if let first = conflicts.first {
+            throw CINTableStorageError.commandLeaderConflict(
+                displayName: profile.displayName, leader: profile.commandLeader, codes: conflicts)
+        }
     }
 
     /// Copy an imported .cin into the profile's own path and invalidate its

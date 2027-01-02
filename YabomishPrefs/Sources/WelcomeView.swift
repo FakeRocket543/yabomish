@@ -7,6 +7,8 @@ struct WelcomeView: View {
     @Bindable var store: PrefsStore
     @State private var page = 0
     @State private var cinExists = false
+    @State private var activeTableID = CINTableProfile.defaultID
+    @State private var installedProfiles: Set<String> = []
     var onDone: () -> Void
 
     private let pageCount = 4
@@ -15,15 +17,7 @@ struct WelcomeView: View {
         VStack(spacing: 0) {
             ZStack {
                 if page == 0 {
-                    welcomePage(
-                        icon: "doc.text",
-                        title: "匯入字表",
-                        lines: [
-                            "首次使用需要匯入嘸蝦米字表(liu.cin)。",
-                            "切換到 Yabomish 時會自動引導匯入。",
-                        ],
-                        status: cinExists ? "已偵測到 liu.cin,可直接開始使用" : nil
-                    )
+                    tableIntroPage()
                 } else if page == 1 {
                     welcomePage(
                         icon: "keyboard",
@@ -80,11 +74,70 @@ struct WelcomeView: View {
         .onAppear { detectCin() }
     }
 
+    private var sharedTableDir: String {
+        PrefsFileImporter.sharedDir(dataDirName: store.dataDirName)
+    }
+
+    private var activeProfile: CINTableProfile {
+        CINTableProfile.profile(id: activeTableID) ?? .boshiamy
+    }
+
     private func detectCin() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let path = dir.appendingPathComponent("\(store.dataDirName)/liu.cin").path
-        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
-        cinExists = size > 0
+        let base = sharedTableDir
+        activeTableID = CINTableProfile.activeID(baseDir: base)
+        installedProfiles = Set(CINTableProfile.all.filter { $0.isInstalled(baseDir: base) }.map(\.id))
+        cinExists = installedProfiles.contains(activeProfile.id)
+    }
+
+    private func selectProfile(_ newID: String) {
+        let base = sharedTableDir
+        guard CINTableProfile.setActiveID(newID, baseDir: base) else { return }
+        detectCin()
+        DistributedNotificationCenter.default().post(
+            name: .init("com.yabomish.reloadTables"), object: nil)
+    }
+
+    @ViewBuilder
+    private func tableIntroPage() -> some View {
+        VStack(spacing: 24) {
+            Image(systemName: "doc.text")
+                .font(.system(size: 52))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color.accentColor)
+            Text("選擇字表")
+                .font(.title.bold())
+            VStack(alignment: .leading, spacing: 12) {
+                Text("首次使用請選擇字表並匯入自備 .cin（預設嘸蝦米 liu.cin）。")
+                    .font(.system(size: 15))
+                Text("可選倉頡三代／五代／速成、行列30、大易；字表只在本機編譯，不內建、不互相覆蓋。")
+                    .font(.system(size: 15))
+                    .lineSpacing(4)
+            }
+            .frame(maxWidth: 420)
+            Picker("使用中字表", selection: $activeTableID) {
+                ForEach(CINTableProfile.all, id: \.id) { profile in
+                    Text("\(profile.displayName)\(installedProfiles.contains(profile.id) ? "（已匯入）" : "（未匯入）")")
+                        .tag(profile.id)
+                }
+            }
+            .pickerStyle(.menu)
+            .onChange(of: activeTableID) { _, newID in selectProfile(newID) }
+            if cinExists {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.green)
+                    Text("已偵測到 \(activeProfile.cinFileName)，可直接開始使用")
+                        .font(.system(size: 14, weight: .medium))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Capsule().fill(Color.green.opacity(0.12)))
+            } else {
+                Text("尚未匯入 \(activeProfile.cinFileName)；切換到 Yabomish 時會自動引導匯入。")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - P3 首次設定（真正寫入偏好的唯一頁）

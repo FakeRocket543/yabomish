@@ -83,7 +83,7 @@ final class CINTable {
     var s2t: [String: String] { locked { _s2t } }
     private var _selKeys: [Character] = Array("1234567890")
     var selKeys: [Character] { locked { _selKeys } }
-    private var _endKeys: [Character] = Array("1234567890")
+    private var _endKeys: [Character] = []
     var endKeys: [Character] { locked { _endKeys } }
     private var _keyNameKeys: Set<Character> = []
     var keyNameKeys: Set<Character> { locked { _keyNameKeys } }
@@ -95,10 +95,17 @@ final class CINTable {
     var flagDispFullMatch: Bool { locked { _flagDispFullMatch } }
     private var _flagDispPartialMatch = false
     var flagDispPartialMatch: Bool { locked { _flagDispPartialMatch } }
+    private var _quickLists: [String: [String]] = [:]
+    /// %quick / %quickkey 預列（行列一級／二級簡碼等）；依 gcin 規格與可選擇候選分開處理，
+    /// 不混入 Space/翻頁可選候選；供外觀預覽／未來 UI 使用。
+    func quickCandidates(for code: String) -> [String] { locked { _quickLists[code.lowercased()] ?? [] } }
+    var hasQuickLists: Bool { locked { !_quickLists.isEmpty } }
     private var _cinName: String = ""
     var cinName: String { locked { _cinName } }
     private var _tableID: String?
     var tableID: String? { locked { _tableID } }
+    private var _commandLeaderOverride: String?
+    var commandLeaderOverride: String? { locked { _commandLeaderOverride } }
     var isEmpty: Bool { locked { entryCount == 0 && overlay.isEmpty } }
     private var _maxCodeLength: Int = 4
     var maxCodeLength: Int { locked { _maxCodeLength } }
@@ -116,7 +123,8 @@ final class CINTable {
         // 避免重載期間以鎖阻塞每鍵的 lookup 熱路徑
         Self.ensureFreshCompiledBin(cinPath: cinPath, binPath: binPath)
         locked {
-            reloadLocked(profileID: profile.id, cinPath: cinPath, binPath: binPath, includeExtras: true)
+            reloadLocked(profileID: profile.id, cinPath: cinPath, binPath: binPath,
+                         includeExtras: true, baseDir: baseDir)
         }
     }
 
@@ -128,7 +136,8 @@ final class CINTable {
         let binPath = profile.binPath(baseDir: baseDir)
         Self.ensureFreshCompiledBin(cinPath: cinPath, binPath: binPath)
         locked {
-            reloadLocked(profileID: profile.id, cinPath: cinPath, binPath: binPath, includeExtras: includeExtras)
+            reloadLocked(profileID: profile.id, cinPath: cinPath, binPath: binPath,
+                         includeExtras: includeExtras, baseDir: baseDir)
         }
     }
 
@@ -145,19 +154,23 @@ final class CINTable {
     }
 
     /// reload 本體（須持鎖）
-    private func reloadLocked(profileID: String, cinPath: String, binPath: String, includeExtras: Bool) {
+    private func reloadLocked(profileID: String, cinPath: String, binPath: String, includeExtras: Bool, baseDir: String? = nil) {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _t2s = [:]; _s2t = [:]
         _selKeys = Array("1234567890")
-        _endKeys = Array("1234567890")
+        _endKeys = []
         _keyNameKeys = []
         _spaceStyle = 0
         _phaseAutoSkipEndkey = false
         _flagDispFullMatch = false
         _flagDispPartialMatch = false
+        _quickLists = [:]
         _cinName = ""
         _tableID = profileID
+        _commandLeaderOverride = baseDir.flatMap {
+            CINTableProfile.commandLeaderOverride(profileID: profileID, baseDir: $0)
+        }
         parseCINHeaderMetadata(path: cinPath)
 
         // 1. Try mmap binary
@@ -211,14 +224,16 @@ final class CINTable {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _selKeys = Array("1234567890")
-        _endKeys = Array("1234567890")
+        _endKeys = []
         _keyNameKeys = []
         _spaceStyle = 0
         _phaseAutoSkipEndkey = false
         _flagDispFullMatch = false
         _flagDispPartialMatch = false
+        _quickLists = [:]
         _cinName = ""
         _tableID = nil
+        _commandLeaderOverride = nil
         _maxCodeLength = 0
         do {
             let d = try Data(contentsOf: URL(fileURLWithPath: tmp))
@@ -253,14 +268,16 @@ final class CINTable {
         binData = nil; entryCount = 0; binVersion = 0; overlay = [:]
         _reverseTable = nil; _shortestCodes = nil; _longestCodes = nil
         _selKeys = Array("1234567890")
-        _endKeys = Array("1234567890")
+        _endKeys = []
         _keyNameKeys = []
         _spaceStyle = 0
         _phaseAutoSkipEndkey = false
         _flagDispFullMatch = false
         _flagDispPartialMatch = false
+        _quickLists = [:]
         _cinName = ""
         _tableID = nil
+        _commandLeaderOverride = nil
         // Try compile to bin first
         let tmp = NSTemporaryDirectory() + "cin_\(UUID().uuidString).bin"
         CINCompiler.compile(src: path, dst: tmp)
@@ -314,6 +331,7 @@ final class CINTable {
             _selKeys = Array("1234567890")
             _cinName = ""
             _tableID = nil
+            _commandLeaderOverride = nil
             _maxCodeLength = 4
             parseBinData(d)
         }
@@ -474,6 +492,7 @@ final class CINTable {
         var bytes = 0
         let maxHeaderBytes = 1_000_000
         var inKeyname = false
+        var inQuick = false
         var done = false
 
         func handleLine(_ raw: Data) -> Bool {
@@ -482,6 +501,21 @@ final class CINTable {
             if line.isEmpty { return false }
             if line == "%keyname begin" { inKeyname = true; return false }
             if line == "%keyname end" { inKeyname = false; return false }
+            if line == "%quick begin" || line == "%quickkey begin" { inQuick = true; return false }
+            if line == "%quick end" || line == "%quickkey end" { inQuick = false; return false }
+            if inQuick {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.isEmpty, _quickLists.count < 5_000 else { return false }
+                let sep = trimmed.firstIndex(where: { $0 == " " || $0 == "\t" })
+                    ?? trimmed.endIndex
+                let code = String(trimmed[..<sep]).lowercased()
+                let rest = sep < trimmed.endIndex
+                    ? String(trimmed[trimmed.index(after: sep)...])
+                    : ""
+                let chars = rest.filter { !$0.isWhitespace }.prefix(256).map(String.init)
+                if !code.isEmpty, !chars.isEmpty { _quickLists[code] = chars }
+                return false
+            }
             if inKeyname {
                 let token = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? ""
                 if token.count == 1, let ch = token.first, ch.isASCII {

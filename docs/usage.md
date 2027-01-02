@@ -529,3 +529,8 @@ A: menu bar 圖示顯示的是 macOS 的「輸入方式（Input Source）」，�
 - **行列30、大易**：設定 → 輸入「使用中字表」可選行列30、大易，匯入自備 `array30.cin`；`,` `.` `;` `/` 為字根，`w+數字` 依字表延伸碼組字（其餘數字仍選字）；行列30、大易 命令前綴為 `[[`，嘸蝦米／倉頡維持 `,,`。
 
 - **大易**（#77）：設定 → 輸入「使用中字表」可選大易，匯入自備 `dayi.cin`；0–9 與標點為字根，非數字 `%selkey`（`'[]-\6789`）可選字，命令前綴為 `~~`（單 `~` 後接非 leader 補送字面）；匯入時若字碼使用 `~` 會拒絕並提示；嘸蝦米／倉頡維持 `,,`。
+
+- 多字表進階（#116）：`%quick`/`%quickkey` 行列一二級簡碼已解析為 quickCandidates API（依 gcin 規格不混入 Space 可選候選，UI 預覽待後續）；非數字 `%endkey` 可選字；`%space_style` 2 滿碼唯一自動送、4 不主動送；phase／display flags 目前 parsed-reserved；`.bin`-only 無 `.cin` 不保留 metadata。
+- 多字表設定（#117）：快捷碼驗證長度依 active 字表最長碼（4–5 碼）；Welcome 第一頁可選字表 profile；`CommaCommandHelp` 顯示 active leader；PIN 支援任意字表碼長。
+- 命令 leader（#118）：行列30／大易可在輸入頁「命令前綴」選 `[[`／`]]`／`~~`／`||`／`##` 或恢復預設；設定存 `command_leaders.json`（0600）；若字表字碼與所選 leader 首字衝突會拒絕並回報衝突碼；嘸蝦米／倉頡固定 `,,`。
+- 真實字表測試（#115）：`YABOMISH_TEST_ARRAY30_CIN`／`YABOMISH_TEST_DAYI_CIN` 提供自備 `.cin` 執行 env-gated 測試；無字表時 skip，不打包字表。

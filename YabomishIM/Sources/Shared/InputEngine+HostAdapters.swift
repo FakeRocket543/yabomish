@@ -22,6 +22,7 @@ extension InputEngine: ReverseLookupModeHost {
 // MARK: - CommaCommandHost
 
 extension InputEngine: CommaCommandHost {
+    var commaCommandLeader: String { commandLeader }
     var commaAFMSuggestEnabled: Bool { prefs.afmSuggest }
     func commaOutputText(_ text: String) -> String { _outputText(text) }
     func commaRecordCommitForAFM(_ text: String) { recordCommitForAFM(text) }
