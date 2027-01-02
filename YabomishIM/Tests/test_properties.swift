@@ -339,3 +339,94 @@ func testCINFuzzProperties() {
     }
     check(true, "CIN text/binary fuzz harness completed without crash")
 }
+
+
+func testCorpusBinaryFuzz() {
+    var rng = PropertyRNG(seed: 0xC0A9_5EED)
+    let corpus = WikiCorpus.shared
+    // Deterministic valid WBMM fixture: one key "a" -> value suffix "b".
+    func makeWBMM(valCount: UInt16 = 1) -> Data {
+        var b = [UInt8](repeating: 0, count: 36)
+        b[0] = 0x57; b[1] = 0x42; b[2] = 0x4D; b[3] = 0x4D
+        putU32(&b, 4, 1)   // keyCount
+        putU32(&b, 8, 16)  // keyIndexOff
+        putU32(&b, 12, 28) // valIndexOff
+        putU32(&b, 16, 34) // key strOff
+        b[20] = 1          // key strLen
+        putU32(&b, 22, 0)  // valStart
+        b[26] = UInt8(truncatingIfNeeded: valCount)
+        b[27] = UInt8(truncatingIfNeeded: valCount >> 8)
+        putU32(&b, 28, 35) // val[0] strOff
+        b[32] = 1          // val[0] strLen
+        b[34] = 0x61       // "a"
+        b[35] = 0x62       // "b"
+        return Data(b)
+    }
+    let valid = makeWBMM()
+    check(corpus.fuzzWBMMRawForTesting(valid, key: "a") == ["b"],
+          "valid WBMM fixture returns value")
+    check(corpus.fuzzWBMMRawForTesting(valid, key: "z").isEmpty,
+          "valid WBMM fixture miss returns empty")
+    check(corpus.fuzzWBMMRawForTesting(valid, key: "a", limit: -1).isEmpty,
+          "WBMM negative limit is clamped to empty")
+    check(corpus.fuzzWBMMRawForTesting(valid, key: "", limit: 3).isEmpty,
+          "WBMM empty key returns empty")
+    check(corpus.fuzzWBMMContainsForTesting(valid, word: "ab"),
+          "wbmmContains matches key+suffix")
+    check(!corpus.fuzzWBMMContainsForTesting(valid, word: "ac"),
+          "wbmmContains rejects wrong suffix")
+    check(!corpus.fuzzWBMMContainsForTesting(valid, word: ""),
+          "wbmmContains empty word is false without trap")
+    let manyVals = makeWBMM(valCount: 0xFFFF)
+    check(corpus.fuzzWBMMContainsForTesting(manyVals, word: "ab"),
+          "wbmmContains handles huge valCount capped")
+    // Header validation: section bound must accept minimal valid and reject one byte short.
+    var ph = [UInt8](repeating: 0, count: 18)
+    ph[0] = 0x50; ph[1] = 0x48; ph[2] = 0x4D; ph[3] = 0x4D
+    putU32(&ph, 4, 1)
+    check(corpus.fuzzCorpusHeadersForTesting(Data(ph)).ph,
+          "minimal valid PHMM header accepted")
+    check(!corpus.fuzzCorpusHeadersForTesting(Data(ph.dropLast())).ph,
+          "truncated PHMM header rejected")
+    var nr = ph; nr[0] = 0x4E; nr[1] = 0x52
+    check(corpus.fuzzCorpusHeadersForTesting(Data(nr)).nr,
+          "minimal valid NRMM header accepted")
+    var tg = [UInt8](repeating: 0, count: 22)
+    tg[0] = 0x54; tg[1] = 0x47; tg[2] = 0x4D; tg[3] = 0x4D
+    putU32(&tg, 4, 1)
+    check(corpus.fuzzCorpusHeadersForTesting(Data(tg)).tg,
+          "minimal valid TGMM header accepted")
+    // Random/truncated WBMM/TGMM/NRMM/PHMM buffers must return safely (no crash/OOB).
+    for i in 0..<300 {
+        let size = 16 + rng.int(900)
+        var bytes = [UInt8](repeating: 0, count: size)
+        for j in 0..<bytes.count { bytes[j] = UInt8(rng.next() & 0xFF) }
+        if i % 2 == 0 {
+            bytes[0] = 0x57; bytes[1] = 0x42; bytes[2] = 0x4D; bytes[3] = 0x4D
+            putU32(&bytes, 4, UInt32(rng.int(max(1, size * 4))))
+            putU32(&bytes, 8, UInt32(rng.int(size + 8)))
+            putU32(&bytes, 12, UInt32(rng.int(size + 8)))
+        }
+        _ = corpus.fuzzWBMMRawForTesting(Data(bytes), key: "a", limit: 3)
+        _ = corpus.fuzzWBMMRawForTesting(Data(bytes), key: "中華", limit: -1)
+        _ = corpus.fuzzWBMMContainsForTesting(Data(bytes), word: "ab")
+        _ = corpus.fuzzWBMMContainsForTesting(Data(bytes), word: "")
+        _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+        if i % 7 == 0 {
+            bytes[0] = 0x54; bytes[1] = 0x47; bytes[2] = 0x4D; bytes[3] = 0x4D
+            _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+            bytes[0] = 0x4E; bytes[1] = 0x52
+            _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+            bytes[0] = 0x50; bytes[1] = 0x48
+            _ = corpus.fuzzCorpusHeadersForTesting(Data(bytes))
+        }
+    }
+    // Public negative-limit boundary calls must clamp without trapping.
+    _ = corpus.suggestWordNgram(context: ["中"], limit: -1)
+    _ = corpus.suggestJingjing(prefix: "中", limit: -1)
+    _ = corpus.suggestPhrases(after: "中", limit: -1)
+    _ = corpus.phraseCompletions(for: "中華", limit: -1)
+    _ = corpus.completions(for: "中華", limit: -1)
+    _ = EnglishBigram.shared.nextWords(after: "the", limit: -1)
+    check(true, "corpus binary fuzz completed without crash")
+}

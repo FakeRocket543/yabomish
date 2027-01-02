@@ -214,12 +214,10 @@ final class WikiCorpus {
             let d: Data
             do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
             catch { DebugLog.log("WikiCorpus reloadDomains \(file): \(error.localizedDescription)"); continue }
-            guard d.count >= 16, d[0] == 0x57, d[1] == 0x42, d[2] == 0x4D, d[3] == 0x4D else { continue }
-            let ki = Int(d.u32(8)), vi = Int(d.u32(12))
-            guard ki >= 16, ki < vi, vi <= d.count else { continue }
+            guard let h = Self.validWBMMHeader(d) else { continue }
             // priority = dense position among loaded sources (no domainPriority pref)
-            domainBins.append(DomainBin(data: d, keyCount: Int(d.u32(4)),
-                                        keyIndexOff: ki, valIndexOff: vi, priority: nextPri))
+            domainBins.append(DomainBin(data: d, keyCount: h.keyCount,
+                                        keyIndexOff: h.keyIndexOff, valIndexOff: h.valIndexOff, priority: nextPri))
             nextPri += 1
         }
     }
@@ -282,18 +280,41 @@ final class WikiCorpus {
 
     // MARK: - Load
 
+    private static func validWBMMHeader(_ d: Data) -> (keyCount: Int, keyIndexOff: Int, valIndexOff: Int)? {
+        guard d.count >= 16, d[0] == 0x57, d[1] == 0x42, d[2] == 0x4D, d[3] == 0x4D else { return nil }
+        let kc = Int(d.u32(4)), ki = Int(d.u32(8)), vi = Int(d.u32(12))
+        guard ki >= 16, ki < vi, vi <= d.count else { return nil }
+        guard kc >= 0, kc <= (vi - ki) / 12 else { return nil }
+        return (kc, ki, vi)
+    }
+
+    private static func validPhraseHeader(_ d: Data, magic: [UInt8]) -> (keyCount: Int, keysOff: Int, offsetsOff: Int, countsOff: Int, phrasesOff: Int)? {
+        guard d.count >= 12, d[0] == magic[0], d[1] == magic[1], d[2] == magic[2], d[3] == magic[3] else { return nil }
+        let kc = Int(d.u32(4))
+        guard kc >= 0, kc <= (d.count - 8) / 10 else { return nil }
+        let keysOff = 8
+        let offsetsOff = keysOff + kc * 4
+        let countsOff = offsetsOff + kc * 4
+        let phrasesOff = countsOff + kc * 2
+        guard phrasesOff <= d.count else { return nil }
+        return (kc, keysOff, offsetsOff, countsOff, phrasesOff)
+    }
+
     private func loadTrigram() {
         guard let p = resolvePath(name: "trigram", ext: "bin") else { return }
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
         catch { DebugLog.log("WikiCorpus loadTrigram: \(error.localizedDescription)"); return }
         guard d.count >= 12, d[0] == 0x54, d[1] == 0x47, d[2] == 0x4D, d[3] == 0x4D else { return }
-        tgKeyCount = Int(d.u32(4))
-        tgKeysOff = 8
-        tgOffsetsOff = tgKeysOff + tgKeyCount * 8
-        tgCountsOff = tgOffsetsOff + tgKeyCount * 4
-        tgValuesOff = tgCountsOff + tgKeyCount * 2
-        guard tgValuesOff <= d.count else { return }
+        let kc = Int(d.u32(4))
+        guard kc >= 0, kc <= (d.count - 8) / 14 else { return }
+        let keysOff = 8
+        let offsetsOff = keysOff + kc * 8
+        let countsOff = offsetsOff + kc * 4
+        let valuesOff = countsOff + kc * 2
+        guard valuesOff <= d.count else { return }
+        tgKeyCount = kc; tgKeysOff = keysOff; tgOffsetsOff = offsetsOff
+        tgCountsOff = countsOff; tgValuesOff = valuesOff
         tgData = d
     }
 
@@ -303,13 +324,9 @@ final class WikiCorpus {
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
         catch { DebugLog.log("WikiCorpus loadNER: \(error.localizedDescription)"); return false }
-        guard d.count >= 12, d[0] == 0x4E, d[1] == 0x52, d[2] == 0x4D, d[3] == 0x4D else { return false }
-        nerKeyCount = Int(d.u32(4))
-        nerKeysOff = 8
-        nerOffsetsOff = nerKeysOff + nerKeyCount * 4
-        nerCountsOff = nerOffsetsOff + nerKeyCount * 4
-        nerPhrasesOff = nerCountsOff + nerKeyCount * 2
-        guard nerPhrasesOff <= d.count else { return false }
+        guard let h = Self.validPhraseHeader(d, magic: [0x4E, 0x52, 0x4D, 0x4D]) else { return false }
+        nerKeyCount = h.keyCount; nerKeysOff = h.keysOff; nerOffsetsOff = h.offsetsOff
+        nerCountsOff = h.countsOff; nerPhrasesOff = h.phrasesOff
         nerData = d
         return true
     }
@@ -320,13 +337,9 @@ final class WikiCorpus {
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
         catch { DebugLog.log("WikiCorpus loadPhrases: \(error.localizedDescription)"); return false }
-        guard d.count >= 12, d[0] == 0x50, d[1] == 0x48, d[2] == 0x4D, d[3] == 0x4D else { return false }
-        phKeyCount = Int(d.u32(4))
-        phKeysOff = 8
-        phOffsetsOff = phKeysOff + phKeyCount * 4
-        phCountsOff = phOffsetsOff + phKeyCount * 4
-        phPhrasesOff = phCountsOff + phKeyCount * 2
-        guard phPhrasesOff <= d.count else { return false }
+        guard let h = Self.validPhraseHeader(d, magic: [0x50, 0x48, 0x4D, 0x4D]) else { return false }
+        phKeyCount = h.keyCount; phKeysOff = h.keysOff; phOffsetsOff = h.offsetsOff
+        phCountsOff = h.countsOff; phPhrasesOff = h.phrasesOff
         phData = d
         return true
     }
@@ -337,11 +350,8 @@ final class WikiCorpus {
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
         catch { DebugLog.log("WikiCorpus loadWordBigram: \(error.localizedDescription)"); return }
-        guard d.count >= 16, d[0] == 0x57, d[1] == 0x42, d[2] == 0x4D, d[3] == 0x4D else { return }
-        wbKeyCount = Int(d.u32(4))
-        wbKeyIndexOff = Int(d.u32(8))
-        wbValIndexOff = Int(d.u32(12))
-        guard wbKeyIndexOff >= 16, wbKeyIndexOff < wbValIndexOff, wbValIndexOff <= d.count else { return }
+        guard let h = Self.validWBMMHeader(d) else { return }
+        wbKeyCount = h.keyCount; wbKeyIndexOff = h.keyIndexOff; wbValIndexOff = h.valIndexOff
         wbData = d
     }
 
@@ -350,25 +360,29 @@ final class WikiCorpus {
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
         catch { DebugLog.log("WikiCorpus loadWordNews: \(error.localizedDescription)"); return }
-        guard d.count >= 16, d[0] == 0x57, d[1] == 0x42, d[2] == 0x4D, d[3] == 0x4D else { return }
-        wnKeyCount = Int(d.u32(4))
-        wnKeyIndexOff = Int(d.u32(8))
-        wnValIndexOff = Int(d.u32(12))
-        guard wnKeyIndexOff >= 16, wnKeyIndexOff < wnValIndexOff, wnValIndexOff <= d.count else { return }
+        guard let h = Self.validWBMMHeader(d) else { return }
+        wnKeyCount = h.keyCount; wnKeyIndexOff = h.keyIndexOff; wnValIndexOff = h.valIndexOff
         wnData = d
     }
 
     private func loadJingjing() {
         guard prefs.domainEnabled("domain_jingjing"),
-              let p = resolvePath(name: "terms_jingjing", ext: "bin") else { jjData = nil; return }
+              let p = resolvePath(name: "terms_jingjing", ext: "bin") else {
+            jjData = nil; jjKeyCount = 0; jjKeyIndexOff = 0; jjValIndexOff = 0
+            return
+        }
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe) }
-        catch { DebugLog.log("WikiCorpus loadJingjing: \(error.localizedDescription)"); return }
-        guard d.count >= 16, d[0] == 0x57, d[1] == 0x42, d[2] == 0x4D, d[3] == 0x4D else { return }
-        jjKeyCount = Int(d.u32(4))
-        jjKeyIndexOff = Int(d.u32(8))
-        jjValIndexOff = Int(d.u32(12))
-        guard jjKeyIndexOff >= 16, jjKeyIndexOff < jjValIndexOff, jjValIndexOff <= d.count else { return }
+        catch {
+            DebugLog.log("WikiCorpus loadJingjing: \(error.localizedDescription)")
+            jjData = nil; jjKeyCount = 0; jjKeyIndexOff = 0; jjValIndexOff = 0
+            return
+        }
+        guard let h = Self.validWBMMHeader(d) else {
+            jjData = nil; jjKeyCount = 0; jjKeyIndexOff = 0; jjValIndexOff = 0
+            return
+        }
+        jjKeyCount = h.keyCount; jjKeyIndexOff = h.keyIndexOff; jjValIndexOff = h.valIndexOff
         jjData = d
         DebugLog.log("WikiCorpus: jingjing loaded — \(jjKeyCount) keys")
     }
@@ -412,8 +426,10 @@ final class WikiCorpus {
     }
 
     private func readTgValues(_ d: Data, at idx: Int, limit: Int) -> [String] {
+        let lim = max(0, limit)
+        guard lim > 0 else { return [] }
         let valOff = Int(d.u32(tgOffsetsOff + idx * 4))
-        let count = min(Int(d.u16(tgCountsOff + idx * 2)), limit)
+        let count = min(Int(d.u16(tgCountsOff + idx * 2)), lim)
         var r: [String] = []
         for i in 0..<count {
             let off = tgValuesOff + (valOff + i) * 4
@@ -497,8 +513,10 @@ final class WikiCorpus {
 
     private func readPhrases(_ d: Data, keysOff: Int, offsetsOff: Int,
                              countsOff: Int, phrasesOff: Int, at idx: Int, limit: Int) -> [String] {
+        let lim = max(0, limit)
+        guard lim > 0 else { return [] }
         var pos = phrasesOff + Int(d.u32(offsetsOff + idx * 4))
-        let count = min(Int(d.u16(countsOff + idx * 2)), limit)
+        let count = min(Int(d.u16(countsOff + idx * 2)), lim)
         var r: [String] = []
         for _ in 0..<count {
             guard pos >= 0, pos < d.count else { break }
@@ -534,7 +552,8 @@ final class WikiCorpus {
 
     private func queryWBMM(data d: Data?, keyCount: Int, keyIndexOff: Int,
                            valIndexOff: Int, key: String, limit: Int) -> [String] {
-        guard let d = d, keyCount > 0 else { return [] }
+        let lim = max(0, limit)
+        guard let d = d, keyCount > 0, lim > 0 else { return [] }
         let target = Array(key.utf8)
         var lo = 0, hi = keyCount - 1
         while lo <= hi {
@@ -547,7 +566,7 @@ final class WikiCorpus {
             let cmp = compareUTF8(d, off: strOff, len: strLen, with: target)
             if cmp == 0 {
                 let valStart = Int(d.u32(entryOff + 6))
-                let valCount = min(Int(d.u16(entryOff + 10)), limit)
+                let valCount = min(Int(d.u16(entryOff + 10)), lim)
                 var r: [String] = []
                 for i in 0..<valCount {
                     let vOff = valIndexOff + (valStart + i) * 6
@@ -561,6 +580,32 @@ final class WikiCorpus {
             } else if cmp < 0 { lo = mid + 1 } else { hi = mid - 1 }
         }
         return []
+    }
+
+    /// Test-only raw WBMM parser probe for fuzz coverage (#80): validates header and
+    /// exercises the same queryWBMM/wbmmContains bounds checks used by corpus bins.
+    func fuzzWBMMRawForTesting(_ d: Data, key: String, limit: Int = 3) -> [String] {
+        guard let h = Self.validWBMMHeader(d) else { return [] }
+        return queryWBMM(data: d, keyCount: h.keyCount, keyIndexOff: h.keyIndexOff,
+                         valIndexOff: h.valIndexOff, key: key, limit: limit)
+    }
+
+    func fuzzWBMMContainsForTesting(_ d: Data, word: String) -> Bool {
+        guard let h = Self.validWBMMHeader(d) else { return false }
+        return wbmmContains(data: d, keyCount: h.keyCount, keyIndexOff: h.keyIndexOff,
+                            valIndexOff: h.valIndexOff, word: word)
+    }
+
+    /// Test-only header validation probes for TGMM/NRMM/PHMM fuzz coverage (#80).
+    func fuzzCorpusHeadersForTesting(_ d: Data) -> (tg: Bool, nr: Bool, ph: Bool) {
+        let tg: Bool = {
+            guard d.count >= 12, d[0] == 0x54, d[1] == 0x47, d[2] == 0x4D, d[3] == 0x4D else { return false }
+            let kc = Int(d.u32(4)); guard kc >= 0, kc <= (d.count - 8) / 14 else { return false }
+            return 8 + kc * 14 <= d.count
+        }()
+        let nr = Self.validPhraseHeader(d, magic: [0x4E, 0x52, 0x4D, 0x4D]) != nil
+        let ph = Self.validPhraseHeader(d, magic: [0x50, 0x48, 0x4D, 0x4D]) != nil
+        return (tg, nr, ph)
     }
 
     /// 詞庫是否收錄此詞（精確比對 WBMM 的 key+suffix；資料未載入時回 nil）。
@@ -582,6 +627,7 @@ final class WikiCorpus {
 
     private func wbmmContains(data d: Data, keyCount: Int, keyIndexOff: Int,
                               valIndexOff: Int, word: String) -> Bool {
+        guard word.count >= 1 else { return false }
         for plen in 1...word.count {
             let prefix = String(word.prefix(plen))
             let target = Array(prefix.utf8)
@@ -596,7 +642,7 @@ final class WikiCorpus {
                 let cmp = compareUTF8(d, off: so, len: sl, with: target)
                 if cmp == 0 {
                     let vs = Int(d.u32(eo + 6))
-                    let vc = Int(d.u16(eo + 10))
+                    let vc = min(Int(d.u16(eo + 10)), 128)
                     for j in 0..<vc {
                         let vo = valIndexOff + (vs + j) * 6
                         guard vo + 6 <= d.count else { break }

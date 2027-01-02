@@ -27,10 +27,9 @@ final class EnglishBigram {
         guard let p = path,
               let d = try? Data(contentsOf: URL(fileURLWithPath: p), options: .mappedIfSafe),
               d.count >= 16, d[0] == 0x57, d[1] == 0x42, d[2] == 0x4D, d[3] == 0x4D else { return }
-        keyCount = Int(d.u32(4))
-        keyIndexOff = Int(d.u32(8))
-        valIndexOff = Int(d.u32(12))
-        guard keyIndexOff >= 16, keyIndexOff < valIndexOff, valIndexOff <= d.count else { return }
+        let kc = Int(d.u32(4)), ki = Int(d.u32(8)), vi = Int(d.u32(12))
+        guard ki >= 16, ki < vi, vi <= d.count, kc >= 0, kc <= (vi - ki) / 12 else { return }
+        keyCount = kc; keyIndexOff = ki; valIndexOff = vi
         data = d
     }
 
@@ -54,7 +53,7 @@ final class EnglishBigram {
             if cmp == 0, strLen != target.count { cmp = strLen < target.count ? -1 : 1 }
             if cmp == 0 {
                 let valStart = Int(d.u32(entryOff + 6))
-                let valCount = min(Int(d.u16(entryOff + 10)), limit)
+                let valCount = min(Int(d.u16(entryOff + 10)), max(0, limit))
                 var r: [String] = []
                 for i in 0..<valCount {
                     let vOff = valIndexOff + (valStart + i) * 6
