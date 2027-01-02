@@ -1,0 +1,5 @@
+# Direct Python dependencies for yabomish/tools (image build pins these).
+# Python >= 3.11 is required by matplotlib 3.11.x.
+# Transitive pins can be captured after a build with:
+#   docker run --rm --entrypoint /opt/venv/bin/pip yabomish/tools:local freeze
+matplotlib==3.11.2

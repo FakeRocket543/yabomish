@@ -418,21 +418,25 @@ final class WikiCorpus {
             let mid = (lo + hi) / 2
             let off = tgKeysOff + mid * 8
             let k0 = d.u32(off), k1 = d.u32(off + 4)
-            if k0 == t0 && k1 == t1 { return readTgValues(d, at: mid, limit: limit) }
+            if k0 == t0 && k1 == t1 {
+                return Self.readTgValues(d, offsetsOff: tgOffsetsOff, countsOff: tgCountsOff,
+                                         valuesOff: tgValuesOff, at: mid, limit: limit)
+            }
             else if k0 < t0 || (k0 == t0 && k1 < t1) { lo = mid + 1 }
             else { hi = mid - 1 }
         }
         return []
     }
 
-    private func readTgValues(_ d: Data, at idx: Int, limit: Int) -> [String] {
+    private static func readTgValues(_ d: Data, offsetsOff: Int, countsOff: Int,
+                                       valuesOff: Int, at idx: Int, limit: Int) -> [String] {
         let lim = max(0, limit)
         guard lim > 0 else { return [] }
-        let valOff = Int(d.u32(tgOffsetsOff + idx * 4))
-        let count = min(Int(d.u16(tgCountsOff + idx * 2)), lim)
+        let valOff = Int(d.u32(offsetsOff + idx * 4))
+        let count = min(Int(d.u16(countsOff + idx * 2)), lim)
         var r: [String] = []
         for i in 0..<count {
-            let off = tgValuesOff + (valOff + i) * 4
+            let off = valuesOff + (valOff + i) * 4
             guard off + 4 <= d.count else { break }
             if let s = Unicode.Scalar(d.u32(off)) { r.append(String(s)) }
         }
@@ -449,8 +453,8 @@ final class WikiCorpus {
         while lo <= hi {
             let mid = (lo + hi) / 2
             let k = d.u32(nerKeysOff + mid * 4)
-            if k == target { return readPhrases(d, keysOff: nerKeysOff, offsetsOff: nerOffsetsOff,
-                                                countsOff: nerCountsOff, phrasesOff: nerPhrasesOff, at: mid, limit: limit) }
+            if k == target { return Self.readPhrases(d, keysOff: nerKeysOff, offsetsOff: nerOffsetsOff,
+                                                       countsOff: nerCountsOff, phrasesOff: nerPhrasesOff, at: mid, limit: limit) }
             else if k < target { lo = mid + 1 } else { hi = mid - 1 }
         }
         return []
@@ -504,15 +508,15 @@ final class WikiCorpus {
         while lo <= hi {
             let mid = (lo + hi) / 2
             let k = d.u32(phKeysOff + mid * 4)
-            if k == target { return readPhrases(d, keysOff: phKeysOff, offsetsOff: phOffsetsOff,
-                                                countsOff: phCountsOff, phrasesOff: phPhrasesOff, at: mid, limit: limit) }
+            if k == target { return Self.readPhrases(d, keysOff: phKeysOff, offsetsOff: phOffsetsOff,
+                                                       countsOff: phCountsOff, phrasesOff: phPhrasesOff, at: mid, limit: limit) }
             else if k < target { lo = mid + 1 } else { hi = mid - 1 }
         }
         return []
     }
 
-    private func readPhrases(_ d: Data, keysOff: Int, offsetsOff: Int,
-                             countsOff: Int, phrasesOff: Int, at idx: Int, limit: Int) -> [String] {
+    private static func readPhrases(_ d: Data, keysOff: Int, offsetsOff: Int,
+                                    countsOff: Int, phrasesOff: Int, at idx: Int, limit: Int) -> [String] {
         let lim = max(0, limit)
         guard lim > 0 else { return [] }
         var pos = phrasesOff + Int(d.u32(offsetsOff + idx * 4))
@@ -594,6 +598,32 @@ final class WikiCorpus {
         guard let h = Self.validWBMMHeader(d) else { return false }
         return wbmmContains(data: d, keyCount: h.keyCount, keyIndexOff: h.keyIndexOff,
                             valIndexOff: h.valIndexOff, word: word)
+    }
+
+    /// Test-only deep reader probes for TGMM/NRMM/PHMM payload fuzz (#80).
+    func fuzzTGReadersForTesting(_ d: Data, limit: Int = 3) -> Int {
+        guard d.count >= 12, d[0] == 0x54, d[1] == 0x47, d[2] == 0x4D, d[3] == 0x4D else { return 0 }
+        let kc = Int(d.u32(4)); guard kc >= 0, kc <= (d.count - 8) / 14 else { return 0 }
+        let keysOff = 8, offsetsOff = keysOff + kc * 8, countsOff = offsetsOff + kc * 4
+        let valuesOff = countsOff + kc * 2
+        guard valuesOff <= d.count else { return 0 }
+        var total = 0
+        for idx in 0..<min(kc, 8) {
+            total += Self.readTgValues(d, offsetsOff: offsetsOff, countsOff: countsOff,
+                                       valuesOff: valuesOff, at: idx, limit: limit).count
+        }
+        return total
+    }
+
+    func fuzzPhraseReadersForTesting(_ d: Data, magic: [UInt8], limit: Int = 3) -> Int {
+        guard let h = Self.validPhraseHeader(d, magic: magic) else { return 0 }
+        var total = 0
+        for idx in 0..<min(h.keyCount, 8) {
+            total += Self.readPhrases(d, keysOff: h.keysOff, offsetsOff: h.offsetsOff,
+                                      countsOff: h.countsOff, phrasesOff: h.phrasesOff,
+                                      at: idx, limit: limit).count
+        }
+        return total
     }
 
     /// Test-only header validation probes for TGMM/NRMM/PHMM fuzz coverage (#80).
