@@ -47,7 +47,7 @@ features:
   # ── 核心輸入層(共有,語意不得分歧)─────────────────
   core-input:
     name: 組字/候選/送字核心
-    compile_unit: [InputEngine.swift, YabomishInputController.swift, InputKeyMap.swift, InputKeyRouter.swift, YabomishInputController+KeyRouting.swift, InputCursorLocator.swift, InputEngineEventHandler.swift, YabomishInputController+EngineDelegate.swift, YabomishInputController+SessionMode.swift]
+    compile_unit: [Shared/InputEngine.swift, Shared/InputEngine+Candidates.swift, YabomishInputController.swift, InputKeyMap.swift, InputKeyRouter.swift, YabomishInputController+KeyRouting.swift, InputCursorLocator.swift, InputEngineEventHandler.swift, YabomishInputController+EngineDelegate.swift, YabomishInputController+SessionMode.swift]
     stable: in
     nano: in
     guard: none
@@ -217,7 +217,7 @@ features:
 
   snippets:
     name: 使用者片段
-    compile_unit: [Shared/UserSnippets.swift, AppDelegate.swift]
+    compile_unit: [Shared/UserSnippets.swift, Shared/InputEngine+Candidates.swift, AppDelegate.swift]
     stable: in
     nano: out
     guard: if-minimal
