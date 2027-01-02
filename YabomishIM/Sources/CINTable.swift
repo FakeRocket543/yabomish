@@ -81,6 +81,10 @@ final class CINTable {
     var t2s: [String: String] { locked { _t2s } }
     private var _s2t: [String: String] = [:]
     var s2t: [String: String] { locked { _s2t } }
+    /// Test-only injection of conversion maps (avoids touching the user sharedDir).
+    func setCharMapsForTesting(t2s: [String: String], s2t: [String: String]) {
+        locked { _t2s = t2s; _s2t = s2t }
+    }
     private var _selKeys: [Character] = Array("1234567890")
     var selKeys: [Character] { locked { _selKeys } }
     private var _endKeys: [Character] = []

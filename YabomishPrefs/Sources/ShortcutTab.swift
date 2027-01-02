@@ -123,6 +123,13 @@ struct ShortcutTab: View {
         return hasContent && !shortcutStatus(for: normalizedCode).blocksSave
     }
 
+    private var wordQuickPath: String {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support")
+        return base.appendingPathComponent(PrefsStore.currentDataDirName, isDirectory: true)
+            .appendingPathComponent("word_quick.tsv").path
+    }
+
     /// 單一快捷碼的狀態。validateCode、addShortcut、canAddShortcut 共用，避免按鈕與實際新增的判斷不一致。
     private func shortcutStatus(for c: String) -> AIConfigValidation.CodeStatus {
         AIConfigValidation.shortcutCodeStatus(
@@ -143,6 +150,12 @@ struct ShortcutTab: View {
                     .font(Typo.caption)
             } else {
                 Text("✓ 可用（空碼）").foregroundStyle(Typo.success).font(Typo.caption)
+            }
+            let wqConflicts = ShortcutWordQuickConflicts.conflicts(
+                shortcutCodes: [normalizedCode], wordQuickPath: wordQuickPath)
+            if !wqConflicts.isEmpty {
+                Text("與詞快拼同碼（快捷碼優先、不阻擋新增）：\(wqConflicts.joined(separator: "、"))")
+                    .foregroundStyle(Typo.warning).font(Typo.caption)
             }
         }
     }
@@ -167,6 +180,8 @@ struct ShortcutTab: View {
             let inCIN = codes.filter { AIConfigValidation.cinOccupies($0, cinCodes: cin) }.sorted()
             if !inCIN.isEmpty { lines.append("與字表重複：\(inCIN.joined(separator: "、"))") }
         }
+        let wq = ShortcutWordQuickConflicts.conflicts(shortcutCodes: Array(codes), wordQuickPath: wordQuickPath)
+        if !wq.isEmpty { lines.append("與詞快拼同碼（快捷碼優先、不阻擋）：\(wq.joined(separator: "、"))") }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 

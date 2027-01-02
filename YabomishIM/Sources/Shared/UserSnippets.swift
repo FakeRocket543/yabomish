@@ -12,8 +12,18 @@ import Foundation
 final class UserSnippets {
     static let shared = UserSnippets()
     private var snippets: [String: String] = [:]
+    private var sourceByCode: [String: CandidateSnippetSource] = [:]
 
     private init() { reload() }
+
+    /// Deterministic test/fixture loader. Entries are applied in order, so later
+    /// entries override earlier ones (matching `reload()` source precedence).
+    init(fixedSnippets: [(code: String, text: String, source: CandidateSnippetSource)]) {
+        for entry in fixedSnippets {
+            snippets[entry.code] = entry.text
+            sourceByCode[entry.code] = entry.source
+        }
+    }
 
     /// Look up the full expansion for a snippet code.
     func expansion(for code: String) -> String? {
@@ -35,27 +45,31 @@ final class UserSnippets {
         return "📝 \(prefix)..."
     }
 
+    /// Provenance of the winning expansion for `code` (Tier 1 vs Tier 2).
+    func source(for code: String) -> CandidateSnippetSource? {
+        sourceByCode[code]
+    }
+
     /// Reload all snippet sources.
     func reload() {
         var merged: [String: String] = [:]
+        var mergedSources: [String: CandidateSnippetSource] = [:]
 
-        for (code, text) in defaultSnippets() {
-            merged[code] = text
+        func absorb(_ dict: [String: String], _ source: CandidateSnippetSource) {
+            for (code, text) in dict {
+                merged[code] = text
+                mergedSources[code] = source
+            }
         }
-        for (code, text) in pluginSnippets() {
-            merged[code] = text
-        }
-        for (code, text) in commandSnippets() {
-            merged[code] = text
-        }
-        for (code, text) in userSnippets() {
-            merged[code] = text
-        }
-        for (code, text) in shortcutFileSnippets() {
-            merged[code] = text
-        }
+
+        absorb(defaultSnippets(), .builtin)
+        absorb(pluginSnippets(), .plugin)
+        absorb(commandSnippets(), .command)
+        absorb(userSnippets(), .userSnippet)
+        absorb(shortcutFileSnippets(), .userShortcut)
 
         snippets = merged
+        sourceByCode = mergedSources
     }
 
     // MARK: - Sources
@@ -155,4 +169,6 @@ final class UserSnippets {
         try? JSONDecoder().decode([String: String].self, from: data)
     }
 }
+
+extension UserSnippets: CandidateSnippetProviding {}
 #endif

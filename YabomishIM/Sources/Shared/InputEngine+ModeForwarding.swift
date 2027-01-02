@@ -18,7 +18,6 @@ extension InputEngine {
         }
         _composing = code
         _isWildcard = false
-        _currentSnippet = nil
         _lastWasEmptySpace = false
         _refreshCandidates()
         _notifyComposing()

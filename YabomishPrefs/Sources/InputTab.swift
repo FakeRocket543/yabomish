@@ -112,6 +112,9 @@ struct InputTab: View {
                 // ── 蝦米詞快拼（實驗）：2／3／4 字詞 ──
                 WordQuickSettingsSection(store: store)
 
+                // ── 本機 MCP 工具伺服器（#107；只綁 localhost，手動啟用）──
+                McpSettingsSection(store: store)
+
                 // ── Shift+數字鍵輸出 ──（nano 也支援，故不編譯期剔除）
                 SettingsSection(title: "Shift＋數字鍵（候選顯示時）",
                                 footnote: "候選字／聯想顯示中，按住 Shift 再按數字列的輸出。閒置狀態恆為符號；組字中 Shift+8 萬用碼不受影響。") {

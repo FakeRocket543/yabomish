@@ -5,7 +5,7 @@
 > IM 的 `loadSnapshot()` 為權威）。改了 prefs 就重跑：`python3 tools/gen_prefs_table.py`
 > 機器可讀 schema：`docs/settings-schema.json`；CLI：`tools/yabomishctl.py`。
 
-共 100 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
+共 103 個鍵。**改完設定要讓 IM 收到廣播才即時生效**：`tools/yabomishctl.py` 會自動廣播；
 `defaults write <suite> <key> <value>` 不會通知 IM，需重啟 IM 或補發
 `com.yabomish.prefsChanged` 分散式通知。
 
@@ -23,6 +23,14 @@
 | `aiMode` | string | `"cli"` | 允許：cli／http；不含 nano | AI 後端：cli=本機指令／http=API 端點 |
 | `aiModel` | string | `""` | 不含 nano | API 模型名稱（aiMode=http 時使用） |
 | `aiSetupDone` | bool | `false` | 不含 nano | AI 精靈是否完成過（設定程式本地） |
+
+## MCP
+
+| 鍵 | 型別 | 預設 | 允許值／範圍 | 備註 |
+|---|---|---|---|---|
+| `mcpEnabled` | bool | `false` |  | 本機 MCP helper 開關（#107；預設關；只綁 127.0.0.1，不自動開隧道） |
+| `mcpPort` | int | `8080` | 範圍：1024–65535 | 本機 MCP helper 監聽埠號（1024–65535，預設 8080；無效值回落 8080） |
+| `mcpVaultPath` | string | `""` | 風險鍵 | MCP vault 根目錄（由設定程式 NSOpenPanel 選取，需存在且可寫；空字串＝停用 vault 工具） |
 
 ## Space 拇指提示
 

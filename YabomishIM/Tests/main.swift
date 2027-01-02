@@ -2737,6 +2737,16 @@ testOptionalSwiftGeneratorRealParity()
 testOptionalSwiftGeneratorSupplementParity()
 testOptionalSwiftGeneratorAdv()
 
+// #84 unified candidate pipeline collision matrix
+testCandidateCollisionMatrixResolver()
+testCandidateCollisionMatrixSnippetSourceTiers()
+testCandidateCollisionMatrixEngineVRSFAndPayloads()
+testCandidateCollisionMatrixEnginePinCrossProvider()
+testCandidateCollisionMatrixPinModeCrossProvider()
+testCandidateCollisionMatrixEngineFuzzy()
+testCandidateCollisionMatrixPersistenceConversionAndWarnings()
+testMcpSidecarPlanner()
+
 // Security regressions
 testSecurityCINScriptInjectionIsInert()
 testSecurityCINCompilerLimits()

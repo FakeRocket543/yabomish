@@ -119,6 +119,9 @@ struct YabomishPrefs {
         var debugMode = false
         var highContrast = false
         var syncFolder: String?
+        var mcpEnabled = false
+        var mcpPort: Int = 8080
+        var mcpVaultPath = ""
         #if !MINIMAL
         var currentContext: String?
         #endif
@@ -240,6 +243,10 @@ struct YabomishPrefs {
         s.debugMode = defaults.object(forKey: "debugMode") as? Bool ?? false
         s.highContrast = defaults.object(forKey: "highContrast") as? Bool ?? false
         s.syncFolder = defaults.string(forKey: "syncFolder")
+        s.mcpEnabled = defaults.object(forKey: "mcpEnabled") as? Bool ?? false
+        s.mcpPort = defaults.object(forKey: "mcpPort") as? Int ?? 8080
+        if !(1024...65535).contains(s.mcpPort) { s.mcpPort = 8080 }
+        s.mcpVaultPath = defaults.string(forKey: "mcpVaultPath") ?? ""
         #if !MINIMAL
         s.currentContext = defaults.string(forKey: "currentContext")
         #endif

@@ -47,6 +47,7 @@ RISKY_KEYS = {
     "aiCommand",
     "allowSecureInput",
     "currentContext",
+    "mcpVaultPath",
     "syncFolder",
 }
 
@@ -131,7 +132,7 @@ class SafeWorkflowTest(IsolatedDomainTestCase):
         schema_resp = self.run_json("schema", "--json")
         self.assertTrue(schema_resp["ok"])
         schema = schema_resp["schema"]
-        self.assertEqual(len(schema["keys"]), 100)
+        self.assertEqual(len(schema["keys"]), 103)
         self.assertEqual(set(schema["profiles"]), PROFILE_IDS)
         self.assertEqual(
             schema["suites"],
@@ -156,7 +157,7 @@ class SafeWorkflowTest(IsolatedDomainTestCase):
         self.assertTrue(dev_get["ok"])
         self.assertEqual(dev_get["suite"], "dev")
         self.assertEqual(dev_get["domain"], "com.yabomishim.inputmethod.YabomishIMDev")
-        self.assertEqual(len(dev_get["keys"]), 100)
+        self.assertEqual(len(dev_get["keys"]), 103)
         self.assertEqual(dev_get["keys"]["aiAPIKey"]["value"], "[REDACTED]")
         self.assertTrue(dev_get["keys"]["aiAPIKey"]["sensitive"])
         self.assertIn(dev_get["keys"]["panelPosition"]["source"], {"explicit", "default"})
@@ -394,6 +395,7 @@ class SensitiveAndRiskTest(IsolatedDomainTestCase):
             "aiCommand": f"/usr/bin/touch {marker}",
             "allowSecureInput": "true",
             "currentContext": "tw",
+            "mcpVaultPath": str(self.tmp),
             "syncFolder": str(self.tmp / "sync"),
         }
         self.assertEqual(set(values), set(risky))
@@ -436,6 +438,7 @@ class SensitiveAndRiskTest(IsolatedDomainTestCase):
         self.assertEqual(got["keys"]["aiBaseURL"]["value"], values["aiBaseURL"])
         self.assertEqual(got["keys"]["syncFolder"]["value"], values["syncFolder"])
         self.assertEqual(got["keys"]["currentContext"]["value"], values["currentContext"])
+        self.assertEqual(got["keys"]["mcpVaultPath"]["value"], values["mcpVaultPath"])
         self.assertIs(got["keys"]["allowSecureInput"]["value"], True)
 
         # A backup containing risky keys needs --allow-risky to restore them.

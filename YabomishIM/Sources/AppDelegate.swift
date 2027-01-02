@@ -38,6 +38,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("com.yabomish.reloadTables"), object: nil, queue: .main
         ) { _ in Self.reloadTables() }
+        // 本機 MCP helper sidecar（#107）：只在啟動與 prefsChanged 評估，不在打字熱路徑。
+        McpSidecarController.shared.startObserving()
+        McpSidecarController.shared.activate()
         DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("com.yabomish.prefsChanged"), object: nil, queue: .main
         ) { _ in
@@ -46,6 +49,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 YabomishPrefs.refreshSnapshot()
                 YabomishInputController.reloadWordQuickSettings()
                 SoundEffectPlayer.shared.refreshEnabledState()
+                // 先重讀 snapshot，再依 mcpEnabled/mcpPort/mcpVaultPath 啟動／停止／重啟 sidecar
+                McpSidecarController.shared.activate()
             }
             // 去抖 0.5s：連續 prefsChanged（如拖曳字級）只重載一次網域詞庫
             Self.reloadDomainsWork?.cancel()
@@ -56,6 +61,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Self.reloadDomainsWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // app 結束時務必終止 MCP helper，避免留孤兒 process
+        McpSidecarController.shared.shutdown()
     }
 
     /// ,,RL 語意：重載字表（含 tables/*.txt 擴充表）與自訂指令、snippets

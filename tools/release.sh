@@ -39,7 +39,7 @@ check_xcode() {
 # 核心資源單一清單（所有版本都包含：打字、查碼、繁簡轉換、英數聯想、語料下載）
 # 與 yabomish.sh 的核心複製清單保持一致；build_im 複製後、create_installer 打包前
 # 由 verify_core_resources 逐項核驗，缺任一項即中止——避免再次出現單邊漏抄（#26）。
-CORE_RES="icon.tiff icon_en.tiff icon.icns mode_indicator_shrimp.png zhuyin_data.json pinyin_data.json t2s.json s2t.json tw_terms.json char_freq.json corpus_manifest.json english_10k.txt"
+CORE_RES="icon.tiff icon_en.tiff icon.icns mode_indicator_shrimp.png zhuyin_data.json pinyin_data.json t2s.json s2t.json tw_terms.json char_freq.json corpus_manifest.json english_10k.txt yabomish_mcp.py"
 SOUND_RES="key-01.m4a key-02.m4a key-03.m4a key-04.m4a key-05.m4a key-06.m4a key-07.m4a key-08.m4a punctuation.m4a space.m4a backspace.m4a return.m4a error.m4a"
 
 # 資源完整性檢查：$IM_APP/Contents/Resources 須含 CORE_RES 每項（nano 複製後
@@ -115,6 +115,8 @@ build_im() {
     [ -d "$ROOT/YabomishIM/Resources/Sounds" ] && cp -R "$ROOT/YabomishIM/Resources/Sounds" "$IM_APP/Contents/Resources/"
     [ -d "$ROOT/YabomishIM/Resources/tables" ] && cp -R "$ROOT/YabomishIM/Resources/tables" "$IM_APP/Contents/Resources/"
     [ -d "$ROOT/YabomishIM/Resources/Plugins" ] && cp -R "$ROOT/YabomishIM/Resources/Plugins" "$IM_APP/Contents/Resources/"
+    # 本機 MCP helper（#107）：stdlib-only；full/min/nano/dl 都打包進 Resources
+    [ -f "$ROOT/tools/yabomish_mcp.py" ] && cp "$ROOT/tools/yabomish_mcp.py" "$IM_APP/Contents/Resources/"
 
     # mode 名稱本地化（輸入法選單名稱走 InfoPlist.loctable，非 .lproj）
     [ -f "$ROOT/YabomishIM/Resources/InfoPlist.loctable" ] && cp "$ROOT/YabomishIM/Resources/InfoPlist.loctable" "$IM_APP/Contents/Resources/"

@@ -15,6 +15,7 @@ import json
 import os
 import re
 import select
+import signal
 import shutil
 import stat
 import subprocess
@@ -23,6 +24,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -256,6 +258,47 @@ class ProtocolAndHTTPTests(ServerTestCase):
         parsed = json.loads(raw)
         self.assertEqual(parsed["id"], None)
         self.assertEqual(parsed["error"]["code"], -32600)
+
+    def test_parent_pid_watchdog_exits_when_parent_dies(self):
+        parent_code = """
+import os, subprocess, sys, time
+child = subprocess.Popen(
+    [sys.executable, sys.argv[1], "--port", "0", "--parent-pid", str(os.getpid())],
+    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+)
+line = child.stdout.readline()
+print(line.strip(), flush=True)
+time.sleep(60)
+"""
+        parent = subprocess.Popen(
+            [sys.executable, "-c", parent_code, str(SCRIPT)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            ready, _, _ = select.select([parent.stdout], [], [], 5)
+            self.assertTrue(ready, "parent did not report helper startup")
+            info = json.loads(parent.stdout.readline())
+            port = info["port"]
+            # Confirm child is serving while parent is alive.
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/healthz")
+            with urllib.request.urlopen(req, timeout=2) as resp:
+                self.assertEqual(resp.status, 200)
+            os.kill(parent.pid, signal.SIGKILL)
+            parent.wait(timeout=3)
+            deadline = time.time() + 3.0
+            stopped = False
+            while time.time() < deadline:
+                try:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=0.3)
+                    time.sleep(0.1)
+                except Exception:
+                    stopped = True
+                    break
+            self.assertTrue(stopped, "helper did not exit after parent died")
+        finally:
+            if parent.poll() is None:
+                os.kill(parent.pid, signal.SIGKILL)
+                parent.wait(timeout=3)
 
     def test_rejects_foreign_host_and_origin_dns_rebinding(self):
         server = self.start_server()
@@ -1008,6 +1051,9 @@ class CreateChartTests(FakeRunnerMixin, ServerTestCase):
             self.assertEqual(run_args[run_args.index(flag) + 1], value, flag)
         for flag in ("--rm", "--read-only", "--pull=never", "-i"):
             self.assertIn(flag, run_args)
+        image_index = run_args.index("yabomish/tools")
+        self.assertLess(run_args.index("-i"), image_index, "-i must be a docker run option before image")
+        self.assertGreater(run_args.index("--data"), image_index, "--data belongs to chart.py")
         self.assertIn("--name", run_args)
         self.assertTrue(run_args[run_args.index("--name") + 1].startswith("yabomish-tools-"))
         self.assertEqual(
@@ -1563,6 +1609,75 @@ class SubprocessCLITests(ServerTestCase):
         self.assertEqual(entries[-1]["tool"], "create_chart")
         self.assertEqual(entries[-1]["result"], "docker_unavailable")
         self.assertNotIn("Selected text", audit.read_text(encoding="utf-8"))
+
+
+class AppIntegrationSourceTests(unittest.TestCase):
+    """Source-level contract for #107 App/Prefs/UI/sidecar/bundling integration."""
+
+    def read(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def test_prefs_keys_exist_in_im_snapshot_and_store(self):
+        im_prefs = self.read("YabomishIM/Sources/Prefs.swift")
+        im_mcp = self.read("YabomishIM/Sources/Prefs+MCP.swift")
+        store = self.read("YabomishPrefs/Sources/PrefsStore+MCP.swift")
+        for key in ("mcpEnabled", "mcpPort", "mcpVaultPath"):
+            self.assertIn(f'forKey: "{key}"', im_prefs)
+            self.assertIn(f'forKey: "{key}"', im_mcp)
+            self.assertIn(f'forKey: "{key}"', store)
+        self.assertIn("1024...65535", im_prefs)
+        self.assertIn("1024...65535", im_mcp)
+        self.assertIn("1024...65535", store)
+        self.assertIn("8080", store)
+
+    def test_appdelegate_manages_sidecar_on_lifecycle_not_typing(self):
+        delegate = self.read("YabomishIM/Sources/AppDelegate.swift")
+        self.assertIn("McpSidecarController.shared.startObserving()", delegate)
+        self.assertIn("McpSidecarController.shared.activate()", delegate)
+        self.assertIn("McpSidecarController.shared.shutdown()", delegate)
+        self.assertIn("applicationWillTerminate", delegate)
+        self.assertIn("com.yabomish.prefsChanged", delegate)
+        sidecar = self.read("YabomishIM/Sources/McpSidecarController.swift")
+        planner = self.read("YabomishIM/Sources/Shared/McpSidecarPlanner.swift")
+        for needle in (
+            "/usr/bin/env",
+            '"python3"',
+            "mcp_audit.jsonl",
+            "yabomish_mcp.py",
+            "127.0.0.1",
+            "com.apple.screenIsLocked",
+            "terminate()",
+            "arguments(",
+        ):
+            self.assertIn(needle, sidecar)
+        for needle in ('"--vault"', '"--parent-pid"', '"--audit-log"', '"--port"'):
+            self.assertIn(needle, planner)
+
+    def test_input_tab_exposes_mcp_section_and_ui_controls(self):
+        input_tab = self.read("YabomishPrefs/Sources/InputTab.swift")
+        self.assertIn("McpSettingsSection(store: store)", input_tab)
+        ui = self.read("YabomishPrefs/Sources/McpSettingsSection.swift")
+        for needle in (
+            "mcpEnabled",
+            "mcpPort",
+            "mcpVaultPath",
+            "NSOpenPanel",
+            "http://localhost:",
+            "/mcp",
+            "mcpServers",
+            "NSPasteboard",
+            "tunnel",
+            "127.0.0.1",
+            "python3",
+            "yabomish_mcp.py",
+        ):
+            self.assertIn(needle, ui)
+
+    def test_build_scripts_bundle_helper_into_im_resources(self):
+        for rel in ("yabomish.sh", "tools/release.sh"):
+            text = self.read(rel)
+            self.assertIn('tools/yabomish_mcp.py', text)
+            self.assertIn('Contents/Resources/', text)
 
 
 if __name__ == "__main__":

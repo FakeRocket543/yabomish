@@ -53,8 +53,9 @@ final class CandidateRanker {
     /// .sp/.sl membership filter or every fuzzy hit is dropped.
     func rank(raw: [String], code: String, prev: String,
               mode: InputEngine.InputMode, cinTable: CINTable, freqTracker: FreqTracker,
-              fuzzy: Bool = false) -> [String] {
-        var candidates = freqTracker.sortedWithContext(raw, forCode: code, prev: prev)
+              fuzzy: Bool = false, applyPins: Bool = true) -> [String] {
+        var candidates = freqTracker.sortedWithContext(raw, forCode: code, prev: prev,
+                                                       applyPins: applyPins)
 
         switch mode {
         case .sp where !fuzzy:
