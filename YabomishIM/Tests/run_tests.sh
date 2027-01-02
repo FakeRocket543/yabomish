@@ -35,5 +35,8 @@ python3 ../tools/test_yabomishctl.py
  echo "Running skill workflow tests..."
  python3 ../tools/test_skill_workflow.py
 
-echo "Running personal word-quick generator tests..."
-python3 ../tools/test_word_quick_personal.py
+ echo "Running personal word-quick generator tests..."
+ python3 ../tools/test_word_quick_personal.py
+
+echo "Running offline word-quick rerank PoC tests..."
+python3 ../tools/test_experiment_wordquick_rerank.py
