@@ -116,6 +116,44 @@ final class InputEngine {
         return cinTable.validNextKeys(after: _composing).contains(ch)
     } }
 
+    /// Digit routing for tables that use digits as roots (Dayi):
+    /// - compose keys (0–9 for Dayi) are roots when idle/prefix or when they continue a code;
+    /// - when candidates are showing and the digit is also a %selkey, selection wins unless
+    ///   it is a valid continuation (digits-first-as-roots with selection context).
+    /// Falls back to Array30 w+digit semantics for profiles where digits are not compose keys.
+    func shouldComposeDigitKey(_ digit: Character) -> Bool { sync {
+        guard !_isEnglishMode, !_isInCommaCommand, !_isPinMode else { return false }
+        let profile = _activeProfileLocked()
+        if profile.composeKeys.contains(digit) {
+            if !_currentCandidates.isEmpty, !_composing.isEmpty, selKeys.contains(digit),
+               !cinTable.validNextKeys(after: _composing).contains(digit) {
+                return false
+            }
+            return true
+        }
+        guard profile.allowsDigitCompose, !_composing.isEmpty else { return false }
+        return cinTable.validNextKeys(after: _composing).contains(digit)
+    } }
+
+    /// Whether a pressed character is %selkey for the active table while candidates
+    /// are showing (supports Dayi's non-digit selection keys `'[]-\6789`).
+    /// A compose key that continues the current code stays a compose key.
+    func shouldSelectCandidateKey(_ char: Character) -> Bool { sync {
+        guard !_isEnglishMode, !_currentCandidates.isEmpty, selKeys.contains(char) else { return false }
+        if !_composing.isEmpty, _activeProfileLocked().composeKeys.contains(char),
+           cinTable.validNextKeys(after: _composing).contains(char) {
+            return false
+        }
+        return true
+    } }
+
+    /// True when `char` is the first character of the active table's command leader
+    /// (used by the router to route shifted leaders such as Dayi `~~` to the engine).
+    func isCommandLeaderFirstChar(_ char: String) -> Bool { sync {
+        guard char.count == 1 else { return false }
+        return _commandLeaderLocked().first.map(String.init) == char
+    } }
+
     /// If a first command-leader character is pending and the caller decided to
     /// emit it literally (non-compose key/digit/passthrough), clear state and
     /// return that literal for insertion; nil when nothing is pending.

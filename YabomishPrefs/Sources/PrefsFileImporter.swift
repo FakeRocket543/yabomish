@@ -37,6 +37,11 @@ enum PrefsFileImporter {
                             profile: CINTableProfile) -> (result: ImportResult, cinChanged: Bool) {
         switch url.pathExtension.lowercased() {
         case "cin":
+            do {
+                try CINTableStorage.validateCINForProfile(srcURL: url, profile: profile)
+            } catch {
+                return (ImportResult(success: false, message: error.localizedDescription), false)
+            }
             return importFile(from: url,
                               to: profile.cinPath(baseDir: sharedDir),
                               clearCompiledCache: true,
