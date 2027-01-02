@@ -2699,6 +2699,7 @@ func testFullWidthInputMapping() {
 testChineseWordSegmenter()
 testInputProofreader()
 testInputProofreaderEval()
+testProofreadingEngineHintGate()
 testWordQuickGeneralDictionarySource()
 testFullWidthInputMapping()
 testFullWidthInputProperties()

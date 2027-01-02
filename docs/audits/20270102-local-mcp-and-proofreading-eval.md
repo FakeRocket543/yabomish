@@ -31,12 +31,13 @@
 - 評估報告：
   - 案例數 15；總 issues 8；false positives **0**、misses **0**、exact mismatches **0**；soft hint（「仍可送出」）1（台積電專有名詞案例，屬容許柔和提示）。
   - 延遲（本機獨立 measure，15 案例各 20 次，`swiftc -O`，deterministic tokenizer）：平均 **0.002 ms**、最大 **0.007 ms**；另含 NLTokenizer 分詞的 smokey 量測先前約 0.164 ms 平均／0.564 ms 最大，仍遠低於打字互動閾值。
-- 驗證：`./yabomish.sh test`：**1529 passed, 0 failed**（新增 eval 案例與既有校訂測試全部通過）。
+- 引擎／設定路徑測試：`testProofreadingEngineHintGate` 驗證 `proofreadEnabled=true` 時 `_commitText("打打打")` 透過 `engineDidShowProofHint` 發出「可能重複」提示；`false` 時不發提示；安全輸入時抑制。
+- 驗證：`./yabomish.sh test`：**1531 passed, 0 failed**（新增 eval 案例、引擎 gate 與既有校訂測試全部通過）。
 - 尚未完成（#91 保持 open）：實機 UI e2e 提示出現／消失／不搶焦點、AFM 校訂獨立開關（依賴 #90 AFM 校訂）、可選接受／忽略互動。
 
 ## 驗證指令
 - `python3 tools/test_yabomish_mcp.py` → 36 OK
 - `python3 tools/test_vault_skill.py -q` → 16 OK
 - `python3 tools/test_docker_tools.py -q` → 33 OK
-- `./yabomish.sh test` → 1529 passed, 0 failed
+- `./yabomish.sh test` → 1531 passed, 0 failed
 - `./yabomish.sh build full`／`build nano` → OK（reviewer findings 修正後重建）
