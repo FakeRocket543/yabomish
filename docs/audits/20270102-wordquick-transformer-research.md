@@ -192,4 +192,4 @@
 - libchewing issue #835：https://codeberg.org/chewing/libchewing/issues/835
 - McBopomofo Data README：https://raw.githubusercontent.com/openvanilla/McBopomofo/master/Source/Data/README.md
 - HuoziIME ACL 2026 demo：https://aclanthology.org/2026.acl-demo.32/
-- Yabomish 既有報告：`docs/audits/20270102-0c-ime-comparison.md`、`docs/audits/20270102-unified-candidate-pipeline.md`、`docs/audits/20270102-personal-word-quick-mvp.md`
+- Yabomish 既有報告：`docs/audits/20270102-0c-ime-comparison.md`、`docs/audits/20270102-unified-candidate-pipeline.md`、`docs/audits/20270102-personal-word-quick-mvp.md`、`docs/audits/20270102-mixed-structure-and-bopomola.md`（混合結構與善解模型做法補充，2027-01-02）
