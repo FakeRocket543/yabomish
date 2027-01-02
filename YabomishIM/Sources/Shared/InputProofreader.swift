@@ -39,6 +39,8 @@ enum InputProofreader {
         let tokens = tokenizer(window)
         var issues: [InputProofIssue] = []
         var seen = Set<String>()
+        var flaggedRunChars = Set<Character>()
+        var flaggedRepeatTokens = Set<String>()
         func append(_ kind: InputProofIssueKind, _ text: String, _ message: String) {
             if seen.insert(message).inserted {
                 issues.append(InputProofIssue(kind: kind, text: text, message: message))
@@ -56,9 +58,11 @@ enum InputProofreader {
             if isHan(c), runCount >= 3 {
                 let run = String(repeating: c, count: runCount)
                 append(.repeatedCharacters, run, "可能重複：「\(run)」")
+                flaggedRunChars.insert(c)
             } else if isHan(c), runCount == 2, particles.contains(c) {
                 let run = String(repeating: c, count: 2)
                 append(.repeatedCharacters, run, "可能重複：「\(run)」")
+                flaggedRunChars.insert(c)
             }
             i = j
         }
@@ -70,12 +74,18 @@ enum InputProofreader {
                 let cur = tokens[k]
                 guard cur == prev, cur.count >= 2, !cur.allSatisfy({ $0.isNumber }) else { continue }
                 append(.repeatedWord, "\(prev) \(cur)", "可能重複：「\(prev) \(cur)」")
+                flaggedRepeatTokens.insert(cur)
             }
         }
 
         // 3. 詞庫查無此詞：只查最新一個 ≥2 字中文詞；沒有可用詞庫（nil）時不提示。
         guard let containsWord else { return issues }
         guard let latest = tokens.last(where: { $0.count >= 2 && $0.allSatisfy(isHan) }) else { return issues }
+        // 只有「已被上面重複規則實際標記」的 token 才抑制 OOV 提示；避免 NLP 把
+        // 「打打打」切成「打打」後產生查無此詞雜訊，同時不誤吞「猩猩」等正常 OOV。
+        if flaggedRepeatTokens.contains(latest) { return issues }
+        if let firstChar = latest.first, latest.allSatisfy({ $0 == firstChar }),
+           flaggedRunChars.contains(firstChar) { return issues }
         if containsWord(latest) == false, let issue = makeUnknown(latest) {
             append(issue.kind, issue.text, issue.message)
         }
