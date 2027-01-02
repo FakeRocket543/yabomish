@@ -4,8 +4,10 @@ import Foundation
 /// Callers hold `InputEngine`'s recursive lock; this type has no lock of its own.
 final class WordQuickRuntime {
     private(set) var table: WordQuickTable?
+    private(set) var personal: WordQuickPersonalTable?
     private(set) var enabled = false
     private var signature: String?
+    private var personalSignature: String?
 
     var isActive: Bool { enabled && table != nil }
     var codeLength: Int { table?.codeLength ?? 0 }
@@ -34,9 +36,27 @@ final class WordQuickRuntime {
         return true
     }
 
+    /// Attach/detach the local personal rerank table. Missing/invalid personal
+    /// data is represented by `nil` and never disables word-quick mode.
+    func setPersonal(_ personalTable: WordQuickPersonalTable?) {
+        personal = personalTable
+        personalSignature = nil
+    }
+
+    func cachedPersonal(for sig: String) -> WordQuickPersonalTable? {
+        personalSignature == sig ? personal : nil
+    }
+
+    func installPersonal(_ personalTable: WordQuickPersonalTable?, signature sig: String?) {
+        personal = personalTable
+        personalSignature = personalTable == nil ? nil : sig
+    }
+
     /// Clear table/signature and disable; returns whether the mode was active.
     func clearTable() -> Bool {
         table = nil
+        personal = nil
+        personalSignature = nil
         signature = nil
         let was = enabled
         enabled = false
@@ -75,9 +95,12 @@ final class WordQuickRuntime {
     }
 
     /// Exact word-quick candidates for an accepted code length (3–5 codes).
+    /// A valid local personal table reranks only the existing base candidates.
     func candidates(for code: String, isEnglishMode: Bool) -> [String] {
         guard enabled, !isEnglishMode, let table,
               table.acceptsCodeLength(code.count), !code.contains("*") else { return [] }
-        return table.lookup(code)
+        let words = table.lookup(code)
+        guard let personal else { return words }
+        return personal.rerank(candidates: words, forCode: code)
     }
 }

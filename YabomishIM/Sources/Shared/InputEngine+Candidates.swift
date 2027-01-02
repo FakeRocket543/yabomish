@@ -23,12 +23,23 @@ extension InputEngine {
         reloadWordQuick(enabled: prefs.wordQuickEnabled, tablePath: AppConstants.wordQuickPath)
     }
 
-    /// Testable reload entry: loads `tablePath` when enabled and falls back to normal
-    /// CIN mode when disabled or when the table is missing/invalid.
+    /// Testable reload entry: loads the base `tablePath` plus the local personal
+    /// table at `sharedDir/word_quick_personal.tsv`. Missing/invalid personal data
+    /// clears personal boosts without disabling word-quick mode.
     @discardableResult
     func reloadWordQuick(enabled: Bool, tablePath: String) -> Bool {
+        reloadWordQuick(enabled: enabled, tablePath: tablePath,
+                        personalPath: AppConstants.sharedDir + "/word_quick_personal.tsv")
+    }
+
+    /// Testable reload entry with an explicit personal table path (`nil` disables
+    /// personal reranking). Loads `tablePath` when enabled and falls back to normal
+    /// CIN mode when disabled or when the base table is missing/invalid.
+    @discardableResult
+    func reloadWordQuick(enabled: Bool, tablePath: String, personalPath: String?) -> Bool {
         if !enabled {
             sync {
+                _wordQuick.setPersonal(nil)
                 if _wordQuick.disableIfActiveClearingSignature() {
                     resetWordQuickComposingLocked()
                 }
@@ -41,6 +52,21 @@ extension InputEngine {
                 if _wordQuick.clearTable() { resetWordQuickComposingLocked() }
             }
             return false
+        }
+
+        if let path = personalPath, let psig = WordQuickRuntime.fileSignature(path) {
+            var cachedPersonal: WordQuickPersonalTable?
+            sync { cachedPersonal = _wordQuick.cachedPersonal(for: psig) }
+            let loadedPersonal = cachedPersonal ?? WordQuickPersonalTable(contentsOf: path)
+            sync {
+                if let loadedPersonal {
+                    _wordQuick.installPersonal(loadedPersonal, signature: psig)
+                } else {
+                    _wordQuick.installPersonal(nil, signature: nil)
+                }
+            }
+        } else {
+            sync { _wordQuick.installPersonal(nil, signature: nil) }
         }
 
         var cachedTable: WordQuickTable?
