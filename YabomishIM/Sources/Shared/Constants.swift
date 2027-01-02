@@ -50,6 +50,7 @@ enum AppConstants {
             "active_cin_table.txt",
             "command_leaders.json",
             "word_quick.tsv",
+            "word_quick_personal.tsv",
             "debug.log", "debug.log.old",
         ] {
             let p = path + "/" + name

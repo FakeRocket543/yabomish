@@ -347,6 +347,7 @@ repo 另附 `skills/yabomish-vault/SKILL.md` 與 `docker/tools/`，供使用者�
 
 - **空碼綁定**：用 4 碼空碼綁定自訂文字、agent 指令、prompt template。新增與匯入時會檢查碼長度、字表與一鍵指令的衝突
 - **匯入匯出** — 支援 tab-separated .txt 格式
+- **詞快拼個人優先詞庫（#83 MVP，本機）** — 以 `python3 tools/build_word_quick_personal.py --table ~/Library/Application\ Support/Yabomish/word_quick.tsv --docs <本機檔案或目錄...> --out ~/Library/Application\ Support/Yabomish/word_quick_personal.tsv --holdout-fraction 0.2` 從本機 `.md`／`.txt`／`.html`／`.docx` 統計既有詞，產生 0600 個人表；只重排既有詞快拼同碼候選（不產生新詞、不上傳、不改原字表）。`reloadWordQuick` 會自動載入；缺失／invalid 不影響原詞快拼。細節與限制見 `docs/audits/20270102-personal-word-quick-mvp.md`。
 - **輸入校訂提示**（設定程式 → 輸入，`proofreadEnabled`，預設關）— 最近送出字詞若連續重複、常見虛詞雙字或相鄰重複詞，顯示「可能重複」；最新中文詞不在已下載詞庫時提示「詞庫查無此詞」（仍可送出、不自動改字）。本機 deterministic，無 AFM／網路。
 - **詞庫查詢斷詞預覽** — 在詞庫查詢輸入文字時，以 macOS NaturalLanguage `NLTokenizer` 繁中斷詞顯示「斷詞：詞／詞」；純本機、不需下載模型（#85）
 
