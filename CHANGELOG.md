@@ -4,6 +4,7 @@
 
 ### 新增
 
+- 支援行列30字表（#76）：新增 `array30` profile（`array30.cin/.bin`、0600、獨立 active 切換不覆蓋 liu.cin）；30 字根鍵 `a–z , . ; /`、`w+數字` 延伸碼在數字選字前判斷 `validNextKeys`；table-specific 命令 leader（行列30 用 `[[`，嘸蝦米／倉頡維持 `,,`）含 pending／literal fallback；解析 `%keyname`／`%selkey`／`%endkey`／`%space_style`／`%phase_auto_skip_endkey`／`%flag_disp_*`；短碼 1–5 碼測試。
 - 多字表 Profile 與倉頡三代／五代／速成（#75／#78／#81）：設定 → 輸入新增「使用中字表」，可選嘸蝦米（預設）、倉頡三代、倉頡五代、倉頡速成；字表皆由使用者自備、不內建不打包；各表使用獨立 `.cin`／`.bin` 不覆蓋 `liu.cin`，`active_cin_table.txt` 記錄使用中字表（0600）。`CINTable._maxCodeLength` 改依實際碼長（支援 1–5 碼與速成 2 碼，空表保留 4 碼命令 fallback）；`,,` 命令保留；四碼快捷碼／空碼綁定的嘸蝦米假設仍待後續調整。
 - AFM 系統工具與 ACP host POC（#102／#103）：新增 `tools/afm_system_tools_poc.swift`（FoundationModels Tool 呼叫計算成功，EventKit/CoreLocation/WeatherKit 能力檢查）與 `tools/acp_host_poc.swift`（omp v19.9.1 ACP initialize protocolVersion 1＋LocalAuthentication 可用）；報告 `docs/audits/20270102-afm-system-tools-poc.md`、`docs/audits/20270102-acp-host-poc.md`。
 - Godclass 拆分（重構，行為不變）：`InputEngine` 1,016→789 行（抽出 delegate／WordQuickRuntime／host adapters／mode forwarders）、`InputTab` 658→180（抽出 WordQuickSettingsSection／PrefsFileImporter）、`ShortcutTab` 724→330（抽出 ShortcutFileStore／ShortcutCorpusSearch／ShortcutTab+Corpus／PrefsBinaryReader）。

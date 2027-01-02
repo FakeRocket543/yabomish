@@ -90,6 +90,44 @@ final class InputEngine {
     var isEnglishMode: Bool { sync { _isEnglishMode } }
     var isWordQuickMode: Bool { sync { _wordQuick.isActive } }
     var wordQuickCodeLength: Int { sync { _wordQuick.codeLength } }
+
+    /// Active CIN table profile (tableID set by CINTable.reload/load(profile:)).
+    var activeProfile: CINTableProfile { sync { _activeProfileLocked() } }
+    var composeKeys: Set<Character> { sync { _activeProfileLocked().composeKeys } }
+    var commandLeader: String { sync { _commandLeaderLocked() } }
+
+    private func _activeProfileLocked() -> CINTableProfile {
+        let id = cinTable.tableID ?? CINTableProfile.defaultID
+        return CINTableProfile.profile(id: id) ?? .boshiamy
+    }
+
+    private func _commandLeaderLocked() -> String {
+        let leader = _activeProfileLocked().commandLeader
+        return leader.count == 2 ? leader : ",,"
+    }
+
+    /// Array30-style w+digit extension: allow a digit as a code letter only when
+    /// the active table actually has a continuing code for that digit, so normal
+    /// digit candidate selection is not swallowed.
+    func shouldComposeDigit(_ digit: String) -> Bool { sync {
+        guard !_isEnglishMode, !_isInCommaCommand, !_isPinMode, !_composing.isEmpty else { return false }
+        guard _activeProfileLocked().allowsDigitCompose else { return false }
+        guard let ch = digit.lowercased().first else { return false }
+        return cinTable.validNextKeys(after: _composing).contains(ch)
+    } }
+
+    /// If a first command-leader character is pending and the caller decided to
+    /// emit it literally (non-compose key/digit/passthrough), clear state and
+    /// return that literal for insertion; nil when nothing is pending.
+    func takePendingCommandLeaderLiteral() -> String? { sync {
+        let leader = _commandLeaderLocked()
+        let leadChars = Array(leader)
+        guard leadChars.count == 2, !_isInCommaCommand,
+              _composing == String(leadChars[0]) else { return nil }
+        let lit = String(leadChars[0])
+        _resetComposing()
+        return lit
+    } }
     /// Enable/disable the experimental word-quick mode. Normal CIN behavior is
     /// unchanged when disabled; tables are loaded from user-generated data.
     func setWordQuickMode(enabled: Bool, table: WordQuickTable? = nil) { sync {
@@ -212,15 +250,31 @@ final class InputEngine {
         // Same-sound mode: direct code input (no ' prefix)
         if reverseModes.handleSameSoundDirectLetter(char) { return }
 
-        if _composing == "," && char == "," {
-            _isInCommaCommand = true; _commaCommandBuffer = ""; _composing = ",,"
+        // Table-specific command prefix (`,,` for Boshiamy/Cangjie, `[[` for Array30).
+        let leader = _commandLeaderLocked()
+        let leadChars = Array(leader)
+        // Command collecting: keep the buffer free of the two leader characters.
+        if _isInCommaCommand {
+            _commaCommandBuffer += char; _composing = leader + _commaCommandBuffer
             _notifyComposing(); return
         }
-
-        // ,, command: collecting
-        if _isInCommaCommand {
-            _commaCommandBuffer += char; _composing = ",," + _commaCommandBuffer
-            _notifyComposing(); return
+        if leadChars.count == 2 {
+            let first = String(leadChars[0])
+            if _composing == first {
+                if char == first {
+                    _isInCommaCommand = true; _commaCommandBuffer = ""
+                    _composing = leader
+                    _notifyComposing(); return
+                }
+                // Pending leader followed by any other key: emit the leader
+                // character literally, then process this key as a fresh input.
+                _commitText(first)
+            } else if _composing.isEmpty && char == first {
+                // Command prefix entry must not depend on the table's max code length.
+                _composing = first
+                _notifyComposing()
+                return
+            }
         }
 
         let previousComposing = _composing
@@ -228,14 +282,6 @@ final class InputEngine {
         let previousSnippet = _currentSnippet
         let previousWasWildcard = _isWildcard
         let previousHadExactCandidate = _hasExactCandidatesLocked(for: previousComposing)
-
-        // Command prefix entry must not depend on the table's max code length
-        // (an empty or short table still needs ,, commands).
-        if char == "," && _composing.isEmpty {
-            _composing = ","
-            _notifyComposing()
-            return
-        }
 
         let newComposing = _composing + char
         let maxLen = max(cinTable.maxCodeLength,
@@ -287,6 +333,15 @@ final class InputEngine {
             _isWildcard = false
             _currentSnippet = nil
             _refreshCandidates()
+        }
+
+        // Array30 %space_style 2: a full-length unique match is sent immediately
+        // (collisions still wait; Space selects the first candidate).
+        if cinTable.spaceStyle == 2, !_isWildcard,
+           _composing.count >= cinTable.maxCodeLength,
+           _currentCandidates.count == 1, !_wordQuickHasPrefix(_composing) {
+            _commitFirstCandidate()
+            return
         }
 
         if _currentCandidates.isEmpty && _composing.count >= maxLen && !_isWildcard {
@@ -368,12 +423,14 @@ final class InputEngine {
             return
         }
         if _isInCommaCommand {
+            let leader = _commandLeaderLocked()
+            let first = String(leader.prefix(1))
             if _commaCommandBuffer.isEmpty {
-                _isInCommaCommand = false; _composing = ","
+                _isInCommaCommand = false; _composing = first
                 _notifyComposing()
             } else {
                 _commaCommandBuffer = String(_commaCommandBuffer.dropLast())
-                _composing = ",," + _commaCommandBuffer; _notifyComposing()
+                _composing = leader + _commaCommandBuffer; _notifyComposing()
             }
             return
         }
@@ -453,7 +510,7 @@ final class InputEngine {
         }
     } }
     func handleVRSF(_ char: String) -> Bool { sync {
-        guard !_isPinMode else { return false }
+        guard !_isPinMode, _activeProfileLocked().allowsVRSFSelection else { return false }
         let map: [(String, Int)] = [("v", 1), ("r", 2), ("s", 3), ("f", 4)]
         for (letter, idx) in map {
             if char == letter && _currentCandidates.count > idx &&

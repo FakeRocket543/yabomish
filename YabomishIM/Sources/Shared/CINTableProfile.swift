@@ -9,6 +9,14 @@ struct CINTableProfile: Equatable {
     let detail: String
     let cinFileName: String
     let binFileName: String
+    /// Characters that can be typed as CIN code keys (in addition to profile rules).
+    var composeKeys: Set<Character> = Set("abcdefghijklmnopqrstuvwxyz")
+    /// Two-character command prefix (e.g. `,,` Boshiamy/Cangjie, `[[` Array30).
+    var commandLeader: String = ",,"
+    /// Whether digits can extend a code when the table actually defines that extension (Array30 w+digit).
+    var allowsDigitCompose: Bool = false
+    /// Whether VRSF letters may select candidate #2–#5 instead of acting as table roots.
+    var allowsVRSFSelection: Bool = true
 
     static let boshiamyID = "boshiamy"
     static let defaultID = boshiamyID
@@ -45,7 +53,19 @@ struct CINTableProfile: Equatable {
         binFileName: "cangjie-quick.bin"
     )
 
-    static let all: [CINTableProfile] = [.boshiamy, .cangjie3, .cangjie5, .cangjieQuick]
+    static let array30 = CINTableProfile(
+        id: "array30",
+        displayName: "行列30",
+        detail: "行列30／gcin ar30 字表（使用者自備；30 字根鍵＋w+數字延伸碼）",
+        cinFileName: "array30.cin",
+        binFileName: "array30.bin",
+        composeKeys: Set("abcdefghijklmnopqrstuvwxyz,.;/"),
+        commandLeader: "[[",
+        allowsDigitCompose: true,
+        allowsVRSFSelection: false
+    )
+
+    static let all: [CINTableProfile] = [.boshiamy, .cangjie3, .cangjie5, .cangjieQuick, .array30]
 
     static let activeFileName = "active_cin_table.txt"
 
